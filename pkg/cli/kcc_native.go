@@ -244,6 +244,41 @@ func kccNativeBuild(targetFile, outputPath, targetName string, verbose bool) Com
 		return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("kcc native bridge: %v", err)}
 	}
 
+	// v1.2.37: content-addressed kcc native artifact cache. The source identity
+	// is the exact staged source kcc will parse; the compiler identity is the
+	// kcc binary's SHA-256. A hit still runs the ORACLE's container validator
+	// before the bytes are written, so a corrupt cache entry cannot become a
+	// user image.
+	cacheKey := ""
+	var cacheMeta *kccCacheMeta
+	if kccCacheEnabled() {
+		if data, rerr := os.ReadFile(staged); rerr == nil {
+			if m, merr := kccCacheMetaFor("native:"+target, data, bin, kccCacheNativeFlags("", target)); merr == nil {
+				cacheMeta = m
+				cacheKey = kccCacheKey(m)
+				if cached, attr, ok := kccCacheLoad(cacheKey, m, func(img []byte) error {
+					return kccNativeValidateImage(img, target)
+				}); ok {
+					outPath, perr := kccNativeOutputPath(targetFile, outputPath, target)
+					if perr != nil {
+						return CommandResult{ExitCode: ExitFailure, Message: perr.Error()}
+					}
+					if err := kccCacheWriteArtifact(outPath, cached); err != nil {
+						return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("write cached image: %v", err)}
+					}
+					if verbose {
+						kccCacheNote(os.Stdout, "native:"+target)
+					}
+					attribution := attr
+					if attribution == "" {
+						attribution = kccNativeProvenance + " " + target
+					}
+					return CommandResult{ExitCode: ExitSuccess, Message: attribution + "\n" + outPath}
+				}
+			}
+		}
+	}
+
 	out, runErr := kccNativeInvoke(bin, staged, target, false)
 	if out == "" {
 		return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf(
@@ -269,6 +304,9 @@ func kccNativeBuild(targetFile, outputPath, targetName string, verbose bool) Com
 	img, refusal := kccNativeAcceptOutput(out, target)
 	if refusal != nil {
 		return *refusal
+	}
+	if cacheKey != "" && cacheMeta != nil {
+		_ = kccCacheStore(cacheKey, cacheMeta, img, kccNativeAttribution(out, target))
 	}
 
 	outPath, err := kccNativeOutputPath(targetFile, outputPath, target)

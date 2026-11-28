@@ -193,6 +193,11 @@ jobs:
       - name: Run direct kcc run Winsock link gate
         run: go test ./pkg/cli/ -run 'TestPhaseKCCRunWinsock_' -count=1 -timeout 10m
 
+      # v1.2.37: persistent kcc/native artifact cache. No speed assertion;
+      # the gate proves identity, invalidation, provenance and byte reuse.
+      - name: Run v1.2.37 kcc artifact cache gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1237_' -count=1 -timeout 20m
+
       # Phase 122 moved to its OWN job (`kcc-whole-tree`). It is NOT skipped and NOT
       # weakened -- it still runs every subtest, including the whole-tree kcc
       # self-check. See that job for why it was moved.

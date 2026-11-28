@@ -119,6 +119,25 @@ every ``src/compiler/*.kark`` file. When any source is newer, the
 binary is rebuilt via the bootstrap pipeline to prevent silent incorrect
 output.
 
+Persistent artifact cache (v1.2.37)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The kcc C23 link path and the kcc native emission path share a persistent,
+content-addressed artifact cache in ``pkg/cli/kcc_cache.go``. A cache entry is
+keyed by the schema version, target, the exact source text given to kcc
+(generated C23 for the link step, staged source for native lowering), the
+SHA-256 of the ``kcc`` binary, and a canonical flags fingerprint (profile,
+Winsock/TLS flags, GCC identity, SQLite content where used, native register
+allocation setting, Go version and host). Rebuilding kcc or changing the source
+or flags therefore invalidates the entry.
+
+Entries record ``provenance: kcc``. Native hits are validated with the oracle
+container parser before the image is written, so a corrupt cache entry cannot
+become a user binary. Cache reads and writes can be disabled with
+``KARKAIN_KCC_CACHE=0`` and redirected with ``KARKAIN_KCC_CACHE_DIR`` for
+isolated tests. The cache stores final artifacts only; it makes no timing claim
+and does not replace the Go front end's separate incremental cache.
+
 Phase history
 -------------
 

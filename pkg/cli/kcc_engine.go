@@ -467,9 +467,6 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 		return CommandResult{ExitCode: ExitSuccess, Message: out}
 	}
 
-	if _, err := exec.LookPath("gcc"); err != nil {
-		return CommandResult{ExitCode: ExitEnv, Message: "gcc not available to link the self-hosted engine output"}
-	}
 	exe := outputPath
 	if exe == "" {
 		exe = filepath.Join(filepath.Dir(file), base)
@@ -477,18 +474,50 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 			exe += ".exe"
 		}
 	}
-	// Phase 137: -std=c2x like the Go reference backend (the embedded
-	// concurrency runtime needs C11 atomics on this link path too).
-	linkArgs := []string{"-std=c2x", codegen.ProfileOptFlag(cfg.Profile), "-x", "c", "-D_POSIX_C_SOURCE=200809L", artifact, "-o", exe, "-lgmp", "-lm", winsockLibFlag()}
-	linkArgs = append(linkArgs, tlsLibFlags()...)
 	sqliteArgs, serr := sqliteSourceArgs(artifact)
 	if serr != nil {
 		return CommandResult{ExitCode: ExitCompile, Message: fmt.Sprintf("SQLite source setup failed: %v", serr)}
 	}
+
+	// v1.2.37: a content-addressed kcc artifact cache. The source identity is
+	// the exact generated C23 text; the compiler identity is the kcc binary's
+	// SHA-256. A hit writes the cached executable and skips gcc entirely.
+	cacheKey := ""
+	var cacheMeta *kccCacheMeta
+	if kccCacheEnabled() {
+		if data, rerr := os.ReadFile(artifact); rerr == nil {
+			if m, merr := kccCacheMetaFor("c23", data, bin, kccCacheC23Flags(cfg, sqliteArgs)); merr == nil {
+				cacheMeta = m
+				cacheKey = kccCacheKey(m)
+				if cached, _, ok := kccCacheLoad(cacheKey, m, nil); ok {
+					if werr := kccCacheWriteArtifact(exe, cached); werr != nil {
+						return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("restore cached kcc artifact: %v", werr)}
+					}
+					if verbose {
+						kccCacheNote(w, "c23")
+					}
+					return CommandResult{ExitCode: ExitSuccess, Message: out}
+				}
+			}
+		}
+	}
+
+	if _, err := exec.LookPath("gcc"); err != nil {
+		return CommandResult{ExitCode: ExitEnv, Message: "gcc not available to link the self-hosted engine output"}
+	}
+	// Phase 137: -std=c2x like the Go reference backend (the embedded
+	// concurrency runtime needs C11 atomics on this link path too).
+	linkArgs := []string{"-std=c2x", codegen.ProfileOptFlag(cfg.Profile), "-x", "c", "-D_POSIX_C_SOURCE=200809L", artifact, "-o", exe, "-lgmp", "-lm", winsockLibFlag()}
+	linkArgs = append(linkArgs, tlsLibFlags()...)
 	linkArgs = append(linkArgs, sqliteArgs...)
 	linkCmd := exec.Command("gcc", linkArgs...)
 	if lout, err := linkCmd.CombinedOutput(); err != nil {
 		return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf("gcc link failed: %v\n%s", err, string(lout))}
+	}
+	if cacheKey != "" && cacheMeta != nil {
+		if exeData, rerr := os.ReadFile(exe); rerr == nil {
+			_ = kccCacheStore(cacheKey, cacheMeta, exeData, "")
+		}
 	}
 	if verbose && w != nil {
 		fmt.Fprintf(w, "linked %s\n", exe)
@@ -897,24 +926,56 @@ func KCCRunCommand(w io.Writer, file string, cfg codegen.Config, verbose bool) C
 	if code != 0 || !strings.Contains(out, "[ok]") {
 		return CommandResult{ExitCode: ExitCompile, Message: out}
 	}
-	if _, err := exec.LookPath("gcc"); err != nil {
-		return CommandResult{ExitCode: ExitEnv, Message: "gcc not available to link the self-hosted engine output"}
-	}
 	c23 := replaceExt(copyPath, ".c23")
 	exe := filepath.Join(sandbox, base+".exe")
-	// Phase 137: -std=c2x like the Go reference backend (the embedded
-	// concurrency runtime needs C11 atomics on this link path too).
-	linkArgs := []string{"-std=c2x", codegen.ProfileOptFlag(cfg.Profile), "-x", "c", "-D_POSIX_C_SOURCE=200809L", c23, "-o", exe, "-lgmp", "-lm", winsockLibFlag()}
-	linkArgs = append(linkArgs, tlsLibFlags()...)
 	sqliteArgs, serr := sqliteSourceArgs(c23)
 	if serr != nil {
 		return CommandResult{ExitCode: ExitCompile, Message: fmt.Sprintf("SQLite source setup failed: %v", serr)}
 	}
-	linkArgs = append(linkArgs, sqliteArgs...)
-	linkCmd := exec.Command("gcc", linkArgs...)
-	if lout, err := linkCmd.CombinedOutput(); err != nil {
-		return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf("gcc link failed: %v\n%s", err, string(lout))}
+
+	// v1.2.37: same content-addressed kcc artifact cache as build. A hit
+	// restores the previously linked executable into the sandbox and skips gcc.
+	cacheKey := ""
+	var cacheMeta *kccCacheMeta
+	cacheHit := false
+	if kccCacheEnabled() {
+		if data, rerr := os.ReadFile(c23); rerr == nil {
+			if m, merr := kccCacheMetaFor("c23", data, bin, kccCacheC23Flags(cfg, sqliteArgs)); merr == nil {
+				cacheMeta = m
+				cacheKey = kccCacheKey(m)
+				if cached, _, ok := kccCacheLoad(cacheKey, m, nil); ok {
+					if werr := kccCacheWriteArtifact(exe, cached); werr != nil {
+						return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("restore cached kcc artifact: %v", werr)}
+					}
+					if verbose {
+						kccCacheNote(w, "c23")
+					}
+					cacheHit = true
+				}
+			}
+		}
 	}
+
+	if !cacheHit {
+		if _, err := exec.LookPath("gcc"); err != nil {
+			return CommandResult{ExitCode: ExitEnv, Message: "gcc not available to link the self-hosted engine output"}
+		}
+		// Phase 137: -std=c2x like the Go reference backend (the embedded
+		// concurrency runtime needs C11 atomics on this link path too).
+		linkArgs := []string{"-std=c2x", codegen.ProfileOptFlag(cfg.Profile), "-x", "c", "-D_POSIX_C_SOURCE=200809L", c23, "-o", exe, "-lgmp", "-lm", winsockLibFlag()}
+		linkArgs = append(linkArgs, tlsLibFlags()...)
+		linkArgs = append(linkArgs, sqliteArgs...)
+		linkCmd := exec.Command("gcc", linkArgs...)
+		if lout, err := linkCmd.CombinedOutput(); err != nil {
+			return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf("gcc link failed: %v\n%s", err, string(lout))}
+		}
+		if cacheKey != "" && cacheMeta != nil {
+			if exeData, rerr := os.ReadFile(exe); rerr == nil {
+				_ = kccCacheStore(cacheKey, cacheMeta, exeData, "")
+			}
+		}
+	}
+
 	runCmd := exec.Command(exe)
 	// The program's stdout and stderr are DISTINCT streams and are kept
 	// distinct. This used to be CombinedOutput() plus

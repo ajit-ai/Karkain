@@ -111,7 +111,7 @@
     "lsp": "Go-only, frozen boundary (no kcc LSP surface exists).",
     "pm_commands": "Go CLI surface (add/fetch/update/publish operate on manifests/locks); resolution-for-assembly is kcc-native since 144A.",
     "prof": "Go-only codegen instrumentation (explicit Phase 110 boundary).",
-    "incremental": "Go build path only (pkg/compiler); kcc has no cache.",
+    "incremental": "Go build path (pkg/compiler) and, since v1.2.37, kcc C23/native artifact cache in pkg/cli/kcc_cache.go; source+compiler+flags keyed, provenance 'kcc', native hits validated with the oracle container parser. No speed claim.",
     "wasm_wit": "Go backends (explicit post-108 boundary, unchanged by 144).",
     "dbg": "Go-only (explicit Phase 140 boundary).",
     "test_runner": "kcc owns discovery/drivers (Phase 96); Go injects module scope for manifest projects (kccTestSource) \u2014 test-driver migration is the documented next slice."

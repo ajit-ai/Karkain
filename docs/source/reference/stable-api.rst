@@ -182,6 +182,17 @@ Stable stdlib modules
 
 Full stdlib reference: :doc:`/stdlib/index`.
 
+Stable kcc cache controls
+=========================
+
+The persistent kcc artifact cache (v1.2.37) accepts two host-level controls:
+``KARKAIN_KCC_CACHE=0`` disables cache reads and writes, and
+``KARKAIN_KCC_CACHE_DIR`` selects a different cache root. Neither changes the
+language surface or emitted program behaviour. Cache entries record ``kcc``
+provenance and native hits are validated with the oracle container parser.
+Gate: ``TestPhaseV1237_``. See
+``docs/audit/V1.2.37-KCC-CACHE-BASELINE.md``.
+
 Stable file builtins
 ====================
 
