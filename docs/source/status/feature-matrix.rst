@@ -247,6 +247,35 @@ node and the emitter substitutes 0 / len(s).
      - -
      - Refused by name (``chained string slicing is not lowered``)
 
+Persistent kcc artifact cache (v1.2.37)
+=======================================
+
+The kcc C23 link path and kcc native emission path share a persistent,
+content-addressed cache. It is keyed by source, compiler identity and flags;
+it records ``kcc`` provenance and validates native hits with the oracle parser.
+No speedup is claimed.
+
+.. list-table:: kcc cache matrix
+   :widths: 34 14 20 32
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - C23 linked executable reuse
+     - Stable
+     - kcc C23
+     - ``TestPhaseV1237_BuildCacheReusesByteIdenticalArtifact``
+   * - Native image reuse
+     - Stable
+     - kcc native
+     - ``TestPhaseV1237_NativeCacheReusesValidatedImage``
+   * - Source/compiler/flag invalidation
+     - Stable
+     - kcc
+     - ``TestPhaseV1237_CacheIdentityAndInvalidation``
+
 C23 TLS/HTTPS (v1.2.17)
 =======================
 

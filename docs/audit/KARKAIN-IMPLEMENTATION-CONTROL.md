@@ -131,6 +131,18 @@ They are proposed, not started; no existing number was renumbered.
 | v1.2.34 | Portable OS/process API completion (process control, signals, portable env/time, dynamic-library boundary, filesystem metadata) | `in-progress` — builtin/stdlib slice `completed` (PR #68, takeover); signal follow-up added | 13 C23 builtins on both engines behind `osctl_*` with native/WASM refusals; signal ignore/default/raise (SIGINT 2 / SIGTERM 15) added as a follow-up slice (`TestPhaseV1234S_` both engines + native refusal). Dynamic-library boundary decided and pinned: no target supports dynamic loading from a `.kark` program; `pkg/jit`'s registry is a simulation stub (`TestPhaseV1234D_`, audit `V1.2.34-DYNLIB-BOUNDARY.md`). Further filesystem metadata remains a follow-up. Audits `V1.2.34-TAKEOVER-BASELINE.md`, `V1.2.34-SIGNALS-BASELINE.md` |
 | v1.2.35 | Optimization/build profiles (`dev`/`release`/`size`, pass selection, benchmarks, profile-gated determinism) | `completed` (PRs #67, #69, #71) | Three slices: gcc profile flags, native default via kcc's non-emitting support probe, and profile-selected SSA passes (mem2reg excluded on measured evidence). Gates `TestPhaseV1235_`/`B_`/`C_`; audits V1.2.35-BUILD-PROFILES, -NATIVE-DEFAULT, -SSA-PASSES. No speed claim |
 | v1.2.36 | Bootstrap closure proof (increment 154 full proof inside v1.2.x) | `attempted — UNMET` (PR #66) | Fast pin contract PASS; stage 1 built, stage 2 refused by K127 (890 MiB available vs 1536 MiB required). Windows-only evidence; 8–12 GB host needed. Audit `docs/audit/V1.2.36-BOOTSTRAP-PROOF-BASELINE.md` |
+| v1.2.37 | Persistent kcc/native cache | `completed` (owner-accepted continuation 2026-11-28) | `pkg/cli/kcc_cache.go`; gate `TestPhaseV1237_` 3 tests PASS 67.244 s, mutation-verified; CI step wired; baseline `docs/audit/V1.2.37-KCC-CACHE-BASELINE.md`. No `.kark` change, no KIR pin prediction, no speed claim |
+| v1.2.38 | Native default for direct `kcc run` | `proposed` | Same support probe as `karkain run`; PATH-shim evidence |
+| v1.2.39 | KIR backend subset | `proposed` | `let`/`print`/`return`/int literals through KIR; byte differential vs AST driver |
+| v1.2.40 | KIR backend expansion and switchover | `proposed` | branches, loops, calls, arrays; full corpus parity |
+| v1.2.41 | Native relocation model + split objects + incremental link | `proposed` | multi-unit link; changed-unit rebuild; unchanged reuse |
+| v1.2.42 | Checked arithmetic + integer widths | `proposed` | both-engine overflow and i128/unsigned gates |
+| v1.2.43 | Compile-time evaluation + type-system completion | `proposed` | `const`/const-fn, constraints, traits, const generics, owner sign-off on D-1..D-6 |
+| v1.2.44 | Memory and safety completion | `proposed` | `Option`/`Result`, `?`, move, aliasing, deallocation; both-engine negative gates |
+| v1.2.45 | Runtime, concurrency and stdlib completion | `proposed` | native atomics or decision, race model, stdlib API audit |
+| v1.2.46 | Tooling and platform implementation | `proposed` | LSP rename/refactor, real DAP adapter, ARM64, BSD runner, Apple Silicon |
+
+**Continuation decision (2026-11-28):** the owner accepted exactly ten numbered implementation iterations, `v1.2.37`–`v1.2.46`, after which the v1.2.x implementation line ends and the owner-only **v1.3.0 GA** ceremony remains. This is a plan record, not authorization to implement every row at once; the normal one-slice-at-a-time gate rule still applies. PR #75 (the direct `kcc run` Winsock/stdout corrective) was merged into `main` at `b8bf065` before this continuation began.
 
 ### 4.3 Later versions (planned, not baselined)
 
