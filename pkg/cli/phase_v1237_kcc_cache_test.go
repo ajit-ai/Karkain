@@ -31,7 +31,7 @@ func TestPhaseV1237_CacheIdentityAndInvalidation(t *testing.T) {
 	source := []byte("func main() { print(42) }\n")
 	flags := []string{"c23", "-O0"}
 
-	meta, err := kccCacheMetaFor("unit", source, compilerA, flags)
+	meta, err := kccCacheMetaFor("unit", "probe.kark", source, compilerA, flags)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,19 +59,31 @@ func TestPhaseV1237_CacheIdentityAndInvalidation(t *testing.T) {
 	}
 
 	// Source change is a miss.
-	changedSource, _ := kccCacheMetaFor("unit", []byte("func main() { print(43) }"), compilerA, flags)
+	changedSource, _ := kccCacheMetaFor("unit", "probe.kark", []byte("func main() { print(43) }"), compilerA, flags)
 	if _, _, ok := kccCacheLoad(kccCacheKey(changedSource), changedSource, nil); ok {
 		t.Error("source change hit the cache")
 	}
 	// Compiler identity change is a miss.
-	changedCompiler, _ := kccCacheMetaFor("unit", source, compilerB, flags)
+	changedCompiler, _ := kccCacheMetaFor("unit", "probe.kark", source, compilerB, flags)
 	if _, _, ok := kccCacheLoad(kccCacheKey(changedCompiler), changedCompiler, nil); ok {
 		t.Error("compiler change hit the cache")
 	}
 	// Flag change is a miss.
-	changedFlags, _ := kccCacheMetaFor("unit", source, compilerA, []string{"c23", "-O2"})
+	changedFlags, _ := kccCacheMetaFor("unit", "probe.kark", source, compilerA, []string{"c23", "-O2"})
 	if _, _, ok := kccCacheLoad(kccCacheKey(changedFlags), changedFlags, nil); ok {
 		t.Error("flag change hit the cache")
+	}
+
+	// Source basename is part of the image: kcc embeds it in runtime
+	// diagnostics. Two gates can use identical source text with different file
+	// names; they must not share a cache entry. This is the exact defect that
+	// made TestPhaseD2_/array_index fail on CI after v1.2.37.
+	changedBase, _ := kccCacheMetaFor("unit", "array_index.kark", source, compilerA, flags)
+	if kccCacheKey(changedBase) == key {
+		t.Error("source basename change did not change the cache key")
+	}
+	if _, _, ok := kccCacheLoad(kccCacheKey(changedBase), changedBase, nil); ok {
+		t.Error("source basename change hit the cache")
 	}
 
 	// A corrupt artifact is a miss even with perfect metadata.

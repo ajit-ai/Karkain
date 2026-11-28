@@ -253,7 +253,7 @@ func kccNativeBuild(targetFile, outputPath, targetName string, verbose bool) Com
 	var cacheMeta *kccCacheMeta
 	if kccCacheEnabled() {
 		if data, rerr := os.ReadFile(staged); rerr == nil {
-			if m, merr := kccCacheMetaFor("native:"+target, data, bin, kccCacheNativeFlags("", target)); merr == nil {
+			if m, merr := kccCacheMetaFor("native:"+target, filepath.Base(staged), data, bin, kccCacheNativeFlags("", target)); merr == nil {
 				cacheMeta = m
 				cacheKey = kccCacheKey(m)
 				if cached, attr, ok := kccCacheLoad(cacheKey, m, func(img []byte) error {

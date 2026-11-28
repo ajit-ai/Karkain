@@ -486,7 +486,7 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 	var cacheMeta *kccCacheMeta
 	if kccCacheEnabled() {
 		if data, rerr := os.ReadFile(artifact); rerr == nil {
-			if m, merr := kccCacheMetaFor("c23", data, bin, kccCacheC23Flags(cfg, sqliteArgs)); merr == nil {
+			if m, merr := kccCacheMetaFor("c23", filepath.Base(srcFile), data, bin, kccCacheC23Flags(cfg, sqliteArgs)); merr == nil {
 				cacheMeta = m
 				cacheKey = kccCacheKey(m)
 				if cached, _, ok := kccCacheLoad(cacheKey, m, nil); ok {
@@ -940,7 +940,7 @@ func KCCRunCommand(w io.Writer, file string, cfg codegen.Config, verbose bool) C
 	cacheHit := false
 	if kccCacheEnabled() {
 		if data, rerr := os.ReadFile(c23); rerr == nil {
-			if m, merr := kccCacheMetaFor("c23", data, bin, kccCacheC23Flags(cfg, sqliteArgs)); merr == nil {
+			if m, merr := kccCacheMetaFor("c23", filepath.Base(copyPath), data, bin, kccCacheC23Flags(cfg, sqliteArgs)); merr == nil {
 				cacheMeta = m
 				cacheKey = kccCacheKey(m)
 				if cached, _, ok := kccCacheLoad(cacheKey, m, nil); ok {

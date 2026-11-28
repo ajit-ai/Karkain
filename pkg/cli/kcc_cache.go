@@ -46,6 +46,7 @@ const kccCacheProvenance = "kcc"
 type kccCacheMeta struct {
 	Schema      string `json:"schema"`
 	Target      string `json:"target"`
+	SourceBase  string `json:"source_base"`
 	SourceSHA   string `json:"source_sha256"`
 	CompilerSHA string `json:"compiler_sha256"`
 	FlagsSHA    string `json:"flags_sha256"`
@@ -85,8 +86,9 @@ func sha256File(path string) (string, error) {
 }
 
 // kccCacheMetaFor builds the identity record for one artifact. source is the
-// exact text kcc consumed; flags are already canonical strings.
-func kccCacheMetaFor(target string, source []byte, compilerPath string, flags []string) (*kccCacheMeta, error) {
+// exact text kcc consumed; sourceBase is the basename kcc embeds in runtime
+// diagnostics; flags are already canonical strings.
+func kccCacheMetaFor(target, sourceBase string, source []byte, compilerPath string, flags []string) (*kccCacheMeta, error) {
 	compilerSHA, err := sha256File(compilerPath)
 	if err != nil {
 		return nil, err
@@ -94,6 +96,7 @@ func kccCacheMetaFor(target string, source []byte, compilerPath string, flags []
 	return &kccCacheMeta{
 		Schema:      kccCacheSchema,
 		Target:      target,
+		SourceBase:  sourceBase,
 		SourceSHA:   sha256Hex(source),
 		CompilerSHA: compilerSHA,
 		FlagsSHA:    sha256Hex([]byte(strings.Join(flags, "\x00"))),
@@ -103,7 +106,7 @@ func kccCacheMetaFor(target string, source []byte, compilerPath string, flags []
 
 func kccCacheKey(m *kccCacheMeta) string {
 	return sha256Hex([]byte(strings.Join([]string{
-		m.Schema, m.Target, m.SourceSHA, m.CompilerSHA, m.FlagsSHA,
+		m.Schema, m.Target, m.SourceBase, m.SourceSHA, m.CompilerSHA, m.FlagsSHA,
 	}, "\x00")))
 }
 
@@ -127,6 +130,7 @@ func kccCacheLoad(key string, want *kccCacheMeta, validate func([]byte) error) (
 		return nil, "", false
 	}
 	if got.Schema != kccCacheSchema || got.Target != want.Target ||
+		got.SourceBase != want.SourceBase ||
 		got.SourceSHA != want.SourceSHA || got.CompilerSHA != want.CompilerSHA ||
 		got.FlagsSHA != want.FlagsSHA || got.Provenance != kccCacheProvenance {
 		return nil, "", false
