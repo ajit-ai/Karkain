@@ -682,3 +682,41 @@ refuse them by name.
        ``TestPhaseV1234D_JITDynamicLoadingIsStubbed``.
        ``import "C"`` blocks still parse; a typed C call is not proven to
        link (separate finding). Audit: ``V1.2.34-DYNLIB-BOUNDARY.md``
+
+v1.2.38 - native default for direct kcc run
+===========================================
+
+Direct ``kcc run <file.kark>`` now selects the native backend when kcc's own
+whole-program driver can lower the program, and keeps the historical C23/gcc
+path when it cannot. An explicit ``--target`` is never rewritten. The support
+verdict is not a second scan: the driver lowers once and its image is used on
+success, so no source is assembled twice and no diagnostic is printed twice.
+
+.. list-table:: Direct kcc run default matrix
+   :widths: 42 14 16 28
+   :header-rows: 1
+
+   * - Capability
+     - Status
+     - Engines
+     - Gate
+   * - Native default with no ``--target``
+     - Stable
+     - kcc (host OS must match)
+     - ``TestPhaseV1238_NativeDefaultForSupportedProgram``
+   * - C23 fallback for a refused program
+     - Stable
+     - kcc
+     - ``TestPhaseV1238_C23FallbackForUnsupportedProgram``
+   * - Explicit ``--target`` unchanged
+     - Stable
+     - kcc
+     - ``TestPhaseV1238_ExplicitTargetsAreUnchanged``
+   * - Failed assembly diagnostic printed once
+     - Stable
+     - kcc
+     - ``TestPhaseV1238_AssemblyFailureIsNotDuplicated``
+   * - No gcc/go on the native path (legacy path is the positive control)
+     - Stable
+     - kcc
+     - PATH-shim log assertions in all four ``TestPhaseV1238_`` tests

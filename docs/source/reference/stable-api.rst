@@ -90,6 +90,13 @@ Stable CLI
        host's native target when the program is supported; otherwise the
        historical C23 path is kept. An explicit target is never changed.
        Gate: ``TestPhaseV1235B_``.
+   * - direct ``kcc run <file.kark>``
+     - With no explicit ``--target``, the self-hosted compiler lowers the
+       program natively when its own driver accepts it, and falls back to
+       C23/gcc otherwise. The support verdict comes from the same
+       assemble/parse/typecheck/lower pipeline that emits the image, so no
+       source is assembled twice and no diagnostic is printed twice. An
+       explicit ``--target`` is never rewritten. Gate: ``TestPhaseV1238_``.
    * - ``test``
      - Discover ``*_test.kark`` files, run ``test_*`` functions,
        ``--filter`` substring, exit 4 on failure.
