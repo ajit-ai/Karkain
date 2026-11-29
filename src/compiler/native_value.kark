@@ -440,16 +440,18 @@ func natOSMac() { return 2 }
 // wrong in a way a reader can spot, and the gate asserts the decimal values
 // independently.
 func natSysWrite(isMac) {
-    if (isMac) { return 33554432 + 4 }
-    return 1
+    // NAT-ABI: the syscall number now comes from native_abi.kark, the single
+    // source of truth shared with the forthcoming native_fs module. The value
+    // is unchanged, so every frozen byte pin stays valid.
+    return natABISysWrite(isMac)
 }
 
 // natSysExit is the exit syscall number for the target OS: Linux __NR_exit is
 // 60, Darwin's is 0x2000001 = 0x2000000 + 1. Mirrors Builder.sysExit
 // (program.go:70-75). Same arithmetic-not-literal rule as natSysWrite.
 func natSysExit(isMac) {
-    if (isMac) { return 33554432 + 1 }
-    return 60
+    // NAT-ABI: same contract as natSysWrite. Value unchanged.
+    return natABISysExit(isMac)
 }
 
 // natRodataRef emits `mov r64, <absolute rodata address>` as a placeholder plus
