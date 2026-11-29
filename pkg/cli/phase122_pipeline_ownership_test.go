@@ -421,8 +421,11 @@ func TestPhase122_PipelineOwnership(t *testing.T) {
 		// RE-PINNED for the native uptime-ms chunk: 21490 -> 21498 (+8),
 		// measured on the PR #89 CI check (Phase 122 job, 2026-11-29)
 		// (text=21498 verify=21498), never predicted. Historical chain kept.
-		if got := phase121Count(t, out, "[ok] kir text: "); got != 21498 {
-			t.Errorf("whole-tree kir text = %d lines, want 21498:\n%s", got, out)
+		// RE-PINNED for the atomic bounds-check corrective: 21498 -> 21517
+		// (+19), measured on the PR #90 CI check (Phase 122 job, 2026-11-29)
+		// (text=21517 verify=21517), never predicted. Historical chain kept.
+		if got := phase121Count(t, out, "[ok] kir text: "); got != 21517 {
+			t.Errorf("whole-tree kir text = %d lines, want 21517:\n%s", got, out)
 		}
 		if tc, vc := phase121Count(t, out, "[ok] kir text: "), phase121Count(t, out, "[ok] kir verify: "); tc != vc {
 			t.Errorf("kir.kark count mismatch: %d vs %d\n%s", tc, vc, out)
