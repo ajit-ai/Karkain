@@ -20,6 +20,85 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Component detection for the PR fast gate. It never skips a test by itself:
+  # it only decides WHICH tests the fast job runs. Full regression on main,
+  # schedule, dispatch and tags still runs every command unconditionally.
+  changes:
+    name: Detect changed components
+    runs-on: ubuntu-latest
+    outputs:
+      docs: ${{ steps.detect.outputs.docs }}
+      compiler: ${{ steps.detect.outputs.compiler }}
+      native: ${{ steps.detect.outputs.native }}
+      stdlib: ${{ steps.detect.outputs.stdlib }}
+      kark: ${{ steps.detect.outputs.kark }}
+      tests: ${{ steps.detect.outputs.tests }}
+      broad: ${{ steps.detect.outputs.broad }}
+      build_matrix: ${{ steps.matrix.outputs.build_matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect changed paths
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+          emit() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            emit docs true; emit compiler true; emit native true
+            emit stdlib true; emit kark true; emit tests true; emit broad true
+            exit 0
+          fi
+          BASE="${{ github.event.pull_request.base.sha }}"
+          HEAD="${{ github.event.pull_request.head.sha }}"
+          CHANGED=$(git diff --name-only "$BASE...$HEAD")
+          printf '%s\n' "$CHANGED" > changed-files.txt
+          match() { printf '%s\n' "$CHANGED" | grep -Eq "$1" && echo true || echo false; }
+          docs=$(match '^docs/|^README\.md$')
+          compiler=$(match '^src/|^pkg/|^cmd/|^go\.mod$|^go\.sum$')
+          native=$(match '^pkg/native/|^src/compiler/native_|^examples/native_|^examples/native-|^runtime/')
+          stdlib=$(match '^stdlib/')
+          kark=$(match '\.kark$')
+          tests=$(match '^pkg/|^conformance/|^examples/|^kcc-tests/')
+
+          # Fail safe: any changed file outside the recognised source/document
+          # roots (CI config, VERSION, scripts, root docs, release notes), or an
+          # empty diff, must expand selection instead of silently running no
+          # relevant tests. `.github/` is deliberately NOT classified as docs:
+          # a workflow edit is a configuration change and must broaden gates.
+          KNOWN='^docs/|^README|^LICENSE|^AUTHORS|^CHANGELOG|^src/|^pkg/|^cmd/|^stdlib/|^examples/|^conformance/|^kcc-tests/|^runtime/|^go\.mod$|^go\.sum$'
+          UNCLASSIFIED=$(printf '%s\n' "$CHANGED" | grep -Ev "$KNOWN" | grep -v '^$' || true)
+          broad=false
+          if [ -z "$CHANGED" ] || [ -n "$UNCLASSIFIED" ]; then
+            broad=true
+            docs=true; compiler=true; native=true
+            stdlib=true; kark=true; tests=true
+            echo "Broad PR validation triggered; unclassified paths:"
+            printf '%s\n' "$UNCLASSIFIED"
+          fi
+          emit docs "$docs"; emit compiler "$compiler"; emit native "$native"
+          emit stdlib "$stdlib"; emit kark "$kark"; emit tests "$tests"
+          emit broad "$broad"
+          echo "Changed paths:"
+          cat changed-files.txt
+
+      # The matrix is generated here, NOT selected in build.if. GitHub Actions
+      # evaluates a job-level `if` before matrix expansion, so `matrix` is not
+      # available there. Pass the already-filtered list through fromJSON.
+      - name: Build matrix for this event
+        id: matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          PR_MATRIX='[{"goos":"windows","goarch":"amd64","ext":".exe","format":"zip"},{"goos":"linux","goarch":"amd64","ext":"","format":"tar.gz"}]'
+          ALL_MATRIX='[{"goos":"windows","goarch":"amd64","ext":".exe","format":"zip"},{"goos":"windows","goarch":"arm64","ext":".exe","format":"zip"},{"goos":"linux","goarch":"amd64","ext":"","format":"tar.gz"},{"goos":"linux","goarch":"arm64","ext":"","format":"tar.gz"},{"goos":"linux","goarch":"arm","ext":"","format":"tar.gz"},{"goos":"linux","goarch":"386","ext":"","format":"tar.gz"},{"goos":"linux","goarch":"ppc64le","ext":"","format":"tar.gz"},{"goos":"linux","goarch":"s390x","ext":"","format":"tar.gz"},{"goos":"darwin","goarch":"amd64","ext":"","format":"tar.gz"},{"goos":"darwin","goarch":"arm64","ext":"","format":"tar.gz"},{"goos":"freebsd","goarch":"amd64","ext":"","format":"tar.gz"},{"goos":"netbsd","goarch":"amd64","ext":"","format":"tar.gz"},{"goos":"openbsd","goarch":"amd64","ext":"","format":"tar.gz"}]'
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "build_matrix=$PR_MATRIX" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_matrix=$ALL_MATRIX" >> "$GITHUB_OUTPUT"
+          fi
+
   docs:
     name: Documentation
     runs-on: ubuntu-latest
@@ -71,8 +150,128 @@ jobs:
           done
           echo "Documentation tree OK"
 
-  test:
+  # PR fast gate. The check name stays "Test" because branch protection and
+  # required checks depend on it. Full regression moved to the "Full
+  # Regression" job below, which runs on main/schedule/dispatch/tags.
+  pr-fast:
     name: Test
+    needs: changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      GOMEMLIMIT: 5GiB
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+
+      - name: Install GCC and GMP
+        run: sudo apt-get update && sudo apt-get install -y gcc libgmp-dev
+
+      - name: Run unit tests
+        run: go test -p 1 ./pkg/lexer/... ./pkg/parser/... ./pkg/codegen/... ./pkg/pm/... ./pkg/lsp/... ./pkg/compiler/... -count=1
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Cross-arch vet (32-bit hosts)
+        run: |
+          GOOS=linux GOARCH=386 go vet ./...
+          GOOS=linux GOARCH=arm go vet ./...
+
+      - name: Build compiler
+        run: go build -o karkain ./cmd/karkain
+
+      - name: Broad validation mode
+        if: needs.changes.outputs.broad == 'true'
+        shell: bash
+        run: echo "Unclassified or configuration changes present — expanded PR gate selection is active."
+
+      # Compiler sources changed: the self-hosted checker and the stage-1
+      # transpile are the first things a .kark change can break.
+      - name: Compiler source build gate
+        if: needs.changes.outputs.compiler == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseFoundation_KCCSourceCompiles' -count=1 -timeout 30m
+
+      - name: Compiler codegen unit gate
+        if: needs.changes.outputs.compiler == 'true'
+        run: go test ./pkg/codegen/ -count=1
+
+      # Native backend changed: the pkg/native oracle suite and the kcc native
+      # parity family are selected together, because a byte change in the
+      # encoder can invalidate any of them.
+      - name: Native backend unit gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/native/ -count=1
+
+      - name: Native kcc parity gates
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhase151|TestPhase151P0|TestPhase151B|TestPhase151C|TestPhase151C2' -count=1 -timeout 30m
+
+      # The three new native system checks are preserved exactly: they run on
+      # the PR when their implementation or fixture changes, and unconditionally
+      # in full regression.
+      - name: Native system metrics execution/refusal check
+        if: needs.changes.outputs.native == 'true'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc --target native-x86_64-linux)
+            I=0
+            while read -r V; do
+              I=$((I + 1))
+              case "$V" in *[!0-9]*) echo "metrics line $I is not an integer: $OUT"; exit 1;; esac
+              if [ "$V" -le 0 ]; then echo "metrics line $I is not positive: $OUT"; exit 1; fi
+            done <<< "$OUT"
+            if [ "$I" -ne 3 ]; then echo "expected three metrics lines: $OUT"; exit 1; fi
+          else
+            OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc 2>&1 || true)
+            case "$OUT" in *sysinfo-based\ metrics*) ;; *) echo "expected a sysinfo refusal, got: $OUT"; exit 1;; esac
+          fi
+
+      - name: Native arithmetic execution check
+        if: needs.changes.outputs.native == 'true'
+        shell: bash
+        run: |
+          TARGET=native-x86_64-linux
+          if [ "$RUNNER_OS" = "Windows" ]; then TARGET=native-x86_64-windows; fi
+          OUT=$(go run ./cmd/karkain run examples/native_arith/main.kark --engine kcc --target "$TARGET")
+          EXPECTED=$(printf '3\n2\n-2\n1\n0\n1')
+          if [ "$OUT" != "$EXPECTED" ]; then echo "unexpected native stdout: $OUT"; exit 1; fi
+
+      - name: Native clock execution/refusal check
+        if: needs.changes.outputs.native == 'true'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc --target native-x86_64-linux)
+            A=$(printf '%s\n' "$OUT" | sed -n '1p')
+            B=$(printf '%s\n' "$OUT" | sed -n '2p')
+            case "$A$B" in *[!0-9]*) echo "monotonic clock did not print two integers: $OUT"; exit 1;; esac
+            if [ "$A" -le 0 ] || [ "$B" -lt "$A" ]; then echo "not positive and non-decreasing: $OUT"; exit 1; fi
+          else
+            OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc 2>&1 || true)
+            case "$OUT" in *os_monotonic_ms*) ;; *) echo "expected a clock refusal, got: $OUT"; exit 1;; esac
+          fi
+
+      # Standard library changed: the frozen API/freeze gates are the relevant
+      # pair; the rest of the historical stdlib gates stay in full regression.
+      - name: Stdlib golden gate
+        if: needs.changes.outputs.stdlib == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseV121_|TestPhase132_StdlibGoldens' -count=1 -timeout 30m
+
+      # Tests/fixtures changed: run the conformance corpus through the CLI.
+      - name: Conformance corpus
+        if: needs.changes.outputs.tests == 'true'
+        run: |
+          go build -o karkain ./cmd/karkain
+          ./karkain test conformance/
+
+  test:
+    name: Full Regression
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     env:
       # Phase 129 (4GB bootstrap harden): cap the Go runtime heap across all
@@ -1226,6 +1425,11 @@ jobs:
     # being skipped too. Isolating the heavy gate lets the rest of CI be real again
     # while keeping this gate mandatory and visible.
     name: kcc whole-tree self-check (Phase 122)
+    # On a PR it runs only when a .kark compiler source changed; on main,
+    # schedule, dispatch and tags it is unconditional. The gate itself is NOT
+    # weakened: every subtest still runs when this job runs.
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.kark == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -1596,63 +1800,26 @@ jobs:
 
   build:
     name: Build (${{ matrix.goos }}/${{ matrix.goarch }})
-    needs: test
+    # Either qualification path satisfies the build: the PR fast gate on
+    # pull requests, or full regression on every other event. A skipped needed
+    # job must not silently remove the build, so `!cancelled()` plus an explicit
+    # result check is used instead of the default all-success behaviour.
+    needs: [changes, pr-fast, test, kcc-whole-tree]
+    if: >-
+      !cancelled() &&
+      needs.pr-fast.result != 'failure' &&
+      needs.test.result != 'failure' &&
+      needs.kcc-whole-tree.result != 'failure' &&
+      (needs.pr-fast.result == 'success' || needs.test.result == 'success') &&
+      (github.event_name == 'pull_request' || needs.kcc-whole-tree.result == 'success')
     runs-on: ubuntu-latest
     strategy:
-      matrix:
-        include:
-          - goos: windows
-            goarch: amd64
-            ext: .exe
-            format: zip
-          - goos: windows
-            goarch: arm64
-            ext: .exe
-            format: zip
-          - goos: linux
-            goarch: amd64
-            ext: ""
-            format: tar.gz
-          - goos: linux
-            goarch: arm64
-            ext: ""
-            format: tar.gz
-          - goos: linux
-            goarch: arm
-            ext: ""
-            format: tar.gz
-          - goos: linux
-            goarch: "386"
-            ext: ""
-            format: tar.gz
-          - goos: linux
-            goarch: ppc64le
-            ext: ""
-            format: tar.gz
-          - goos: linux
-            goarch: s390x
-            ext: ""
-            format: tar.gz
-          - goos: darwin
-            goarch: amd64
-            ext: ""
-            format: tar.gz
-          - goos: darwin
-            goarch: arm64
-            ext: ""
-            format: tar.gz
-          - goos: freebsd
-            goarch: amd64
-            ext: ""
-            format: tar.gz
-          - goos: netbsd
-            goarch: amd64
-            ext: ""
-            format: tar.gz
-          - goos: openbsd
-            goarch: amd64
-            ext: ""
-            format: tar.gz
+      # The matrix is built by the `changes` job and consumed here. There is
+      # deliberately NO matrix.* reference in build.if: job-level if is
+      # evaluated BEFORE matrix expansion. PRs get the two host-relevant
+      # archives; all 13 targets remain on main/schedule/dispatch/tags.
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.build_matrix) }}
     steps:
       - uses: actions/checkout@v4
 
