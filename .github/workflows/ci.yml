@@ -1819,7 +1819,7 @@ jobs:
       # evaluated BEFORE matrix expansion. PRs get the two host-relevant
       # archives; all 13 targets remain on main/schedule/dispatch/tags.
       fail-fast: false
-      matrix: fromJSON(needs.changes.outputs.build_matrix)
+      matrix: ${{ fromJSON(needs.changes.outputs.build_matrix) }}
     steps:
       - uses: actions/checkout@v4
 
