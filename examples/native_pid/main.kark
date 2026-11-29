@@ -1,0 +1,4 @@
+// Native process-id gate fixture. Prints a positive PID on Linux.
+func main() {
+    print(os_pid())
+}
