@@ -23,6 +23,10 @@ New fixture: `examples/native_arith/main.kark`.
 
 CI step: *Run native arithmetic chunk gate* (`shell: bash`, host-native target), added in the same change. No Go gate file was created, per the owner's instruction.
 
+## First-CI corrective (2026-11-29, PR #78, no new increment)
+
+CI run `46213654368`, Phase 122 job reported `whole-tree kir text = 21028 lines, want 20989` and `kir verify = 21028`. The pin was stale, not wrong in the new code: the +39 comes from executable statements in `native_emit.kark` / `native_value.kark`, while KIR renders the AST and ignores comments. Both assertion sites (`phase122_pipeline_ownership_test.go` and `phase151a5_win_test.go`) were re-pinned to **21028 from that CI measurement only**, with the historical comment chains extended rather than rewritten. No value was predicted locally — whole-tree verification crashes on this ~4 GB host in the documented class.
+
 ## Boundaries
 
 - No byte-identity claim: the Go oracle still refuses `/` and `%` in its native backend, so there is nothing to compare against. The contract is the executed value.
