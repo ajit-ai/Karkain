@@ -1,0 +1,5 @@
+// Native OS-memory gate fixture. Prints total and available RAM in MB.
+func main() {
+    print(os_total_mem_mb())
+    print(os_available_mem_mb())
+}
