@@ -1,0 +1,18 @@
+// Native wall clock (Chunk B), Linux time(2) only.
+//
+// __NR_time 201 takes a NULL pointer and returns whole seconds directly in
+// RAX. The earlier clock_gettime versions wrote a struct through an lea'd
+// pointer; CI executed that path on ubuntu-latest and measured `0/0`, so the
+// pointer-based form is abandoned. This one has no buffer and no vDSO.
+//
+// Result: seconds * 1000. Both operands are literals/registers, so the
+// low-risk multiply path is used; no division and no runtime diagnostic.
+// Darwin/Windows are refused before an image is written.
+
+func natEmitMonotonic(s, binTemp) {
+    s = natMovRegImm32(s, natRegRDI(), 0)
+    s = natMovRegImm32(s, natRegRAX(), natABISysTime())
+    s = natSyscall(s)
+    s = natMovRegImm32(s, natRegRCX(), 1000)
+    return natMulRegReg(s, natRegRAX(), natRegRCX())
+}

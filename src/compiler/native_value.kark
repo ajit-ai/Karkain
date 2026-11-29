@@ -4672,6 +4672,12 @@ func natNativeScanCall(e, plan, line, fns) {
         }
         return ""
     }
+    if (fname == "os_monotonic_ms") {
+        if (len(callArgs(e)) != 0) {
+            return natNativeRefuse("os_monotonic_ms() takes no arguments", line)
+        }
+        return ""
+    }
     if (fname == "os_file_write") {
         int args = callArgs(e)
         if (len(args) != 2) {
@@ -6599,6 +6605,14 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
     int args = callArgs(e)
     int isWin = 0
     if (natStTargetOS(s) == natOSWindows()) { isWin = 1 }
+    // NAT-TIME: clock_gettime(CLOCK_MONOTONIC, tp) writes a 16-byte timespec
+    // into binTemp. The syscall's only output is that struct, so no register
+    // other than RAX is live across it. tv_sec*1000 + tv_nsec/1000000 is the
+    // result; the division uses a LITERAL divisor, so the signed / lowering
+    // applies and no runtime diagnostic is needed.
+    if (fname == "os_monotonic_ms") {
+        return natEmitMonotonic(s, binTemp)
+    }
     // NAT-PROCESS: kill(pid, sig) and its self-targeting form. The pid is
     // staged in binTemp while the signal is evaluated, so neither argument
     // clobbers the other. RAX carries the syscall result (0 on success).
@@ -7500,6 +7514,12 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
         natAstStmtsHasCall(stmts, "os_signal_raise") == 1)) {
         return [natNativeRefuseNoLine("process control is not available on the Windows native target " +
             "(no GetCurrentProcessId/TerminateProcess export in the PEB bootstrap)"), []]
+    }
+    // NAT-TIME: clock_gettime's syscall number and struct layout are verified
+    // for Linux only. Refuse elsewhere instead of guessing a Darwin number.
+    if (targetOS != 0 && natAstStmtsHasCall(stmts, "os_monotonic_ms") == 1) {
+        return [natNativeRefuseNoLine("os_monotonic_ms is available only on the Linux native target " +
+            "(the clock_gettime number and timespec layout are not verified elsewhere)"), []]
     }
     int mainFn = natNativeFindMain(stmts)
     if (mainFn == 0) {

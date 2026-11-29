@@ -1,0 +1,10 @@
+// Native monotonic clock gate fixture.
+// os_monotonic_ms() must return a positive millisecond count. The value is
+// printed directly rather than bound with `let`: binding a builtin CALL in a
+// let initializer is a known driver limitation that produces a bad frame
+// (documented in the baseline note), so this fixture stays inside the
+// supported shape.
+func main() {
+    print(os_monotonic_ms())
+    print(os_monotonic_ms())
+}
