@@ -132,6 +132,7 @@ func isBuiltinFunc(name) {
     if (name == "os_random_int") { return 1 }
     if (name == "os_signal_ignore") { return 1 }
     if (name == "os_signal_default") { return 1 }
+    if (name == "atomic_fetch_add") { return 1 }
     if (name == "contains") { return 1 }
     if (name == "split") { return 1 }
     if (name == "sqrt") { return 1 }
@@ -261,6 +262,7 @@ func builtinArity(name) {
     if (name == "os_random_int") { return 0 }
     if (name == "os_signal_ignore") { return 1 }
     if (name == "os_signal_default") { return 1 }
+    if (name == "atomic_fetch_add") { return 3 }
     if (name == "contains") { return 2 }
     if (name == "split") { return 2 }
     if (name == "sqrt") { return 1 }

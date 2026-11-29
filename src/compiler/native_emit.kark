@@ -1763,6 +1763,20 @@ func natSqrtSdXmm(s, x) {
     return natModrm(s, 3, x, x)
 }
 
+// lock xadd r/m64, r64 -- F0 REX.W 0F C1 /r. Atomically adds the register to
+// memory and returns the ORIGINAL memory value in the register. The LOCK
+// prefix is a single byte and no natMask selector is needed.
+func natLockXadd(s, rmreg, val) {
+    s = natByte(s, 240)                  // 0xF0 LOCK
+    s = natRex(s, 1, val, rmreg)
+    s = natByte(s, natMask(7))           // 0x0F
+    s = natByte(s, 193)                  // 0xC1 XADD
+    // mod=00 with rm=RDX means [rdx] -- the MEMORY form. mod=3 would be a
+    // register-register xadd, which silently changed the value and faulted the
+    // process at run time (measured on the first PE).
+    return natModrm(s, 0, val, rmreg)
+}
+
 func natXorpdXmmXmm(s, dst, src) {
     s = natByte(s, natMask(54))
     s = natRex(s, 0, dst, src)

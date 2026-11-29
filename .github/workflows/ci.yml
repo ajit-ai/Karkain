@@ -422,6 +422,15 @@ jobs:
             case "$OUT" in *os_random_int*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
           fi
 
+      # Chunk B: atomic fetch-and-add on an array element (lock xadd).
+      - name: Run native atomic gate
+        shell: bash
+        run: |
+          TARGET=native-x86_64-linux
+          if [ "$RUNNER_OS" = "Windows" ]; then TARGET=native-x86_64-windows; fi
+          OUT=$(go run ./cmd/karkain run examples/native_atomic/main.kark --engine kcc --target "$TARGET")
+          if [ "$OUT" != "$(printf '0\n5')" ]; then echo "unexpected atomic stdout: $OUT"; exit 1; fi
+
       # Chunk B: signal disposition uses rt_sigaction. Linux executes the
       # ignore/raise/print program; other runners check the named refusal.
       - name: Run native signal-disposition gate

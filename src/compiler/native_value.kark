@@ -4679,6 +4679,23 @@ func natNativeScanCall(e, plan, line, fns) {
         }
         return natNativeScanIntExpr(callArgs(e)[0], plan, line, fns, 0)
     }
+    if (fname == "atomic_fetch_add") {
+        int args = callArgs(e)
+        if (len(args) != 3) {
+            return natNativeRefuse("atomic_fetch_add() takes 3 arguments (got " +
+                str(len(args)) + ")", line)
+        }
+        if (nodeType(args[0]) != NODE_IDENT()) {
+            return natNativeRefuse("atomic_fetch_add target must be an array variable", line)
+        }
+        int ord = natNativeSlotIndex(plan, identName(args[0]))
+        if (ord < 0 || natNativeSlotKind(plan, ord) != natKindArray()) {
+            return natNativeRefuse("atomic_fetch_add target must be an array variable", line)
+        }
+        int bad = natNativeScanIntExpr(args[1], plan, line, fns, 0)
+        if (bad != "") { return bad }
+        return natNativeScanIntExpr(args[2], plan, line, fns, 0)
+    }
     if (fname == "os_current_pid") {
         if (len(callArgs(e)) != 0) {
             return natNativeRefuse("os_current_pid() takes no arguments", line)
@@ -6649,6 +6666,22 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
         if (fname == "os_signal_default") { dfl = 1 }
         return natEmitSigaction(s, binTemp, args[0], plan, fns, binTemp,
             extrasBase, frame, depth, rctx, dfl)
+    }
+    // NAT-ATOMIC: lock xadd on an array element. The index is scaled by 8 and
+    // added to the array's frame-resident base; the delta is staged in binTemp
+    // so it survives evaluation of the index. RAX returns the ORIGINAL value.
+    if (fname == "atomic_fetch_add") {
+        s = natEmitIntExpr(s, args[2], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        s = natStoreStack(s, natRegRAX(), binTemp)
+        s = natEmitIntExpr(s, args[1], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        s = natMovRegReg(s, natRegRCX(), natRegRAX())
+        s = natShlRegImm(s, natRegRCX(), 3)
+        int ord = natNativeSlotIndex(plan, identName(args[0]))
+        s = natLoadStack(s, natRegRBX(), natNativeSlotOff(plan, ord))
+        s = natMovRegReg(s, natRegRDX(), natRegRBX())
+        s = natAddRegReg(s, natRegRDX(), natRegRCX())
+        s = natLoadStack(s, natRegRAX(), binTemp)
+        return natLockXadd(s, natRegRDX(), natRegRAX())
     }
     if (fname == "os_monotonic_ms") {
         return natEmitMonotonic(s, binTemp)
