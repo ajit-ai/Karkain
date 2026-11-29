@@ -4658,6 +4658,20 @@ func natNativeScanCall(e, plan, line, fns) {
         }
         return ""
     }
+    if (fname == "os_process_kill") {
+        if (len(callArgs(e)) != 2) {
+            return natNativeRefuse("os_process_kill() takes 2 arguments (got " +
+                str(len(callArgs(e))) + ")", line)
+        }
+        return ""
+    }
+    if (fname == "os_signal_raise") {
+        if (len(callArgs(e)) != 1) {
+            return natNativeRefuse("os_signal_raise() takes 1 argument (got " +
+                str(len(callArgs(e))) + ")", line)
+        }
+        return ""
+    }
     if (fname == "os_file_write") {
         int args = callArgs(e)
         if (len(args) != 2) {
@@ -6575,6 +6589,27 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
     int args = callArgs(e)
     int isWin = 0
     if (natStTargetOS(s) == natOSWindows()) { isWin = 1 }
+    // NAT-PROCESS: kill(pid, sig) and its self-targeting form. The pid is
+    // staged in binTemp while the signal is evaluated, so neither argument
+    // clobbers the other. RAX carries the syscall result (0 on success).
+    if (fname == "os_process_kill" || fname == "os_signal_raise") {
+        int isMac = 0
+        if (natStTargetOS(s) == natOSMac()) { isMac = 1 }
+        if (fname == "os_signal_raise") {
+            s = natMovRegImm32(s, natRegRAX(), natABISysGetPid(isMac))
+            s = natSyscall(s)
+        } else {
+            s = natEmitIntExpr(s, args[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        }
+        s = natStoreStack(s, natRegRAX(), binTemp)
+        int sigIdx = len(args) - 1
+        s = natEmitIntExpr(s, args[sigIdx], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        s = natMovRegReg(s, natRegRCX(), natRegRAX())
+        s = natLoadStack(s, natRegRDI(), binTemp)
+        s = natMovRegReg(s, natRegRSI(), natRegRCX())
+        s = natMovRegImm32(s, natRegRAX(), natABISysKill(isMac))
+        return natSyscall(s)
+    }
     // NAT-PROCESS: getpid is one syscall; no arguments and one result in RAX.
     if (fname == "os_current_pid") {
         int isMac = 0
@@ -7450,6 +7485,11 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
     if (targetOS == 1 && natAstStmtsHasCall(stmts, "os_current_pid") == 1) {
         return [natNativeRefuseNoLine("os_current_pid is not available on the Windows native target " +
             "(no GetCurrentProcessId export in the PEB bootstrap)"), []]
+    }
+    if (targetOS == 1 && (natAstStmtsHasCall(stmts, "os_process_kill") == 1 ||
+        natAstStmtsHasCall(stmts, "os_signal_raise") == 1)) {
+        return [natNativeRefuseNoLine("process control is not available on the Windows native target " +
+            "(no GetCurrentProcessId/TerminateProcess export in the PEB bootstrap)"), []]
     }
     int mainFn = natNativeFindMain(stmts)
     if (mainFn == 0) {

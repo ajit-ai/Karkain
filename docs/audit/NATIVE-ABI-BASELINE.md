@@ -42,6 +42,16 @@ Verified on fresh kcc built from the edited `.kark`: Windows `native-check` refu
 
 Verified on a fresh kcc: Windows `native-check` refuses with `error[K145]` naming the missing `GetCurrentProcessId` export; Linux accepts and emits a 348-byte ELF.
 
+## Process control
+
+| File | Change |
+|---|---|
+| `src/compiler/native_abi.kark` | `natABISysKill` — Linux 62, Darwin `33554432 + 37`. |
+| `src/compiler/native_value.kark` | pre-scan refuses process control on Windows; scanner enforces arity 2 / 1; lowering calls `kill(pid, sig)`, with `os_signal_raise` supplying `getpid()` as pid. |
+| `src/compiler/sema.kark`, `src/compiler/checker.kark` | `os_process_kill` (2 args), `os_signal_raise` (1 arg) registered. |
+
+Verified with signal 0 (non-terminating): fresh kcc refuses both on Windows with `error[K145]`; Linux accepts and emits a 425-byte ELF.
+
 ## Not claimed
 
 - Execution evidence: this host is windows/amd64 with no WSL, so the Linux ELFs were emitted and structurally checked but **not executed**. The Linux CI leg must execute them.

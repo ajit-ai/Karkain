@@ -64,3 +64,9 @@ func natABISysGetPid(isMac) {
     if (isMac) { return natABIDarwinBase() + 20 }
     return 39
 }
+
+// kill(pid, sig): Linux __NR_kill 62, Darwin 0x2000000 + 37.
+func natABISysKill(isMac) {
+    if (isMac) { return natABIDarwinBase() + 37 }
+    return 62
+}
