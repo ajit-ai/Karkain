@@ -1080,8 +1080,11 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 	// RE-PINNED for the native monotonic-clock chunk: 21243 -> 21281 (+38),
 	// measured on the PR #81 CI check (Phase 122 job, 2026-11-29)
 	// (text=21281 verify=21281), never predicted. Historical chain kept above.
-	if text != 21281 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 21281; see the comment above for the measured chain. output follows: %s", text, out)
+	// RE-PINNED after replacing clock_gettime with time(2): 21281 -> 21269
+	// (-12), measured on the PR #81 CI check (Phase 122 job, 2026-11-29)
+	// (text=21269 verify=21269), never predicted. Historical chain kept above.
+	if text != 21269 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 21269; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }

@@ -399,8 +399,12 @@ func TestPhase122_PipelineOwnership(t *testing.T) {
 		// (text=21281 verify=21281), never predicted. Delta is the new
 		// native_time.kark statement set and the driver wiring. Historical
 		// chain kept above.
-		if got := phase121Count(t, out, "[ok] kir text: "); got != 21281 {
-			t.Errorf("whole-tree kir text = %d lines, want 21281:\n%s", got, out)
+		// RE-PINNED after replacing clock_gettime with time(2): 21281 -> 21269
+		// (-12), measured on the PR #81 CI check (Phase 122 job, 2026-11-29)
+		// (text=21269 verify=21269), never predicted. The count DROPPED because
+		// the pointer/struct path was removed. Historical chain kept above.
+		if got := phase121Count(t, out, "[ok] kir text: "); got != 21269 {
+			t.Errorf("whole-tree kir text = %d lines, want 21269:\n%s", got, out)
 		}
 		if tc, vc := phase121Count(t, out, "[ok] kir text: "), phase121Count(t, out, "[ok] kir verify: "); tc != vc {
 			t.Errorf("kir.kark count mismatch: %d vs %d\n%s", tc, vc, out)
