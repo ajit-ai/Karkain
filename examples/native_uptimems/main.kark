@@ -1,0 +1,4 @@
+// Native uptime gate fixture. Prints system uptime in milliseconds.
+func main() {
+    print(os_uptime_ms())
+}
