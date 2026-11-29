@@ -15,6 +15,8 @@ No new builtin registration: `os_cpu_count` already exists in `sema.kark` / `che
 
 Fresh kcc: Linux `native-check` accepts and emits a 224-byte ELF; Windows refuses with `error[K145]`. CI executes the ELF on `ubuntu-latest` and asserts a positive integer.
 
+CI measured `whole-tree kir text = 21486` against 21478; both assertion sites were re-pinned to **21486 from that measurement only**, with the chains extended. No value was predicted locally.
+
 ## Not claimed
 
 No byte-identity, no KIR pin prediction (CI must measure), no change to the C23 implementation of `os_cpu_count`.

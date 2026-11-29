@@ -1092,8 +1092,11 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 	// RE-PINNED for the native atomic chunk: 21439 -> 21478 (+39),
 	// measured on the PR #85 CI check (Phase 122 job, 2026-11-29)
 	// (text=21478 verify=21478), never predicted. Historical chain kept.
-	if text != 21478 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 21478; see the comment above for the measured chain. output follows: %s", text, out)
+	// RE-PINNED for the native CPU-count chunk: 21478 -> 21486 (+8),
+	// measured on the PR #86 CI check (Phase 122 job, 2026-11-29)
+	// (text=21486 verify=21486), never predicted. Historical chain kept.
+	if text != 21486 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 21486; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }
