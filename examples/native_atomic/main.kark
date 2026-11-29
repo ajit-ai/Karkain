@@ -1,0 +1,8 @@
+// Native atomic fetch-and-add gate fixture.
+// lock xadd returns the ORIGINAL value. Expected stdout on every native target:
+// 0 then 5 (the array element is 5 after the atomic add).
+func main() {
+    let a = [0, 9]
+    print(atomic_fetch_add(a, 0, 5))
+    print(a[0])
+}
