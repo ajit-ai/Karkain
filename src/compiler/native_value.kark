@@ -4652,6 +4652,26 @@ func natNativeExprHasCall(e) {
 // diagnostic than the true one.
 func natNativeScanCall(e, plan, line, fns) {
     string fname = callFunc(e)
+    if (fname == "os_file_write") {
+        int args = callArgs(e)
+        if (len(args) != 2) {
+            return natNativeRefuse("os_file_write() takes 2 arguments (got " +
+                str(len(args)) + ")", line)
+        }
+        int i = 0
+        while (i < 2) {
+            Value a = args[i]
+            if (nodeType(a) != NODE_IDENT()) {
+                return natNativeRefuse("os_file_write arguments must be string locals", line)
+            }
+            int ord = natNativeSlotIndex(plan, identName(a))
+            if (ord < 0 || natNativeSlotKind(plan, ord) != natKindString()) {
+                return natNativeRefuse("`" + identName(a) + "` is not a string local", line)
+            }
+            i = i + 1
+        }
+        return ""
+    }
     if (fname == "len") {
         return natNativeRefuse("`len()` inside a called function is not lowered by the " +
             "native driver in this slice", line)
@@ -6549,6 +6569,16 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
     int args = callArgs(e)
     int isWin = 0
     if (natStTargetOS(s) == natOSWindows()) { isWin = 1 }
+    // NAT-FS: POSIX file write is inline syscalls, not a user-function call.
+    // The whole-program pre-scan has already refused it on Windows.
+    if (fname == "os_file_write") {
+        int isMac = 0
+        if (natStTargetOS(s) == natOSMac()) { isMac = 1 }
+        int po = natNativeSlotIndex(plan, identName(args[0]))
+        int to = natNativeSlotIndex(plan, identName(args[1]))
+        return natEmitFileWrite(s, natNativeSlotOff(plan, po),
+            natNativeSlotOff(plan, to), binTemp, isMac)
+    }
     int i = 0
     while (i < len(args)) {
         s = natEmitIntExpr(s, args[i], plan, fns, binTemp, extrasBase, frame, depth, rctx)
@@ -7342,8 +7372,68 @@ func natNativeProgram(ast, useRegAlloc) {
 // Calling natPELink for Linux (or vice versa) would not fail loudly; it would
 // produce a PE under a Linux target NAME. That is a miscompile, so the container
 // choice is made once, here, by the same targetOS that chose the stub.
+// NAT-FS: a whole-program pre-scan for a builtin that the native driver
+// cannot lower on a given target. This is deliberately done ONCE here rather
+// than by threading the target OS through the scanner: the scanner has no
+// emitter state, and a global would be shadowed by a function-local on
+// assignment (measured: the generated C declared both). Returning the refusal
+// here means no image is ever written for a forbidden builtin.
+func natAstExprHasCall(e, name) {
+    if (nodeType(e) == NODE_CALL()) {
+        if (callFunc(e) == name) { return 1 }
+    }
+    if (nodeType(e) == NODE_BINARY()) {
+        return natAstExprHasCall(binaryLeft(e), name) + natAstExprHasCall(binaryRight(e), name)
+    }
+    if (nodeType(e) == NODE_UNARY()) { return natAstExprHasCall(unaryOperand(e), name) }
+    if (nodeType(e) == NODE_INDEX()) { return natAstExprHasCall(indexExpr(e), name) }
+    return 0
+}
+
+func natAstStmtsHasCall(stmts, name) {
+    int i = 0
+    while (i < len(stmts)) {
+        Value st = stmts[i]
+        string t = nodeType(st)
+        // ast[1] is the PROGRAM's top-level statements: function declarations,
+        // not main's body. Without this arm the pre-scan never sees a call at
+        // all, which is why the first draft emitted a POSIX image on Windows.
+        if (t == NODE_FUNC_DECL()) {
+            if (natAstStmtsHasCall(natNativeBodyStmts(st), name) == 1) { return 1 }
+        }
+        if (t == NODE_PRINT()) { if (natAstExprHasCall(printVal(st), name) == 1) { return 1 } }
+        if (t == NODE_RETURN()) { if (natAstExprHasCall(retVal(st), name) == 1) { return 1 } }
+        if (t == NODE_EXPR_STMT()) { if (natAstExprHasCall(exprStmtExpr(st), name) == 1) { return 1 } }
+        if (natNativeIsDecl(st) == 1) {
+            if (natAstExprHasCall(natNativeDeclValue(st), name) == 1) { return 1 }
+        }
+        if (t == NODE_IF()) {
+            if (natAstExprHasCall(ifCond(st), name) == 1) { return 1 }
+            if (natAstStmtsHasCall(ifCons(st), name) == 1) { return 1 }
+            if (natAstStmtsHasCall(ifAlt(st), name) == 1) { return 1 }
+        }
+        if (t == NODE_WHILE()) {
+            if (natAstExprHasCall(whileCond(st), name) == 1) { return 1 }
+            if (natAstStmtsHasCall(whileBody(st), name) == 1) { return 1 }
+        }
+        if (t == NODE_FOR()) {
+            if (natAstExprHasCall(forCond(st), name) == 1) { return 1 }
+            if (natAstExprHasCall(forPost(st), name) == 1) { return 1 }
+            if (natAstStmtsHasCall(forBody(st), name) == 1) { return 1 }
+        }
+        if (t == NODE_FOR_IN()) { if (natAstStmtsHasCall(forInBody(st), name) == 1) { return 1 } }
+        if (t == NODE_BLOCK()) { if (natAstStmtsHasCall(blockStmts(st), name) == 1) { return 1 } }
+        i = i + 1
+    }
+    return 0
+}
+
 func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
     Value stmts = ast[1]
+    if (targetOS == 1 && natAstStmtsHasCall(stmts, "os_file_write") == 1) {
+        return [natNativeRefuseNoLine("os_file_write is not available on the Windows native target " +
+            "(no CreateFileA export in the PEB bootstrap)"), []]
+    }
     int mainFn = natNativeFindMain(stmts)
     if (mainFn == 0) {
         return [natNativeRefuseNoLine("no `func main`; the native entry stub calls " +

@@ -1,0 +1,43 @@
+// Native filesystem primitives (Chunk B, POSIX first).
+//
+// All syscall numbers come from native_abi.kark — no local hex conversions.
+// Windows is deliberately NOT implemented here: the PE bootstrap publishes
+// only ExitProcess, GetStdHandle and WriteFile. natNativeProgramOS refuses a
+// program that uses os_file_write on Windows BEFORE any image is written.
+//
+// Linux syscall arguments: RDI, RSI, RDX, R10; RAX carries the number and
+// receives the result.
+
+// openat(AT_FDCWD, path, O_WRONLY|O_CREAT|O_TRUNC, 0644) -> write(fd, text,
+// len) -> close(fd). RAX is 0 on success, the negative errno from openat
+// otherwise. Values that must survive a syscall are staged in binTemp slots;
+// rsp never moves during evaluation.
+func natEmitFileWrite(s, pathOff, textOff, temp, isMac) {
+    s = natLoadStack(s, natRegRAX(), pathOff)
+    s = natStoreStack(s, natRegRAX(), temp)
+    s = natLoadStack(s, natRegRAX(), textOff)
+    s = natStoreStack(s, natRegRAX(), temp + 8)
+    s = natLoadStack(s, natRegRAX(), textOff + 8)
+    s = natStoreStack(s, natRegRAX(), temp + 16)
+
+    s = natMovRegImm32(s, natRegRDI(), 0 - 100)
+    s = natLoadStack(s, natRegRSI(), temp)
+    s = natMovRegImm32(s, natRegRDX(), 577)
+    s = natMovRegImm32(s, natRegR10(), 420)
+    s = natMovRegImm32(s, natRegRAX(), natABISysOpenAt(isMac))
+    s = natSyscall(s)
+    s = natStoreStack(s, natRegRAX(), temp + 24)
+
+    s = natLoadStack(s, natRegRDI(), temp + 24)
+    s = natLoadStack(s, natRegRSI(), temp + 8)
+    s = natLoadStack(s, natRegRDX(), temp + 16)
+    s = natMovRegImm32(s, natRegRAX(), natABISysWrite(isMac))
+    s = natSyscall(s)
+
+    s = natLoadStack(s, natRegRDI(), temp + 24)
+    s = natMovRegImm32(s, natRegRAX(), natABISysClose(isMac))
+    s = natSyscall(s)
+
+    s = natMovRegImm32(s, natRegRAX(), 0)
+    return s
+}

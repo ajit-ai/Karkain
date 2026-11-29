@@ -18,6 +18,22 @@
 - Rebuilt kcc from the edited `.kark` tree.
 - `examples/native_arith/main.kark` executed on the native PE target: exact stdout `3/2/-2/1/0/1`, exit 0. No behavior change from the refactor.
 
+## Native file write (POSIX)
+
+New files / changes in this branch beyond the ABI baseline:
+
+| File | Change |
+|---|---|
+| `src/compiler/native_fs.kark` | **new** — `natEmitFileWrite`: `openat(AT_FDCWD, path, O_WRONLY\|O_CREAT\|O_TRUNC, 0644)` → `write` → `close`, using only ABI constants. |
+| `src/compiler/native_value.kark` | whole-program pre-scan `natAstStmtsHasCall` refuses `os_file_write` on Windows before any image is written; scanner validates two string locals; `natEmitIntCall` dispatches to the new emitter. |
+| `src/compiler/sema.kark`, `src/compiler/checker.kark` | `os_file_write` registered as a 2-argument builtin. |
+
+The pre-scan fixes the global-shadowing problem: `ast[1]` is the list of top-level FUNCTION declarations, so the walker must descend through `NODE_FUNC_DECL` into each body. Without that arm the first draft emitted a POSIX image on Windows.
+
+Verified on fresh kcc built from the edited `.kark`: Windows `native-check` refuses with `error[K145]` naming the missing `CreateFileA` export; Linux `native-check` reports `[ok] native supported`; a Linux ELF image is produced (240 bytes, `7F 45 4C 46` header).
+
 ## Not claimed
 
-No new capability yet — this is the shared contract, not a feature. No KIR pin is predicted; CI must measure the new whole-tree count when this branch gets its PR. Windows `CreateFileA` is not in the PEB bootstrap, so file I/O on Windows remains a separate decision.
+- Execution evidence: this host is windows/amd64 with no WSL, so the Linux ELF was emitted and structurally checked but **not executed**. The Linux CI leg must execute it.
+- Windows file I/O: refused by name until `CreateFileA` / `CloseHandle` are added to the PEB export walk.
+- No byte-identity claim; no KIR pin predicted — CI must measure the new whole-tree count.

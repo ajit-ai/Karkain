@@ -60,6 +60,7 @@ func isCheckerBuiltin(name) {
     if (name == "mapHas") { return 1 }
     if (name == "karkain_len") { return 1 }
     if (name == "trim") { return 1 }
+    if (name == "os_file_write") { return 1 }
     if (name == "contains") { return 1 }
     if (name == "split") { return 1 }
     if (name == "sqrt") { return 1 }
@@ -196,6 +197,7 @@ func checkerBuiltinArity(name) {
     if (name == "mapHas") { return 2 }
     if (name == "karkain_len") { return 1 }
     if (name == "trim") { return 1 }
+    if (name == "os_file_write") { return 2 }
     if (name == "contains") { return 2 }
     if (name == "split") { return 2 }
     if (name == "sqrt") { return 1 }
