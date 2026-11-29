@@ -212,8 +212,13 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
             OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc --target native-x86_64-linux)
-            if [ "$OUT" != "$(printf '1\n1\n1')" ]; then
-              echo "unexpected monotonic-clock stdout: $OUT"
+            A=$(printf '%s\n' "$OUT" | sed -n '1p')
+            B=$(printf '%s\n' "$OUT" | sed -n '2p')
+            case "$A$B" in
+              *[!0-9]*) echo "monotonic clock did not print two integers: $OUT"; exit 1;;
+            esac
+            if [ "$A" -le 0 ] || [ "$B" -lt "$A" ]; then
+              echo "monotonic clock is not positive and non-decreasing: $OUT"
               exit 1
             fi
           else
