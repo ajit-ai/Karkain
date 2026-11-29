@@ -33,6 +33,7 @@ jobs:
       stdlib: ${{ steps.detect.outputs.stdlib }}
       kark: ${{ steps.detect.outputs.kark }}
       tests: ${{ steps.detect.outputs.tests }}
+      broad: ${{ steps.detect.outputs.broad }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,7 +46,7 @@ jobs:
           emit() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             emit docs true; emit compiler true; emit native true
-            emit stdlib true; emit kark true; emit tests true
+            emit stdlib true; emit kark true; emit tests true; emit broad true
             exit 0
           fi
           BASE="${{ github.event.pull_request.base.sha }}"
@@ -53,12 +54,31 @@ jobs:
           CHANGED=$(git diff --name-only "$BASE...$HEAD")
           printf '%s\n' "$CHANGED" > changed-files.txt
           match() { printf '%s\n' "$CHANGED" | grep -Eq "$1" && echo true || echo false; }
-          emit docs "$(match '^docs/|^README\.md|^\.github/')"
-          emit compiler "$(match '^src/compiler/|^pkg/compiler/|^pkg/codegen/|^pkg/parser/|^pkg/lexer/|^pkg/sema/|^pkg/cli/|^cmd/|^go\.mod$')"
-          emit native "$(match '^pkg/native/|^src/compiler/native_|^examples/native_|^examples/native-|^runtime/')"
-          emit stdlib "$(match '^stdlib/')"
-          emit kark "$(match '\.kark$')"
-          emit tests "$(match '^pkg/|^conformance/|^examples/|^kcc-tests/')"
+          docs=$(match '^docs/|^README\.md$')
+          compiler=$(match '^src/|^pkg/|^cmd/|^go\.mod$|^go\.sum$')
+          native=$(match '^pkg/native/|^src/compiler/native_|^examples/native_|^examples/native-|^runtime/')
+          stdlib=$(match '^stdlib/')
+          kark=$(match '\.kark$')
+          tests=$(match '^pkg/|^conformance/|^examples/|^kcc-tests/')
+
+          # Fail safe: any changed file outside the recognised source/document
+          # roots (CI config, VERSION, scripts, root docs, release notes), or an
+          # empty diff, must expand selection instead of silently running no
+          # relevant tests. `.github/` is deliberately NOT classified as docs:
+          # a workflow edit is a configuration change and must broaden gates.
+          KNOWN='^docs/|^README|^LICENSE|^AUTHORS|^CHANGELOG|^src/|^pkg/|^cmd/|^stdlib/|^examples/|^conformance/|^kcc-tests/|^runtime/|^go\.mod$|^go\.sum$'
+          UNCLASSIFIED=$(printf '%s\n' "$CHANGED" | grep -Ev "$KNOWN" | grep -v '^$' || true)
+          broad=false
+          if [ -z "$CHANGED" ] || [ -n "$UNCLASSIFIED" ]; then
+            broad=true
+            docs=true; compiler=true; native=true
+            stdlib=true; kark=true; tests=true
+            echo "Broad PR validation triggered; unclassified paths:"
+            printf '%s\n' "$UNCLASSIFIED"
+          fi
+          emit docs "$docs"; emit compiler "$compiler"; emit native "$native"
+          emit stdlib "$stdlib"; emit kark "$kark"; emit tests "$tests"
+          emit broad "$broad"
           echo "Changed paths:"
           cat changed-files.txt
 
@@ -146,6 +166,11 @@ jobs:
 
       - name: Build compiler
         run: go build -o karkain ./cmd/karkain
+
+      - name: Broad validation mode
+        if: needs.changes.outputs.broad == 'true'
+        shell: bash
+        run: echo "Unclassified or configuration changes present — expanded PR gate selection is active."
 
       # Compiler sources changed: the self-hosted checker and the stage-1
       # transpile are the first things a .kark change can break.
@@ -1762,68 +1787,88 @@ jobs:
     # pull requests, or full regression on every other event. A skipped needed
     # job must not silently remove the build, so `!cancelled()` plus an explicit
     # result check is used instead of the default all-success behaviour.
-    needs: [pr-fast, test]
+    needs: [pr-fast, test, kcc-whole-tree]
     if: >-
       !cancelled() &&
       needs.pr-fast.result != 'failure' &&
       needs.test.result != 'failure' &&
-      (needs.pr-fast.result == 'success' || needs.test.result == 'success')
+      needs.kcc-whole-tree.result != 'failure' &&
+      (needs.pr-fast.result == 'success' || needs.test.result == 'success') &&
+      (github.event_name != 'pull_request' || matrix.pr == true)
     runs-on: ubuntu-latest
     strategy:
+      # PRs build the two host-relevant archives; 32-bit widths are already
+      # type-checked by the cross-arch vet in fast/full qualification. The
+      # other eleven targets remain MANDATORY on main/schedule/dispatch/tags,
+      # so the 13-target release matrix is unchanged for qualification.
+      fail-fast: false
       matrix:
         include:
           - goos: windows
             goarch: amd64
             ext: .exe
             format: zip
+            pr: true
           - goos: windows
             goarch: arm64
             ext: .exe
             format: zip
+            pr: false
           - goos: linux
             goarch: amd64
             ext: ""
             format: tar.gz
+            pr: true
           - goos: linux
             goarch: arm64
             ext: ""
             format: tar.gz
+            pr: false
           - goos: linux
             goarch: arm
             ext: ""
             format: tar.gz
+            pr: false
           - goos: linux
             goarch: "386"
             ext: ""
             format: tar.gz
+            pr: false
           - goos: linux
             goarch: ppc64le
             ext: ""
             format: tar.gz
+            pr: false
           - goos: linux
             goarch: s390x
             ext: ""
             format: tar.gz
+            pr: false
           - goos: darwin
             goarch: amd64
             ext: ""
             format: tar.gz
+            pr: false
           - goos: darwin
             goarch: arm64
             ext: ""
             format: tar.gz
+            pr: false
           - goos: freebsd
             goarch: amd64
             ext: ""
             format: tar.gz
+            pr: false
           - goos: netbsd
             goarch: amd64
             ext: ""
             format: tar.gz
+            pr: false
           - goos: openbsd
             goarch: amd64
             ext: ""
             format: tar.gz
+            pr: false
     steps:
       - uses: actions/checkout@v4
 
