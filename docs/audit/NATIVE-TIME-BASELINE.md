@@ -32,7 +32,7 @@ CI run `46235806705` failed with `exit status 3`: `the self-hosted engine emitte
 
 CI also reported `whole-tree kir text = 21281 lines, want 21243` (verify 21281). Both assertion sites were re-pinned to **21281 from that measurement only**, with the chains extended. No value was predicted locally.
 
-The next CI step executed the ELF and printed `0 / 0`: **the raw `clock_gettime` syscall returns a zeroed buffer for `CLOCK_MONOTONIC` on modern Linux**, where the VDSO provides it. The capability was using the wrong clock id for a plain syscall. Changed to `CLOCK_REALTIME` (id 0), which the raw syscall fills correctly. The contract remains "positive, non-decreasing milliseconds" — wall-clock ms since epoch satisfies it. Verified locally: a fresh kcc emits a valid 479-byte ELF for the fixture; execution is still CI-only on this windows/amd64 host.
+Two CI steps executed the ELF and printed `0 / 0` — with `CLOCK_MONOTONIC` (1) and then `CLOCK_REALTIME` (0). The pointer-based `clock_gettime` path is abandoned: with a raw syscall and an `lea`'d struct pointer it yields zeros on the CI kernel. Replaced with Linux `time(2)` (`__NR_time` 201), which returns seconds directly in RAX with no buffer and no VDSO; the result is seconds*1000. The contract remains "positive, non-decreasing milliseconds" — wall-clock ms since epoch satisfies it. Locally a fresh kcc emits a valid ELF for the fixture; execution is CI-only on this windows/amd64 host.
 
 ## Not claimed
 

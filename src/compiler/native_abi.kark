@@ -71,11 +71,10 @@ func natABISysKill(isMac) {
     return 62
 }
 
-// Linux __NR_clock_gettime 228. CLOCK_REALTIME is 0: unlike CLOCK_MONOTONIC
-// (1), the raw syscall returns a valid time for it. MONOTONIC is resolved by
-// the vDSO on modern kernels; the raw syscall path left the buffer zero, which
-// CI measured as a printed `0`. Darwin's number and layout are not verified,
-// so the builtin is refused on macOS rather than guessed.
-func natABISysClockGettime() { return 228 }
-func natABIClockRealtime()   { return 0 }
-func natABITimespecBytes()   { return 16 }
+// Linux __NR_time 201. time(NULL) returns whole seconds directly in RAX:
+// no struct buffer, no pointer register and no VDSO. Both clock_gettime
+// variants were tried and CI measured `0/0` from the raw syscall path, so the
+// pointer-based form is abandoned in favour of this one-register syscall.
+// Darwin/Windows are still refused rather than guessed.
+func natABISysTime()       { return 201 }
+func natABITimespecBytes() { return 16 }

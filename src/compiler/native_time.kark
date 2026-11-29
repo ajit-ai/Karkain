@@ -1,34 +1,18 @@
-// Native monotonic clock (Chunk B).
+// Native wall clock (Chunk B), Linux time(2) only.
 //
-// Linux only: __NR_clock_gettime 228 writes a 16-byte struct timespec
-// {tv_sec, tv_nsec} into the caller's buffer. Darwin's syscall number and
-// struct layout are not verified, so natNativeProgramOS refuses this builtin
-// on macOS and Windows before an image is written.
+// __NR_time 201 takes a NULL pointer and returns whole seconds directly in
+// RAX. The earlier clock_gettime versions wrote a struct through an lea'd
+// pointer; CI executed that path on ubuntu-latest and measured `0/0`, so the
+// pointer-based form is abandoned. This one has no buffer and no vDSO.
 //
-// The result is milliseconds: tv_sec * 1000 + tv_nsec / 1000000. Both
-// constants are literals, so the signed-division lowering added in the
-// arithmetic chunk handles the second one and no runtime diagnostic is needed.
+// Result: seconds * 1000. Both operands are literals/registers, so the
+// low-risk multiply path is used; no division and no runtime diagnostic.
+// Darwin/Windows are refused before an image is written.
 
 func natEmitMonotonic(s, binTemp) {
-    s = natLeaRegStack(s, natRegRDI(), binTemp)
-    s = natMovRegImm32(s, natRegRSI(), natABIClockRealtime())
-    s = natMovRegImm32(s, natRegRAX(), natABISysClockGettime())
+    s = natMovRegImm32(s, natRegRDI(), 0)
+    s = natMovRegImm32(s, natRegRAX(), natABISysTime())
     s = natSyscall(s)
-
-    // syscall clobbers RCX and R11, so every register used after it is
-    // reloaded. tv_sec is staged in binTemp+32, well inside the 512-byte
-    // scratch region.
-    s = natLoadStack(s, natRegRAX(), binTemp)
     s = natMovRegImm32(s, natRegRCX(), 1000)
-    s = natMulRegReg(s, natRegRAX(), natRegRCX())
-    s = natStoreStack(s, natRegRAX(), binTemp + 32)
-
-    s = natLoadStack(s, natRegRAX(), binTemp + 8)
-    s = natMovRegImm64(s, natRegRCX(), 1000000)
-    s = natCqo(s)
-    s = natIDivReg(s, natRegRCX())
-    s = natMovRegReg(s, natRegRCX(), natRegRAX())
-
-    s = natLoadStack(s, natRegRAX(), binTemp + 32)
-    return natAddRegReg(s, natRegRAX(), natRegRCX())
+    return natMulRegReg(s, natRegRAX(), natRegRCX())
 }
