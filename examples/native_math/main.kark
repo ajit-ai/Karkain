@@ -1,0 +1,6 @@
+// Native integer square root gate fixture.
+func main() {
+    print(math_isqrt(144))
+    print(math_isqrt(17))
+    print(math_isqrt(0))
+}

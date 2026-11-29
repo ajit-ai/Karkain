@@ -87,3 +87,6 @@ func natABISysinfoUptime()   { return 0 }
 func natABISysinfoTotalRam() { return 32 }
 func natABISysinfoFreeRam()  { return 40 }
 func natABISysinfoMemUnit()  { return 104 }
+
+// Linux getrandom(2): RDI=buffer, RSI=length, RDX=flags, returns byte count.
+func natABISysGetRandom() { return 318 }

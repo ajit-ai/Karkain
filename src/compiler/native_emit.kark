@@ -1753,6 +1753,16 @@ func natCvttsd2siGpXmm(s, dst, src) {
     return natModrm(s, 3, dst, src)
 }
 
+// sqrtsd xmm, xmm — F2 0F 51 /r. The mandatory prefix comes BEFORE REX,
+// exactly like the other double-precision primitives (151A Step 8a).
+func natSqrtSdXmm(s, x) {
+    s = natByte(s, natMask(53))          // 0xF2
+    s = natRex(s, 0, x, x)
+    s = natByte(s, natMask(7))           // 0x0F
+    s = natByte(s, 81)                   // 0x51
+    return natModrm(s, 3, x, x)
+}
+
 func natXorpdXmmXmm(s, dst, src) {
     s = natByte(s, natMask(54))
     s = natRex(s, 0, dst, src)

@@ -403,6 +403,25 @@ jobs:
       - name: Run v1.2.38 direct kcc run native default gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1238_' -count=1 -timeout 30m
 
+      # Chunk C: isqrt runs on every native target (pure SSE2); getrandom is
+      # Linux-only and refused elsewhere by name.
+      - name: Run native math and random gate
+        shell: bash
+        run: |
+          ISQRT=$(go run ./cmd/karkain run examples/native_math/main.kark --engine kcc --target native-x86_64-linux)
+          if [ "$ISQRT" != "$(printf '12\n4\n0')" ]; then
+            echo "unexpected isqrt output: $ISQRT"; exit 1
+          fi
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            A=$(go run ./cmd/karkain run examples/native_random/main.kark --engine kcc --target native-x86_64-linux)
+            B=$(go run ./cmd/karkain run examples/native_random/main.kark --engine kcc --target native-x86_64-linux)
+            case "$A$B" in *[!0-9-]*) echo "not an integer: $A / $B"; exit 1;; esac
+            if [ "$A" = "$B" ]; then echo "getrandom returned identical values"; exit 1; fi
+          else
+            OUT=$(go run ./cmd/karkain run examples/native_random/main.kark --engine kcc 2>&1 || true)
+            case "$OUT" in *os_random_int*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
+          fi
+
       # Chunk B: sysinfo-backed uptime and RAM metrics lower in the kcc native
       # driver. Linux executes the ELF; other runners assert the named refusal.
       - name: Run native system metrics gate
