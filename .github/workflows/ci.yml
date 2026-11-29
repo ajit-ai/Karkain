@@ -204,6 +204,21 @@ jobs:
       - name: Run v1.2.38 direct kcc run native default gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1238_' -count=1 -timeout 30m
 
+      # Native arithmetic chunk: signed / and % and comparison-as-value are
+      # lowered by kcc itself. The expected stdout is compared byte for byte;
+      # a wrong sign on a negative division or a branch left in RAX fails here.
+      - name: Run native arithmetic chunk gate
+        shell: bash
+        run: |
+          TARGET=native-x86_64-linux
+          if [ "$RUNNER_OS" = "Windows" ]; then TARGET=native-x86_64-windows; fi
+          OUT=$(go run ./cmd/karkain run examples/native_arith/main.kark --engine kcc --target "$TARGET")
+          EXPECTED=$(printf '3\n2\n-2\n1\n0\n1')
+          if [ "$OUT" != "$EXPECTED" ]; then
+            echo "unexpected native stdout: $OUT"
+            exit 1
+          fi
+
       # Phase 122 moved to its OWN job (`kcc-whole-tree`). It is NOT skipped and NOT
       # weakened -- it still runs every subtest, including the whole-tree kcc
       # self-check. See that job for why it was moved.

@@ -1587,6 +1587,44 @@ func natDivReg(s, r) {
     return natModrm(s, 3, 6, r)
 }
 
+// NAT-DIV: idiv r/m64 (SIGNED rdx:rax / r): REX.W + F7 /7.
+//
+// Only the /7 extension differs from natDivReg above; F7 is already natMask(31)
+// and natModrm already knows mod=3, so this adds NO new selector to natMask.
+// cqo (natCqo) must precede this instruction: it sign-extends RAX into RDX to
+// form the 128-bit dividend. The quotient lands in RAX and the remainder in
+// RDX, which is exactly what C's `/` and `%` mean (truncation toward zero,
+// remainder with the sign of the dividend).
+//
+// A zero divisor needs no check here: x86 idiv raises #DE on a zero divisor or
+// on the signed overflow case RAX=INT64_MIN / -1, so a dynamic bad divisor is a
+// loud CPU trap rather than a wrong answer. A literal zero divisor is refused
+// earlier by the scanner.
+func natIDivReg(s, r) {
+    s = natRex(s, 1, 0, r)
+    s = natByte(s, natMask(31))
+    return natModrm(s, 3, 7, r)
+}
+
+// NAT-CMPVAL: setcc r/m8 -- 0F xx /0. The caller passes the second opcode byte
+// (0x94 sete, 0x95 setne, 0x9C setl, 0x9D setge, 0x9E setle, 0x9F setg).
+// ModRM rm=RAX selects AL, the low byte of the expression-result register.
+func natSetcc(s, op) {
+    s = natByte(s, natMask(7))          // 0F escape
+    s = natByte(s, op)
+    return natModrm(s, 3, 0, natRegRAX())
+}
+
+// movzx r64, r/m8 -- REX.W 0F B6 /r. The REX.W promotes the DESTINATION; the
+// source is still one byte. natMovzxRegMem8 is the MEMORY form and cannot be
+// reused here because setcc writes a REGISTER.
+func natMovzxRegReg8(s, dst, src) {
+    s = natRex(s, 1, 0, src)
+    s = natByte(s, natMask(7))          // 0F escape
+    s = natByte(s, 182)                 // 0xB6
+    return natModrm(s, 3, dst, src)
+}
+
 // natStoreMem8 emits mov [base], r8 for a single byte: 88 /r.
 //
 // NO REX PREFIX, and that is a correctness requirement rather than a byte

@@ -380,8 +380,17 @@ func TestPhase122_PipelineOwnership(t *testing.T) {
 		// (text=20989 verify=20989), never predicted. Delta is the signal
 		// builtin wiring in checker/sema/codegen plus the regenerated
 		// osctl_runtime.kark. Historical chain kept above.
-		if got := phase121Count(t, out, "[ok] kir text: "); got != 20989 {
-			t.Errorf("whole-tree kir text = %d lines, want 20989:\n%s", got, out)
+		// RE-PINNED FOR the native arithmetic chunk: 20989 -> 21028 (+39),
+		// measured on the PR #78 CI check (Phase 122 job, 2026-11-29)
+		// (text=21028 verify=21028), never predicted. Delta is the new
+		// native_emit.kark / native_value.kark statements; KIR renders the AST,
+		// so comments contribute nothing. Historical chain kept above.
+		// RE-PINNED after the dynamic-divisor diagnostic fix: 21028 -> 21031
+		// (+3), measured on the PR #78 CI check (Phase 122 job, 2026-11-29)
+		// (text=21031 verify=21031), never predicted. Delta is three scanner
+		// statements. Historical chain kept above.
+		if got := phase121Count(t, out, "[ok] kir text: "); got != 21031 {
+			t.Errorf("whole-tree kir text = %d lines, want 21031:\n%s", got, out)
 		}
 		if tc, vc := phase121Count(t, out, "[ok] kir text: "), phase121Count(t, out, "[ok] kir verify: "); tc != vc {
 			t.Errorf("kir.kark count mismatch: %d vs %d\n%s", tc, vc, out)

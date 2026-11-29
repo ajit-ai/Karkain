@@ -4139,7 +4139,7 @@ func natNativeSubset() {
         "an integer array literal or a record literal, `let ... = push(arr, v)`, and `let` of an integer " +
         "expression inside a called function; `print` and `return` of an integer " +
         "literal, a local, `a[i]`, `len(a)`, an int/float record field, an integer " +
-        "expression (`+ - *`, unary `-`), a call to a user function, and (in direct " +
+        "expression (`+ - * / %`, unary `-`, a comparison as a value), a call to a user function, and (in direct " +
         "print position) a string record field; and `record.field = value` for an " +
         "integer local/literal or a string literal. This is refused HERE, by kcc, " +
         "and is not handed to the Go engine."
@@ -5056,8 +5056,34 @@ func natNativeScanIntExpr(e, plan, line, fns, depth) {
     }
     if (t == NODE_BINARY()) {
         int op = binaryOp(e)
-        if (op != "+" && op != "-" && op != "*") {
-            return natNativeRefuse("unsupported operator '" + op + "' (want +, - or *)", line)
+        // NAT-DIV: `/` and `%` are now lowered by the native driver. A literal
+        // zero divisor is refused HERE, before emission, because idiv would
+        // otherwise raise #DE at run time with no source location. A dynamic
+        // zero divisor still raises #DE (a loud trap, never a wrong value).
+        // NAT-CMPVAL: a comparison may now be used as a VALUE (print, let,
+        // return, or an operand of another expression). It materialises 1 or 0
+        // with setcc + movzx; as a CONDITION it still uses natEmitIntCond,
+        // which is a branch and leaves no value in RAX.
+        if (op != "+" && op != "-" && op != "*" && op != "/" && op != "%" &&
+            op != "==" && op != "!=" && op != "<" && op != "<=" && op != ">" && op != ">=") {
+            return natNativeRefuse("unsupported operator '" + op +
+                "' (want +, -, *, /, % or a comparison)", line)
+        }
+        if (op == "/" || op == "%") {
+            Value rhs = binaryRight(e)
+            if (nodeType(rhs) == NODE_INT_LIT()) {
+                if (int(intLitVal(rhs)) == 0) {
+                    return natNativeRefuse("division by zero (literal divisor)", line)
+                }
+            } else {
+                // A dynamic divisor can be zero at run time. idiv raises #DE,
+                // which the CLI reports as a SIGFPE -- the Phase-100 source-located
+                // "division by zero at <file>:<line>" diagnostic is LOST. Refuse
+                // by name so the C23 path handles it, as measured by
+                // TestKCCRun_FailureStillReportsAndExitsNonZero (CI run above).
+                return natNativeRefuse("division by a non-literal is not lowered by the " +
+                    "native driver (the runtime diagnostic is unavailable)", line)
+            }
         }
         if (depth >= natMaxBinDepth()) {
             return natNativeRefuse("expression nesting exceeds " + str(natMaxBinDepth()) +
@@ -6320,8 +6346,37 @@ func natEmitIntExpr(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
         s = natMovRegReg(s, natRegRCX(), natRegRAX())
         s = natLoadStack(s, natRegRAX(), binTemp + depth * 8)
         int op = binaryOp(e)
+        // NAT-CMPVAL: as a VALUE the comparison does not jump. cmp sets flags,
+        // setcc writes AL (1 or 0), and movzx promotes it back to the 64-bit
+        // expression register. The condition path above (natEmitIntCond) is
+        // unchanged: it still jumps on the inverse test and leaves no value.
+        if (op == "==" || op == "!=" || op == "<" || op == "<=" || op == ">" || op == ">=") {
+            s = natCmpRegReg(s, natRegRAX(), natRegRCX())
+            int cc = 148                       // 0x94 sete
+            if (op == "!=") { cc = 149 }        // 0x95 setne
+            if (op == "<")  { cc = 156 }        // 0x9C setl
+            if (op == ">=") { cc = 157 }        // 0x9D setge
+            if (op == "<=") { cc = 158 }        // 0x9E setle
+            if (op == ">")  { cc = 159 }        // 0x9F setg
+            s = natSetcc(s, cc)
+            return natMovzxRegReg8(s, natRegRAX(), natRegRAX())
+        }
         if (op == "+") { return natAddRegReg(s, natRegRAX(), natRegRCX()) }
         if (op == "-") { return natSubRegReg(s, natRegRAX(), natRegRCX()) }
+        if (op == "/") {
+            // NAT-DIV: cqo forms rdx:rax, idiv divides by the divisor in RCX.
+            // The quotient is already in RAX. Operand order is unchanged:
+            // RAX holds the left operand, RCX the right one.
+            s = natCqo(s)
+            return natIDivReg(s, natRegRCX())
+        }
+        if (op == "%") {
+            // Same division, but the value of `%` is the REMAINDER in RDX.
+            // Moving RDX to RAX keeps the expression-result register contract.
+            s = natCqo(s)
+            s = natIDivReg(s, natRegRCX())
+            return natMovRegReg(s, natRegRAX(), natRegRDX())
+        }
         return natMulRegReg(s, natRegRAX(), natRegRCX())
     }
     return natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx)

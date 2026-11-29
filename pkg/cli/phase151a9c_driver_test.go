@@ -125,13 +125,14 @@ var nat9cCases = []nat9cCase{
 		// deleted, keeping the table's intent -- "an expression this driver cannot
 		// lower is refused by name" -- with an operator that stays out of scope.
 		//
-		// `/` is the right replacement because the refusal is TRUE PARITY, measured:
-		// the Go oracle answers `unsupported operator '/' (want +, - or *)` for the
-		// same program, so this pins a shared boundary rather than a kcc narrowing.
-		// (`refuse_while` above is the opposite case and is commented as such: the
-		// oracle lowers `while`, kcc does not, so that one is a kcc-side narrowing.)
+		// The native arithmetic chunk added `/`, `%` and comparison-as-value, so
+		// the former division row stopped being a refusal (CI: "kcc ACCEPTED a
+		// program it cannot lower"). It was REPLACED, not deleted: a map-literal
+		// binding is still outside every target's subset, measured as
+		// error[K145] with no image. (`refuse_while` above remains the opposite
+		// case: the oracle lowers it, kcc does not.)
 		name:     "refuse_binary_expression",
-		src:      "func main() {\n    print(1 / 2)\n}\n",
+		src:      "func main() {\n    let m = {1: 2}\n    print(m[1])\n}\n",
 		wantExit: 0, refuse: "error[K145]",
 	},
 	{
