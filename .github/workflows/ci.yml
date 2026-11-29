@@ -204,6 +204,30 @@ jobs:
       - name: Run v1.2.38 direct kcc run native default gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1238_' -count=1 -timeout 30m
 
+      # Chunk B: sysinfo-backed uptime and RAM metrics lower in the kcc native
+      # driver. Linux executes the ELF; other runners assert the named refusal.
+      - name: Run native system metrics gate
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc --target native-x86_64-linux)
+            I=0
+            while read -r V; do
+              I=$((I + 1))
+              case "$V" in
+                *[!0-9]*) echo "metrics line $I is not an integer: $OUT"; exit 1;;
+              esac
+              if [ "$V" -le 0 ]; then echo "metrics line $I is not positive: $OUT"; exit 1; fi
+            done <<< "$OUT"
+            if [ "$I" -ne 3 ]; then echo "expected three metrics lines: $OUT"; exit 1; fi
+          else
+            OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc 2>&1 || true)
+            case "$OUT" in
+              *sysinfo-based\ metrics*) ;;
+              *) echo "expected a sysinfo refusal, got: $OUT"; exit 1;;
+            esac
+          fi
+
       # Chunk B: os_monotonic_ms lowers to clock_gettime in the kcc native
       # driver. The Linux leg executes the ELF; the Windows/macOS legs check
       # that the builtin is refused by name, so no wrong image is produced.

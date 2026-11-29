@@ -1,0 +1,41 @@
+// Native system metrics (Chunk B), Linux sysinfo(2) only.
+//
+// The kernel writes a 112-byte struct sysinfo into the caller's buffer. We
+// need three fields: uptime (offset 0), totalram (32), freeram (40) and
+// mem_unit (104). RAM values are in mem_unit units, so MB = value *
+// mem_unit / 1048576. All divisors are literals, so the signed / lowering
+// from the arithmetic chunk handles them.
+//
+// Darwin uses sysctl(3) with a completely different layout; Windows has no
+// equivalent in the native entry stub. Both are refused before an image is
+// written rather than guessed.
+
+// Load one 64-bit field from the sysinfo struct into RAX.
+func natSysinfoField(s, binTemp, off) {
+    return natLoadStack(s, natRegRAX(), binTemp + off)
+}
+
+// Convert the RAX RAM value to MB using mem_unit from binTemp+104.
+func natSysinfoToMB(s, binTemp) {
+    s = natStoreStack(s, natRegRAX(), binTemp + 120)
+    s = natLoadStack(s, natRegRCX(), binTemp + natABISysinfoMemUnit())
+    s = natLoadStack(s, natRegRAX(), binTemp + 120)
+    s = natMulRegReg(s, natRegRAX(), natRegRCX())
+    s = natMovRegImm64(s, natRegRCX(), 1048576)
+    s = natCqo(s)
+    s = natIDivReg(s, natRegRCX())
+    return s
+}
+
+func natEmitSysinfo(s, binTemp, which) {
+    s = natLeaRegStack(s, natRegRDI(), binTemp)
+    s = natMovRegImm32(s, natRegRAX(), natABISysSysinfo())
+    s = natSyscall(s)
+    if (which == 0) { return natSysinfoField(s, binTemp, natABISysinfoUptime()) }
+    if (which == 1) {
+        s = natSysinfoField(s, binTemp, natABISysinfoTotalRam())
+        return natSysinfoToMB(s, binTemp)
+    }
+    s = natSysinfoField(s, binTemp, natABISysinfoFreeRam())
+    return natSysinfoToMB(s, binTemp)
+}

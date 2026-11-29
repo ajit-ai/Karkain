@@ -75,6 +75,15 @@ func natABISysKill(isMac) {
 // no struct buffer, no pointer register and no VDSO. Both clock_gettime
 // variants were tried and CI measured `0/0` from the raw syscall path, so the
 // pointer-based form is abandoned in favour of this one-register syscall.
-// Darwin/Windows are still refused rather than guessed.
 func natABISysTime()       { return 201 }
 func natABITimespecBytes() { return 16 }
+
+// Linux __NR_sysinfo 99 and x86-64 struct sysinfo offsets: uptime 0,
+// totalram 32, freeram 40, mem_unit 104; struct size 112 bytes. Darwin uses
+// sysctl instead and is refused rather than guessed.
+func natABISysSysinfo()      { return 99 }
+func natABISysinfoBytes()    { return 112 }
+func natABISysinfoUptime()   { return 0 }
+func natABISysinfoTotalRam() { return 32 }
+func natABISysinfoFreeRam()  { return 40 }
+func natABISysinfoMemUnit()  { return 104 }
