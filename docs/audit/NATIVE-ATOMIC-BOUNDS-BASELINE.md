@@ -15,6 +15,8 @@ The first draft inverted the comparison (`natJb` traps when `i < len`) and trapp
 - Valid fixture `examples/native_atomic/main.kark`: PE prints `0` then `5`, exit 0.
 - Out-of-range fixture `examples/native_atomic_oob/main.kark`: PE terminates with `0x80000003` (STATUS_BREAKPOINT).
 
+CI measured `whole-tree kir text = 21517` against 21498; both assertion sites were re-pinned to **21517 from that measurement only**, with the chains extended. No value was predicted locally.
+
 ## Not claimed
 
 No source-located runtime diagnostic — the trap is loud but unnamed. No byte-identity, no KIR pin prediction.
