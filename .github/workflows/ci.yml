@@ -198,6 +198,12 @@ jobs:
       - name: Run v1.2.37 kcc artifact cache gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1237_' -count=1 -timeout 20m
 
+      # v1.2.38: direct kcc run prefers the native backend when kcc's own
+      # driver accepts the program. PATH shims prove no gcc/go is invoked on
+      # the native path, with the legacy C23 run as the non-empty control.
+      - name: Run v1.2.38 direct kcc run native default gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1238_' -count=1 -timeout 30m
+
       # Phase 122 moved to its OWN job (`kcc-whole-tree`). It is NOT skipped and NOT
       # weakened -- it still runs every subtest, including the whole-tree kcc
       # self-check. See that job for why it was moved.

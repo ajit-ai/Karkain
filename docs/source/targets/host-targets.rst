@@ -215,6 +215,11 @@ facts, and both are worth stating precisely:
 - The Go engine remains a supported, documented path for all three
   targets. It is the **reference** implementation the native differential
   compares against, not a required fallback.
+- With no explicit ``--target``, both ``karkain run`` (v1.2.35) and direct
+  ``kcc run`` (v1.2.38) select the host's native target when kcc's own
+  driver can lower the program; a refusal keeps the C23/gcc path. An
+  explicit ``--target`` is never rewritten. The native emitters are
+  x86_64-only, so this implicit default is for x86_64 hosts.
 
 Verified status of this claim
 -----------------------------

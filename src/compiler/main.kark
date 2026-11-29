@@ -63,9 +63,17 @@ func main() {
             return
         }
         string target = "c23"
-        if (argc >= 5 && args[3] == "--target") { target = args[4] }
-        if (isNativeTarget(target)) {
+        int explicitTarget = 0
+        if (argc >= 5 && args[3] == "--target") { target = args[4]; explicitTarget = 1 }
+        // v1.2.38: an explicit --target is NEVER rewritten. With no target,
+        // kcc asks its own driver (via natNativeProgramOS in runNativeDefault)
+        // and falls back to C23 on a refusal.
+        if (explicitTarget == 1 && isNativeTarget(target)) {
             runNativeFile(args[2], target, natHasFlag(args, "--regalloc"))
+            return
+        }
+        if (explicitTarget == 0) {
+            runNativeDefault(args[2], natHasFlag(args, "--regalloc"))
             return
         }
         runFile(args[2])
@@ -101,7 +109,7 @@ func main() {
             print("Usage: karkain native-check <file.kark> [--target native-x86_64-*]")
             return
         }
-        string ntarget = "native-x86_64-windows"
+        string ntarget = natHostTarget()
         if (argc >= 5 && args[3] == "--target") { ntarget = args[4] }
         nativeCheckFile(args[2], ntarget)
         return
@@ -600,6 +608,38 @@ func nativeTargetOS(target) {
     return "linux"
 }
 
+// v1.2.38: the OS number the native value model expects (0 Linux, 1 Windows,
+// 2 macOS), derived from a target name. One place, so the implicit default and
+// the explicit --target path cannot disagree about the container.
+func natTargetOSNum(target) {
+    if (target == "native-x86_64-windows") { return 1 }
+    if (target == "native-x86_64-macos") { return 2 }
+    return 0
+}
+
+// natHostOS probes the host with file-existence tests only. There is no
+// runtime OS builtin in the language, and adding one would need a parity
+// change in both engines; the same openFile idiom runFile already uses for
+// the Winsock decision is enough here. Windows is probed first because the
+// C:/Windows path is unambiguous, then macOS, then POSIX defaults to Linux.
+// The native emitters are x86_64-only (documented in host-targets.rst), which
+// is a boundary of this default rather than something the probe can detect.
+func natHostOS() {
+    if (openFile("C:/Windows/System32/kernel32.dll") != "") { return 1 }
+    if (openFile("/System/Library/CoreServices/SystemVersion.plist") != "") { return 2 }
+    if (openFile("/usr/lib/libSystem.B.dylib") != "") { return 2 }
+    return 0
+}
+
+// natHostTarget is the implicit target name for direct `kcc run`. An explicit
+// --target is NEVER rewritten by this function.
+func natHostTarget() {
+    int os = natHostOS()
+    if (os == 1) { return "native-x86_64-windows" }
+    if (os == 2) { return "native-x86_64-macos" }
+    return "native-x86_64-linux"
+}
+
 // natHasFlag reports whether the command line carries a flag.
 //
 // The flag is scanned across ALL the arguments rather than at a fixed
@@ -739,31 +779,66 @@ func buildNativeFile(path, target, useRegAlloc, outPath) {
 // nativeCheckFile answers "can this program be lowered natively?" using the
 // SAME whole-program driver as a real build, without writing an image or
 // printing hex. Only the verdict reaches the CLI.
-func nativeCheckFile(path, target) {
+// natPrepare is the ONE assemble -> tokenize -> parse -> type-check path used
+// by native-check, explicit native run and the v1.2.38 implicit default. The
+// support probe never re-implements the scan/plan: it calls this and then
+// decides what to do with the AST it returns.
+//
+// Return shape: [status, ast, source, diagnostics].
+//   status  1 = fully checked;
+//          0 = type errors; diagnostics are RETURNED, not printed, so a C23
+//              fallback stays byte-identical to the historical run path;
+//         -1 = a diagnostic was already printed (assembly or parse failure)
+//              and the caller must stop.
+// On status 0 the AST is still valid and may be handed to the C23 generator.
+func natPrepare(path, wantTypes) {
     string source = assembleProject(path)
-    if (source == "") { return }
+    if (source == "") { return [-1, -1, "", []] }
 
     Value tokens = tokenize(source)
     int state = createParserState(tokens, source)
     int ast = parseWithState(state)
     if (hasParserErrors(state)) {
         printParserErrors(state)
-        return
+        return [-1, -1, source, []]
     }
-    int typeErrs = typeCheckProgram(ast)
-    if (len(typeErrs) > 0) {
-        int ei = 0
-        while (ei < len(typeErrs)) {
-            print(typeErrs[ei])
-            ei = ei + 1
-        }
-        return
-    }
+    if (wantTypes == 0) { return [1, ast, source, []] }
 
-    int nos = 0
-    if (target == "native-x86_64-windows") { nos = 1 }
-    if (target == "native-x86_64-macos") { nos = 2 }
-    int nres = natNativeProgramOS(ast, nos, fileBaseName(path), 0)
+    int typeErrs = typeCheckProgram(ast)
+    if (len(typeErrs) > 0) { return [0, ast, source, typeErrs] }
+    return [1, ast, source, []]
+}
+
+// natPrintTypeErrors prints a diagnostic list exactly once.
+func natPrintTypeErrors(errs) {
+    int i = 0
+    while (i < len(errs)) {
+        print(errs[i])
+        i = i + 1
+    }
+}
+
+// natEmitAndRun writes a kcc-produced image with writeBytes (writeToFile would
+// truncate it at the first NUL) and executes it, then removes the temp file.
+func natEmitAndRun(img, nos) {
+    string out = "karkain_native_temp"
+    if (nos == 1) { out = out + ".exe" }
+    let wrote = writeBytes(out, img)
+    if (wrote == 0) { print("error[K145]: cannot write " + out); return }
+
+    string cmd = out
+    if (nos != 1) { cmd = "./" + out }
+    system(cmd)
+    removeFile(out)
+}
+
+func nativeCheckFile(path, target) {
+    Value prep = natPrepare(path, 1)
+    int status = int(prep[0])
+    if (status < 0) { return }
+    if (status == 0) { natPrintTypeErrors(prep[3]); return }
+
+    int nres = natNativeProgramOS(prep[1], natTargetOSNum(target), fileBaseName(path), 0)
     if (nres[0] != "") {
         print(nres[0])
         return
@@ -772,44 +847,44 @@ func nativeCheckFile(path, target) {
 }
 
 func runNativeFile(path, target, useRegAlloc) {
-    string source = assembleProject(path)
-    if (source == "") { return }
+    Value prep = natPrepare(path, 1)
+    int status = int(prep[0])
+    if (status < 0) { return }
+    if (status == 0) { natPrintTypeErrors(prep[3]); return }
 
-    Value tokens = tokenize(source)
-    int state = createParserState(tokens, source)
-    int ast = parseWithState(state)
-    if (hasParserErrors(state)) {
-        printParserErrors(state)
-        return
-    }
-    int typeErrs = typeCheckProgram(ast)
-    if (len(typeErrs) > 0) {
-        int ei = 0
-        while (ei < len(typeErrs)) {
-            print(typeErrs[ei])
-            ei = ei + 1
-        }
-        return
-    }
-
-    int nos = 0
-    if (target == "native-x86_64-windows") { nos = 1 }
-    if (target == "native-x86_64-macos") { nos = 2 }
-    int nres = natNativeProgramOS(ast, nos, fileBaseName(path), useRegAlloc)
+    int nos = natTargetOSNum(target)
+    int nres = natNativeProgramOS(prep[1], nos, fileBaseName(path), useRegAlloc)
     if (nres[0] != "") {
         print(nres[0])
         return
     }
+    natEmitAndRun(nres[1], nos)
+}
 
-    string out = "karkain_native_temp"
-    if (nos == 1) { out = out + ".exe" }
-    let wrote = writeBytes(out, nres[1])
-    if (wrote == 0) { print("error[K145]: cannot write " + out); return }
+// v1.2.38: `kcc run <file>` with no --target uses the native backend when
+// kcc's own driver can lower the program. The support probe IS the emission:
+// one natNativeProgramOS call whose image is used on success. A refusal keeps
+// the historical C23 path with the SAME AST, so no source is assembled or
+// parsed twice and no diagnostic can be printed twice.
+func runNativeDefault(path, useRegAlloc) {
+    string target = natHostTarget()
+    int nos = natTargetOSNum(target)
+    Value prep = natPrepare(path, 1)
+    int status = int(prep[0])
+    if (status < 0) { return }
+    Value ast = prep[1]
 
-    string cmd = out
-    if (nos != 1) { cmd = "./" + out }
-    system(cmd)
-    removeFile(out)
+    if (status == 1) {
+        int nres = natNativeProgramOS(ast, nos, fileBaseName(path), useRegAlloc)
+        if (nres[0] == "") {
+            natEmitAndRun(nres[1], nos)
+            return
+        }
+    }
+    // A driver refusal, or checker diagnostics the native path cannot use,
+    // falls back to C23. natPrepare deliberately withheld those diagnostics:
+    // gcc reports them as it always has, exactly once.
+    natRunC23(ast, path)
 }
 
 func buildFile(path, target) {
@@ -842,22 +917,16 @@ func buildFile(path, target) {
 }
 
 func runFile(path) {
-    string source = assembleProject(path)
-    if (source == "") { return }
+    Value prep = natPrepare(path, 0)
+    if (int(prep[0]) < 0) { return }
+    natRunC23(prep[1], path)
+}
 
-    // Tokenize
-    Value tokens = tokenize(source)
-
-    // Parse (pass source for zero-copy token literal access)
-    int state = createParserState(tokens, source)
-    int ast = parseWithState(state)
-
-    // Check for errors
-    if (hasParserErrors(state)) {
-        printParserErrors(state)
-        return
-    }
-
+// natRunC23 is the historical runFile body, parameterised by the AST natPrepare
+// already produced. The implicit native default can therefore fall back
+// without a second assemble/parse -- the thing that would otherwise duplicate
+// error[K122] and parser diagnostics on stdout.
+func natRunC23(ast, path) {
     // Generate C23 code
     let cCode = generate(ast, "c23", fileBaseName(path))
 
