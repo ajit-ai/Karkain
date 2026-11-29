@@ -17,6 +17,8 @@ The first draft emitted ModRM mod=3 (register form), which silently produced a r
 
 Fresh kcc built from the edited `.kark`: `native-check` accepts; the kcc-produced PE executes on this Windows host and prints exactly `0` then `5`, exit 0. `0` is the original value returned by `lock xadd`, `5` is the array element after the add.
 
+CI measured `whole-tree kir text = 21478` against 21439; both assertion sites were re-pinned to **21478 from that measurement only**, with the chains extended. No value was predicted locally.
+
 ## Not claimed
 
 No byte-identity, no KIR pin prediction (CI must measure), no concurrency scheduler — this is the atomic primitive only. Out-of-range indices are not bounds-checked in this slice.
