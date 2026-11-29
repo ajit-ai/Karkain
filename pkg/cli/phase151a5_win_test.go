@@ -1074,8 +1074,11 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 	// RE-PINNED after the dynamic-divisor diagnostic fix: 21028 -> 21031 (+3),
 	// measured on the PR #78 CI check (Phase 122 job, 2026-11-29)
 	// (text=21031 verify=21031), never predicted. Historical chain kept above.
-	if text != 21031 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 21031; see the comment above for the measured chain. output follows: %s", text, out)
+	// RE-PINNED for the native filesystem/process chunk: 21031 -> 21243 (+212),
+	// measured on the PR #80 CI check (Phase 122 job, 2026-11-29)
+	// (text=21243 verify=21243), never predicted. Historical chain kept above.
+	if text != 21243 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 21243; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }

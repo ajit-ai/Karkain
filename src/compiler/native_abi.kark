@@ -1,0 +1,72 @@
+// Native ABI contract v1 — constants shared by every native module.
+//
+// This file owns the numbers that must not be guessed independently in two
+// places. It contains NO emission and NO mutable state: every function is a
+// pure constant, so it cannot change an emitted byte by being called.
+//
+// Why this exists: native_value.kark, native_emit.kark and the future
+// native_fs/native_process/native_net modules all need the same syscall
+// numbers and layout rules. The 151B record is the warning: hand-converted
+// hex constants (0x0F written as 21) silently emitted non-x86 bytes. Darwin
+// numbers are therefore written as an explicit 0x2000000 prefix (33554432)
+// plus the offset, so a wrong value is visible to a reader.
+//
+// Registers and encoder selectors stay in native_emit.kark — this file is
+// the ABI layer ABOVE the encoder, not a second copy of its table.
+
+func natABIVersion() { return 1 }
+
+// One Value unit is 8 bytes on every native target. Int, float, struct and
+// map are one unit; string and array are two.
+func natABIUnitBytes() { return 8 }
+
+// Windows rounds the total frame to 16 bytes; POSIX keeps it unrounded.
+func natABIFrameAlign() { return 16 }
+
+// Shared operand-staging depth. Mirrors maxBinDepth in the Go oracle.
+func natABIMaxBinDepth() { return 64 }
+
+// Darwin syscall prefix. Never write 0x2000004 as a hand-converted decimal.
+func natABIDarwinBase() { return 33554432 }
+
+// write and exit are the only syscalls the current entry/exit stubs use.
+func natABISysWrite(isMac) {
+    if (isMac) { return natABIDarwinBase() + 4 }
+    return 1
+}
+
+func natABISysExit(isMac) {
+    if (isMac) { return natABIDarwinBase() + 1 }
+    return 60
+}
+
+// File syscalls, used by the forthcoming native_fs module. Linux values are
+// __NR_read / __NR_openat / __NR_close / __NR_getdents64 from asm/unistd_64.h.
+func natABISysRead(isMac) {
+    if (isMac) { return 3 }
+    return 0
+}
+
+func natABISysOpenAt(isMac) {
+    if (isMac) { return 5 }
+    return 257
+}
+
+func natABISysClose(isMac) {
+    if (isMac) { return 6 }
+    return 3
+}
+
+func natABISysGetDents() { return 217 }
+
+// Process identity: Linux __NR_getpid is 39, Darwin's is 0x2000000 + 20.
+func natABISysGetPid(isMac) {
+    if (isMac) { return natABIDarwinBase() + 20 }
+    return 39
+}
+
+// kill(pid, sig): Linux __NR_kill 62, Darwin 0x2000000 + 37.
+func natABISysKill(isMac) {
+    if (isMac) { return natABIDarwinBase() + 37 }
+    return 62
+}
