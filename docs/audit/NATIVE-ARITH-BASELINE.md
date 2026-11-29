@@ -29,6 +29,8 @@ CI run `46213654368`, Phase 122 job reported `whole-tree kir text = 21028 lines,
 
 A later CI run failed `TestKCCRun_FailureStillReportsAndExitsNonZero`: `let z = 0; print(10 / z)` now took the native default (v1.2.38) and `idiv` raised #DE, which the CLI reports as `signal: floating point exception (core dumped)` — the Phase-100 source-located `division by zero at boom.kark:3` diagnostic was lost. The scanner now refuses a **non-literal divisor** by name, so such programs stay on the C23 path. Literal divisors (including negative literals) still lower natively. Verified: fresh kcc refuses `10 / z` with error[K145] and writes no image; the failing gate passes locally (112.020 s); the arithmetic fixture still prints `3/2/-2/1/0/1`.
 
+CI then reported `whole-tree kir text = 21031 lines, want 21028` (verify 21031) after the dynamic-divisor scanner fix; both assertion sites were re-pinned to **21031 from that measurement only**, with the chains extended. No value was predicted locally.
+
 The next CI run failed `TestPhase151D_LinuxRefusesUnsupportedPrograms/unsupported_division` with "kcc ACCEPTED a program it cannot lower (exit 0)" — that row pinned the old refusal. Three more frozen refusal rows were found by inspection before they reached CI: `phase151a9c_driver_test.go` (`1 / 2`), `phase151e_call_test.go` (division, modulo, comparison in a callee) and `phase151g_if_test.go` (`6 / 2 < 4` in a condition). Every row was **replaced**, never deleted, with a construct measured to still be refused (map literal, float literal, `||`, `&&`), so each table keeps proving "a shape this driver cannot lower is refused by name and writes no image". The four gate families were re-run locally: `ok karkain/pkg/cli 46.659s`.
 
 ## Boundaries
