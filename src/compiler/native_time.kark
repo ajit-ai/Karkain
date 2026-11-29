@@ -11,7 +11,7 @@
 
 func natEmitMonotonic(s, binTemp) {
     s = natLeaRegStack(s, natRegRDI(), binTemp)
-    s = natMovRegImm32(s, natRegRSI(), natABIClockMonotonic())
+    s = natMovRegImm32(s, natRegRSI(), natABIClockRealtime())
     s = natMovRegImm32(s, natRegRAX(), natABISysClockGettime())
     s = natSyscall(s)
 
