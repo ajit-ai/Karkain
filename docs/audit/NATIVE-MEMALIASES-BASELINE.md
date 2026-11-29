@@ -10,6 +10,8 @@ New fixture `examples/native_memaliases/main.kark` and CI gate; execution is CI-
 
 Fresh kcc: Linux reports `[ok] native supported` and emits a 227-byte ELF; Windows gives a named `error[K145]` refusal.
 
+CI measured `whole-tree kir text = 21490` against 21486; both assertion sites were re-pinned to **21490 from that measurement only**, with the chains extended. No value was predicted locally.
+
 ## Not claimed
 
 No byte-identity, no KIR pin prediction (CI must measure), no change to the C23 implementations.
