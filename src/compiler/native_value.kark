@@ -5071,8 +5071,18 @@ func natNativeScanIntExpr(e, plan, line, fns, depth) {
         }
         if (op == "/" || op == "%") {
             Value rhs = binaryRight(e)
-            if (nodeType(rhs) == NODE_INT_LIT() && int(intLitVal(rhs)) == 0) {
-                return natNativeRefuse("division by zero (literal divisor)", line)
+            if (nodeType(rhs) == NODE_INT_LIT()) {
+                if (int(intLitVal(rhs)) == 0) {
+                    return natNativeRefuse("division by zero (literal divisor)", line)
+                }
+            } else {
+                // A dynamic divisor can be zero at run time. idiv raises #DE,
+                // which the CLI reports as a SIGFPE -- the Phase-100 source-located
+                // "division by zero at <file>:<line>" diagnostic is LOST. Refuse
+                // by name so the C23 path handles it, as measured by
+                // TestKCCRun_FailureStillReportsAndExitsNonZero (CI run above).
+                return natNativeRefuse("division by a non-literal is not lowered by the " +
+                    "native driver (the runtime diagnostic is unavailable)", line)
             }
         }
         if (depth >= natMaxBinDepth()) {
