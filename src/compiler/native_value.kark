@@ -4654,7 +4654,8 @@ func natNativeScanCall(e, plan, line, fns) {
     string fname = callFunc(e)
     if (fname == "os_uptime_seconds" || fname == "os_memory_total_mb" ||
         fname == "os_memory_available_mb" || fname == "os_cpu_count" ||
-        fname == "os_total_mem_mb" || fname == "os_available_mem_mb") {
+        fname == "os_total_mem_mb" || fname == "os_available_mem_mb" ||
+        fname == "os_uptime_ms") {
         if (len(callArgs(e)) != 0) {
             return natNativeRefuse(fname + "() takes no arguments", line)
         }
@@ -6696,7 +6697,14 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
         if (fname == "os_cpu_count") { which = 3 }
         if (fname == "os_total_mem_mb") { which = 1 }
         if (fname == "os_available_mem_mb") { which = 2 }
-        return natEmitSysinfo(s, binTemp, which)
+        int uptimeMs = 0
+        if (fname == "os_uptime_ms") { which = 0; uptimeMs = 1 }
+        s = natEmitSysinfo(s, binTemp, which)
+        if (uptimeMs == 1) {
+            s = natMovRegImm32(s, natRegRCX(), 1000)
+            s = natMulRegReg(s, natRegRAX(), natRegRCX())
+        }
+        return s
     }
     // NAT-PROCESS: kill(pid, sig) and its self-targeting form. The pid is
     // staged in binTemp while the signal is evaluated, so neither argument
@@ -7602,7 +7610,8 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
         natAstStmtsHasCall(stmts, "os_cpu_count") == 1 ||
         natAstStmtsHasCall(stmts, "os_pid") == 1 ||
         natAstStmtsHasCall(stmts, "os_total_mem_mb") == 1 ||
-        natAstStmtsHasCall(stmts, "os_available_mem_mb") == 1)) {
+        natAstStmtsHasCall(stmts, "os_available_mem_mb") == 1 ||
+        natAstStmtsHasCall(stmts, "os_uptime_ms") == 1)) {
         return [natNativeRefuseNoLine("sysinfo-based metrics are available only on the Linux native target"), []]
     }
     if (targetOS == 1 && natAstStmtsHasCall(stmts, "os_file_write") == 1) {

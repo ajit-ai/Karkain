@@ -435,6 +435,19 @@ jobs:
             case "$OUT" in *sysinfo-based\ metrics*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
           fi
 
+      # Chunk B: os_uptime_ms lowers natively from sysinfo.uptime * 1000.
+      - name: Run native uptime gate
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            OUT=$(go run ./cmd/karkain run examples/native_uptimems/main.kark --engine kcc --target native-x86_64-linux)
+            case "$OUT" in *[!0-9]*) echo "uptime is not an integer: $OUT"; exit 1;; esac
+            if [ "$OUT" -le 0 ]; then echo "uptime is not positive: $OUT"; exit 1; fi
+          else
+            OUT=$(go run ./cmd/karkain run examples/native_uptimems/main.kark --engine kcc 2>&1 || true)
+            case "$OUT" in *sysinfo-based\ metrics*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
+          fi
+
       # Chunk B: the OS-metrics memory builtins lower natively via sysinfo.
       - name: Run native OS-memory gate
         shell: bash
