@@ -4672,6 +4672,13 @@ func natNativeScanCall(e, plan, line, fns) {
         }
         return ""
     }
+    if (fname == "os_signal_ignore" || fname == "os_signal_default") {
+        if (len(callArgs(e)) != 1) {
+            return natNativeRefuse(fname + "() takes 1 argument (got " +
+                str(len(callArgs(e))) + ")", line)
+        }
+        return natNativeScanIntExpr(callArgs(e)[0], plan, line, fns, 0)
+    }
     if (fname == "os_current_pid") {
         if (len(callArgs(e)) != 0) {
             return natNativeRefuse("os_current_pid() takes no arguments", line)
@@ -6637,6 +6644,12 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
     if (fname == "os_random_int") {
         return natEmitRandomInt(s, binTemp)
     }
+    if (fname == "os_signal_ignore" || fname == "os_signal_default") {
+        int dfl = 0
+        if (fname == "os_signal_default") { dfl = 1 }
+        return natEmitSigaction(s, binTemp, args[0], plan, fns, binTemp,
+            extrasBase, frame, depth, rctx, dfl)
+    }
     if (fname == "os_monotonic_ms") {
         return natEmitMonotonic(s, binTemp)
     }
@@ -7541,6 +7554,10 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
     // Refuse elsewhere rather than guess a Darwin sysctl or Windows API.
     if (targetOS != 0 && natAstStmtsHasCall(stmts, "os_random_int") == 1) {
         return [natNativeRefuseNoLine("os_random_int is available only on the Linux native target (getrandom syscall)"), []]
+    }
+    if (targetOS != 0 && (natAstStmtsHasCall(stmts, "os_signal_ignore") == 1 ||
+        natAstStmtsHasCall(stmts, "os_signal_default") == 1)) {
+        return [natNativeRefuseNoLine("signal disposition is available only on the Linux native target (rt_sigaction layout)"), []]
     }
     if (targetOS != 0 && (natAstStmtsHasCall(stmts, "os_uptime_seconds") == 1 ||
         natAstStmtsHasCall(stmts, "os_memory_total_mb") == 1 ||

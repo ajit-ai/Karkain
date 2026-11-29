@@ -422,6 +422,21 @@ jobs:
             case "$OUT" in *os_random_int*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
           fi
 
+      # Chunk B: signal disposition uses rt_sigaction. Linux executes the
+      # ignore/raise/print program; other runners check the named refusal.
+      - name: Run native signal-disposition gate
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            OUT=$(go run ./cmd/karkain run examples/native_signal/main.kark --engine kcc --target native-x86_64-linux)
+            if [ "$OUT" != "$(printf '0\n0\n42')" ]; then
+              echo "unexpected signal-disposition stdout: $OUT"; exit 1
+            fi
+          else
+            OUT=$(go run ./cmd/karkain run examples/native_signal/main.kark --engine kcc 2>&1 || true)
+            case "$OUT" in *signal\ disposition*) ;; *) echo "expected a signal refusal, got: $OUT"; exit 1;; esac
+          fi
+
       # Chunk B: sysinfo-backed uptime and RAM metrics lower in the kcc native
       # driver. Linux executes the ELF; other runners assert the named refusal.
       - name: Run native system metrics gate

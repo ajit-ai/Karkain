@@ -16,10 +16,18 @@ Files: `src/compiler/native_emit.kark` (`natSqrtSdXmm`), `native_math.kark` (new
 - A: signed `/`, `%`, comparison-as-value (PR #78, merged).
 - B: ABI, file write, PID, kill/signal, `time(2)` clock, sysinfo metrics (PRs #79/#80/#81/#82, merged).
 
+## Added after the first batch entry
+
+| Capability | Chunk | Evidence |
+|---|---|---|
+| `os_signal_ignore` / `os_signal_default` via Linux `rt_sigaction` (13) | B | fresh kcc: Linux emits a 572-byte ELF and reports `[ok]`; Windows refuses with `error[K145]`. CI executes ignore(SIGINT)→raise(SIGINT)→print(42); execution is CI-only on this host. |
+
+New file: `src/compiler/native_signal.kark`. The struct is zeroed with 19 quadword stores and the syscall argument order (RDI=sig, RSI=act, RDX=oldact, R10=sigsetsize) is stated explicitly to avoid the clock_gettime swapped-argument failure.
+
 ## NOT delivered — do not read this as completion
 
 - **A**: floats as statements; full strings/maps/structs inside loops.
-- **B**: signal ignore/default (`rt_sigaction`), arena, atomics (`lock` prefix), concurrency scheduler.
+- **B**: arena, atomics (`lock` prefix), concurrency scheduler. (signal ignore/default is now implemented; see above)
 - **C**: crypto beyond SHA-256, net, HTTP, TLS, JSON, DB, full `math` surface.
 - **D/E**: untouched.
 
