@@ -56,4 +56,4 @@ Verified with signal 0 (non-terminating): fresh kcc refuses both on Windows with
 
 - Execution evidence: this host is windows/amd64 with no WSL, so the Linux ELFs were emitted and structurally checked but **not executed**. The Linux CI leg must execute them.
 - Windows file I/O: refused by name until `CreateFileA` / `CloseHandle` are added to the PEB export walk.
-- No byte-identity claim; no KIR pin predicted — CI must measure the new whole-tree count.
+- No byte-identity claim; no KIR pin predicted locally. CI run for PR #80 measured `text=21243 verify=21243` against the stale 21031; both assertion sites were re-pinned from that measurement only, with the chains extended.
