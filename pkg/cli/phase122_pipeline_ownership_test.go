@@ -403,8 +403,11 @@ func TestPhase122_PipelineOwnership(t *testing.T) {
 		// (-12), measured on the PR #81 CI check (Phase 122 job, 2026-11-29)
 		// (text=21269 verify=21269), never predicted. The count DROPPED because
 		// the pointer/struct path was removed. Historical chain kept above.
-		if got := phase121Count(t, out, "[ok] kir text: "); got != 21269 {
-			t.Errorf("whole-tree kir text = %d lines, want 21269:\n%s", got, out)
+		// RE-PINNED for the native sysinfo-metrics chunk: 21269 -> 21340 (+71),
+		// measured on the PR #82 CI check (Phase 122 job, 2026-11-29)
+		// (text=21340 verify=21340), never predicted. Historical chain kept.
+		if got := phase121Count(t, out, "[ok] kir text: "); got != 21340 {
+			t.Errorf("whole-tree kir text = %d lines, want 21340:\n%s", got, out)
 		}
 		if tc, vc := phase121Count(t, out, "[ok] kir text: "), phase121Count(t, out, "[ok] kir verify: "); tc != vc {
 			t.Errorf("kir.kark count mismatch: %d vs %d\n%s", tc, vc, out)

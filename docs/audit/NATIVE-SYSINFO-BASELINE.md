@@ -19,6 +19,8 @@ The clock_gettime zeros in PR #81 were caused by **swapped syscall arguments** (
 
 Fresh kcc from the edited `.kark`: Linux `native-check` accepts; `build` emits a 472-byte ELF; Windows refuses with `error[K145]`. Execution is CI-only on this host.
 
+CI measured `whole-tree kir text = 21340` against 21269; both assertion sites were re-pinned to **21340 from that measurement only**, with the chains extended. No value was predicted locally.
+
 ## Not claimed
 
-No byte-identity, no KIR pin prediction (CI must measure), no claim that the values match the Go `os_*` builtins exactly — only that they are positive integers from the kernel's own struct.
+No byte-identity, no claim that the values match the Go `os_*` builtins exactly — only that they are positive integers from the kernel's own struct.
