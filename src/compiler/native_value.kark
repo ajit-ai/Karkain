@@ -4653,7 +4653,7 @@ func natNativeExprHasCall(e) {
 func natNativeScanCall(e, plan, line, fns) {
     string fname = callFunc(e)
     if (fname == "os_uptime_seconds" || fname == "os_memory_total_mb" ||
-        fname == "os_memory_available_mb") {
+        fname == "os_memory_available_mb" || fname == "os_cpu_count") {
         if (len(callArgs(e)) != 0) {
             return natNativeRefuse(fname + "() takes no arguments", line)
         }
@@ -6692,6 +6692,7 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
         int which = 0
         if (fname == "os_memory_total_mb") { which = 1 }
         if (fname == "os_memory_available_mb") { which = 2 }
+        if (fname == "os_cpu_count") { which = 3 }
         return natEmitSysinfo(s, binTemp, which)
     }
     // NAT-PROCESS: kill(pid, sig) and its self-targeting form. The pid is
@@ -7594,7 +7595,8 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
     }
     if (targetOS != 0 && (natAstStmtsHasCall(stmts, "os_uptime_seconds") == 1 ||
         natAstStmtsHasCall(stmts, "os_memory_total_mb") == 1 ||
-        natAstStmtsHasCall(stmts, "os_memory_available_mb") == 1)) {
+        natAstStmtsHasCall(stmts, "os_memory_available_mb") == 1 ||
+        natAstStmtsHasCall(stmts, "os_cpu_count") == 1)) {
         return [natNativeRefuseNoLine("sysinfo-based metrics are available only on the Linux native target"), []]
     }
     if (targetOS == 1 && natAstStmtsHasCall(stmts, "os_file_write") == 1) {

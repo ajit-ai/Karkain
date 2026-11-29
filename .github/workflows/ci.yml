@@ -422,6 +422,19 @@ jobs:
             case "$OUT" in *os_random_int*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
           fi
 
+      # Chunk B: os_cpu_count now lowers natively from sysinfo.procs on Linux.
+      - name: Run native CPU-count gate
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            OUT=$(go run ./cmd/karkain run examples/native_cpu/main.kark --engine kcc --target native-x86_64-linux)
+            case "$OUT" in *[!0-9]*) echo "cpu count is not an integer: $OUT"; exit 1;; esac
+            if [ "$OUT" -le 0 ]; then echo "cpu count is not positive: $OUT"; exit 1; fi
+          else
+            OUT=$(go run ./cmd/karkain run examples/native_cpu/main.kark --engine kcc 2>&1 || true)
+            case "$OUT" in *sysinfo-based\ metrics*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
+          fi
+
       # Chunk B: atomic fetch-and-add on an array element (lock xadd).
       - name: Run native atomic gate
         shell: bash
