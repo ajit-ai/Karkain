@@ -30,6 +30,8 @@ The ELF was **not executed** on this host (no WSL). The CI step above executes i
 
 CI run `46235806705` failed with `exit status 3`: `the self-hosted engine emitted a structurally invalid image for --target native-x86_64-linux: entry 0x4001cc outside image`. Reproduced deterministically on this host: a fixture that **binds the builtin call** (`let a = os_monotonic_ms()`) produces a zero-filled `.text` and a stale entry offset, while `print(os_monotonic_ms())` produces a valid 406–479 byte ELF. The driver's `let` initializer of a builtin CALL is the unsupported shape, not the clock syscall. The fixture was changed to print the clock directly; the CI step now asserts two positive, non-decreasing integers instead of three literal `1`s.
 
+CI also reported `whole-tree kir text = 21281 lines, want 21243` (verify 21281). Both assertion sites were re-pinned to **21281 from that measurement only**, with the chains extended. No value was predicted locally.
+
 ## Not claimed
 
-No byte-identity, no KIR pin prediction (CI must measure the new whole-tree count), no claim that time works on macOS or Windows. `let a = <builtin call>` remains a driver limitation and is recorded here rather than papered over.
+No byte-identity, no claim that time works on macOS or Windows. `let a = <builtin call>` remains a driver limitation and is recorded here rather than papered over.
