@@ -1,0 +1,33 @@
+// Native signal disposition (Chunk B), Linux rt_sigaction(2).
+//
+// All syscalls use RDI/RSI/RDX/R10 in that order; the earlier clock_gettime
+// failure was swapped arguments, so the order here is explicit in comments.
+// macOS sigaction has a different layout and Windows has no such syscall in
+// the native entry stub; both are refused before an image is written.
+
+func natEmitSigaction(s, binTemp, sigExpr, plan, fns, binTempBase, extrasBase, frame, depth, rctx, dfl) {
+    // Evaluate the signal number first and park it outside the 152-byte struct.
+    s = natEmitIntExpr(s, sigExpr, plan, fns, binTempBase, extrasBase, frame, depth, rctx)
+    s = natStoreStack(s, natRegRAX(), binTemp + 200)
+
+    // Zero the whole struct with 19 quadword stores (offsets 8..152). Handler
+    // is written separately below, so nothing here needs a memory-clear loop.
+    s = natXorRegReg(s, natRegRAX())
+    int off = 8
+    while (off <= natABISigactionBytes()) {
+        s = natStoreStack(s, natRegRAX(), binTemp + off)
+        off = off + 8
+    }
+
+    // handler = dfl ? SIG_DFL(0) : SIG_IGN(1).
+    s = natMovRegImm32(s, natRegRAX(), dfl)
+    s = natStoreStack(s, natRegRAX(), binTemp)
+
+    // RDI=sig, RSI=act, RDX=oldact(NULL), R10=sigsetsize(8), RAX=syscall.
+    s = natLoadStack(s, natRegRDI(), binTemp + 200)
+    s = natLeaRegStack(s, natRegRSI(), binTemp)
+    s = natMovRegImm32(s, natRegRDX(), 0)
+    s = natMovRegImm32(s, natRegR10(), natABISigsetBytes())
+    s = natMovRegImm32(s, natRegRAX(), natABISysRtSigaction())
+    return natSyscall(s)
+}

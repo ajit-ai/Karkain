@@ -1,0 +1,14 @@
+// Native random integers (Chunk C), Linux getrandom(2).
+//
+// getrandom(buf, 8, 0) fills eight bytes and returns the count in RAX. The
+// value is then loaded from the buffer. No C library, no /dev/urandom path.
+// Windows/macOS are refused before an image is written rather than guessed.
+
+func natEmitRandomInt(s, binTemp) {
+    s = natLeaRegStack(s, natRegRDI(), binTemp)
+    s = natMovRegImm32(s, natRegRSI(), 8)
+    s = natMovRegImm32(s, natRegRDX(), 0)
+    s = natMovRegImm32(s, natRegRAX(), natABISysGetRandom())
+    s = natSyscall(s)
+    return natLoadStack(s, natRegRAX(), binTemp)
+}

@@ -1086,8 +1086,11 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 	// RE-PINNED for the native sysinfo-metrics chunk: 21269 -> 21340 (+71),
 	// measured on the PR #82 CI check (Phase 122 job, 2026-11-29)
 	// (text=21340 verify=21340), never predicted. Historical chain kept.
-	if text != 21340 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 21340; see the comment above for the measured chain. output follows: %s", text, out)
+	// RE-PINNED for the native math/random/signal batch: 21340 -> 21439 (+99),
+	// measured on the PR #84 CI check (Phase 122 job, 2026-11-29)
+	// (text=21439 verify=21439), never predicted. Historical chain kept.
+	if text != 21439 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 21439; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }

@@ -1,0 +1,5 @@
+// Native random gate fixture. Prints one random integer; the CI step checks
+// that it is an integer and that two runs are not identical.
+func main() {
+    print(os_random_int())
+}

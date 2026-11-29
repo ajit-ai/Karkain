@@ -87,3 +87,13 @@ func natABISysinfoUptime()   { return 0 }
 func natABISysinfoTotalRam() { return 32 }
 func natABISysinfoFreeRam()  { return 40 }
 func natABISysinfoMemUnit()  { return 104 }
+
+// Linux getrandom(2): RDI=buffer, RSI=length, RDX=flags, returns byte count.
+func natABISysGetRandom() { return 318 }
+
+// Linux rt_sigaction(2): RDI=sig, RSI=act, RDX=oldact, R10=sigsetsize.
+// x86-64 struct sigaction: handler@0, mask@8 (128 bytes), flags@136,
+// restorer@144; total 152 bytes. SIG_IGN=1, SIG_DFL=0.
+func natABISysRtSigaction() { return 13 }
+func natABISigsetBytes()    { return 8 }
+func natABISigactionBytes() { return 152 }

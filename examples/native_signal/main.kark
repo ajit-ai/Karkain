@@ -1,0 +1,9 @@
+// Native signal disposition gate fixture.
+// Ignore SIGINT (2), raise it, and continue. If the disposition were not
+// applied, the process would terminate and print nothing. Expected stdout on
+// the Linux native target: a single line "42".
+func main() {
+    print(os_signal_ignore(2))
+    print(os_signal_raise(2))
+    print(42)
+}

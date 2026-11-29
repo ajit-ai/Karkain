@@ -1,0 +1,14 @@
+// Native integer square root (Chunk C), no libm.
+//
+// int -> double -> sqrtsd -> int truncation. All three primitives already
+// exist except natSqrtSdXmm, which is appended in native_emit.kark with the
+// F2 prefix before REX (the 151A Step 8a rule).
+//
+// For a negative input cvttsd2si returns INT64_MIN (the indefinite value);
+// that is the same truncation C would produce, not an invented error.
+
+func natEmitIsqrt(s) {
+    s = natCvtsi2sdXmmGp(s, 0, natRegRAX())
+    s = natSqrtSdXmm(s, 0)
+    return natCvttsd2siGpXmm(s, natRegRAX(), 0)
+}
