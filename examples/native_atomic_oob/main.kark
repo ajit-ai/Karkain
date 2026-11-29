@@ -1,0 +1,5 @@
+// Out-of-range atomic index: must trap rather than corrupt an adjacent slot.
+func main() {
+    let a = [0, 9]
+    print(atomic_fetch_add(a, 2, 5))
+}

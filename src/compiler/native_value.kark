@@ -6677,13 +6677,35 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
         s = natStoreStack(s, natRegRAX(), binTemp)
         s = natEmitIntExpr(s, args[1], plan, fns, binTemp, extrasBase, frame, depth, rctx)
         s = natMovRegReg(s, natRegRCX(), natRegRAX())
-        s = natShlRegImm(s, natRegRCX(), 3)
         int ord = natNativeSlotIndex(plan, identName(args[0]))
-        s = natLoadStack(s, natRegRBX(), natNativeSlotOff(plan, ord))
+        int aoff = natNativeSlotOff(plan, ord)
+        // Bounds: 0 <= index < len. An out-of-range index traps with Int3
+        // instead of silently writing an adjacent frame slot.
+        Value fb = natFresh(s, "atombad")
+        s = fb[0]
+        Value badLbl = fb[1]
+        Value fd = natFresh(s, "atomdone")
+        s = fd[0]
+        Value doneLbl = fd[1]
+        s = natTestRegReg(s, natRegRCX(), natRegRCX())
+        s = natJns(s, badLbl + "$neg")
+        s = natJmp(s, badLbl)
+        s = natMark(s, badLbl + "$neg")
+        s = natLoadStack(s, natRegRAX(), aoff + 8)
+        s = natCmpRegReg(s, natRegRCX(), natRegRAX())
+        // cmp index,len leaves index-len; trap when index >= len.
+        s = natJae(s, badLbl)
+        s = natShlRegImm(s, natRegRCX(), 3)
+        s = natLoadStack(s, natRegRBX(), aoff)
         s = natMovRegReg(s, natRegRDX(), natRegRBX())
         s = natAddRegReg(s, natRegRDX(), natRegRCX())
         s = natLoadStack(s, natRegRAX(), binTemp)
-        return natLockXadd(s, natRegRDX(), natRegRAX())
+        s = natLockXadd(s, natRegRDX(), natRegRAX())
+        s = natJmp(s, doneLbl)
+        s = natMark(s, badLbl)
+        s = natInt3(s)
+        s = natMark(s, doneLbl)
+        return s
     }
     if (fname == "os_monotonic_ms") {
         return natEmitMonotonic(s, binTemp)
