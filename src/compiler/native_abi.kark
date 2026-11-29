@@ -58,3 +58,9 @@ func natABISysClose(isMac) {
 }
 
 func natABISysGetDents() { return 217 }
+
+// Process identity: Linux __NR_getpid is 39, Darwin's is 0x2000000 + 20.
+func natABISysGetPid(isMac) {
+    if (isMac) { return natABIDarwinBase() + 20 }
+    return 39
+}

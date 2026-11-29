@@ -4652,6 +4652,12 @@ func natNativeExprHasCall(e) {
 // diagnostic than the true one.
 func natNativeScanCall(e, plan, line, fns) {
     string fname = callFunc(e)
+    if (fname == "os_current_pid") {
+        if (len(callArgs(e)) != 0) {
+            return natNativeRefuse("os_current_pid() takes no arguments", line)
+        }
+        return ""
+    }
     if (fname == "os_file_write") {
         int args = callArgs(e)
         if (len(args) != 2) {
@@ -6569,6 +6575,13 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
     int args = callArgs(e)
     int isWin = 0
     if (natStTargetOS(s) == natOSWindows()) { isWin = 1 }
+    // NAT-PROCESS: getpid is one syscall; no arguments and one result in RAX.
+    if (fname == "os_current_pid") {
+        int isMac = 0
+        if (natStTargetOS(s) == natOSMac()) { isMac = 1 }
+        s = natMovRegImm32(s, natRegRAX(), natABISysGetPid(isMac))
+        return natSyscall(s)
+    }
     // NAT-FS: POSIX file write is inline syscalls, not a user-function call.
     // The whole-program pre-scan has already refused it on Windows.
     if (fname == "os_file_write") {
@@ -7433,6 +7446,10 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
     if (targetOS == 1 && natAstStmtsHasCall(stmts, "os_file_write") == 1) {
         return [natNativeRefuseNoLine("os_file_write is not available on the Windows native target " +
             "(no CreateFileA export in the PEB bootstrap)"), []]
+    }
+    if (targetOS == 1 && natAstStmtsHasCall(stmts, "os_current_pid") == 1) {
+        return [natNativeRefuseNoLine("os_current_pid is not available on the Windows native target " +
+            "(no GetCurrentProcessId export in the PEB bootstrap)"), []]
     }
     int mainFn = natNativeFindMain(stmts)
     if (mainFn == 0) {

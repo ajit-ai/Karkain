@@ -32,8 +32,18 @@ The pre-scan fixes the global-shadowing problem: `ast[1]` is the list of top-lev
 
 Verified on fresh kcc built from the edited `.kark`: Windows `native-check` refuses with `error[K145]` naming the missing `CreateFileA` export; Linux `native-check` reports `[ok] native supported`; a Linux ELF image is produced (240 bytes, `7F 45 4C 46` header).
 
+## Process identity
+
+| File | Change |
+|---|---|
+| `src/compiler/native_abi.kark` | `natABISysGetPid` — Linux `__NR_getpid` 39, Darwin `33554432 + 20`. |
+| `src/compiler/native_value.kark` | pre-scan refuses `os_current_pid` on Windows before an image is written; scanner accepts the zero-argument builtin; lowering is one syscall. |
+| `src/compiler/sema.kark`, `src/compiler/checker.kark` | registered as a 0-argument builtin. |
+
+Verified on a fresh kcc: Windows `native-check` refuses with `error[K145]` naming the missing `GetCurrentProcessId` export; Linux accepts and emits a 348-byte ELF.
+
 ## Not claimed
 
-- Execution evidence: this host is windows/amd64 with no WSL, so the Linux ELF was emitted and structurally checked but **not executed**. The Linux CI leg must execute it.
+- Execution evidence: this host is windows/amd64 with no WSL, so the Linux ELFs were emitted and structurally checked but **not executed**. The Linux CI leg must execute them.
 - Windows file I/O: refused by name until `CreateFileA` / `CloseHandle` are added to the PEB export walk.
 - No byte-identity claim; no KIR pin predicted — CI must measure the new whole-tree count.
