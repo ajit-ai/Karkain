@@ -4696,9 +4696,9 @@ func natNativeScanCall(e, plan, line, fns) {
         if (bad != "") { return bad }
         return natNativeScanIntExpr(args[2], plan, line, fns, 0)
     }
-    if (fname == "os_current_pid") {
+    if (fname == "os_current_pid" || fname == "os_pid") {
         if (len(callArgs(e)) != 0) {
-            return natNativeRefuse("os_current_pid() takes no arguments", line)
+            return natNativeRefuse(fname + "() takes no arguments", line)
         }
         return ""
     }
@@ -6717,7 +6717,7 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
         return natSyscall(s)
     }
     // NAT-PROCESS: getpid is one syscall; no arguments and one result in RAX.
-    if (fname == "os_current_pid") {
+    if (fname == "os_current_pid" || fname == "os_pid") {
         int isMac = 0
         if (natStTargetOS(s) == natOSMac()) { isMac = 1 }
         s = natMovRegImm32(s, natRegRAX(), natABISysGetPid(isMac))
@@ -7596,7 +7596,8 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
     if (targetOS != 0 && (natAstStmtsHasCall(stmts, "os_uptime_seconds") == 1 ||
         natAstStmtsHasCall(stmts, "os_memory_total_mb") == 1 ||
         natAstStmtsHasCall(stmts, "os_memory_available_mb") == 1 ||
-        natAstStmtsHasCall(stmts, "os_cpu_count") == 1)) {
+        natAstStmtsHasCall(stmts, "os_cpu_count") == 1 ||
+        natAstStmtsHasCall(stmts, "os_pid") == 1)) {
         return [natNativeRefuseNoLine("sysinfo-based metrics are available only on the Linux native target"), []]
     }
     if (targetOS == 1 && natAstStmtsHasCall(stmts, "os_file_write") == 1) {
