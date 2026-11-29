@@ -24,7 +24,9 @@ Files: `src/compiler/native_emit.kark` (`natSqrtSdXmm`), `native_math.kark` (new
 
 New file: `src/compiler/native_signal.kark`. The struct is zeroed with 19 quadword stores and the syscall argument order (RDI=sig, RSI=act, RDX=oldact, R10=sigsetsize) is stated explicitly to avoid the clock_gettime swapped-argument failure.
 
-## NOT delivered — do not read this as completion
+CI (PR #84) measured `whole-tree kir text = 21439` against 21340; both assertion sites were re-pinned to **21439 from that measurement only**, with the chains extended. No value was predicted locally.
+
+## NOT delivered - do not read this as completion
 
 - **A**: floats as statements; full strings/maps/structs inside loops.
 - **B**: arena, atomics (`lock` prefix), concurrency scheduler. (signal ignore/default is now implemented; see above)
