@@ -27,6 +27,8 @@ CI step: *Run native arithmetic chunk gate* (`shell: bash`, host-native target),
 
 CI run `46213654368`, Phase 122 job reported `whole-tree kir text = 21028 lines, want 20989` and `kir verify = 21028`. The pin was stale, not wrong in the new code: the +39 comes from executable statements in `native_emit.kark` / `native_value.kark`, while KIR renders the AST and ignores comments. Both assertion sites (`phase122_pipeline_ownership_test.go` and `phase151a5_win_test.go`) were re-pinned to **21028 from that CI measurement only**, with the historical comment chains extended rather than rewritten. No value was predicted locally — whole-tree verification crashes on this ~4 GB host in the documented class.
 
+The next CI run failed `TestPhase151D_LinuxRefusesUnsupportedPrograms/unsupported_division` with "kcc ACCEPTED a program it cannot lower (exit 0)" — that row pinned the old refusal. Three more frozen refusal rows were found by inspection before they reached CI: `phase151a9c_driver_test.go` (`1 / 2`), `phase151e_call_test.go` (division, modulo, comparison in a callee) and `phase151g_if_test.go` (`6 / 2 < 4` in a condition). Every row was **replaced**, never deleted, with a construct measured to still be refused (map literal, float literal, `||`, `&&`), so each table keeps proving "a shape this driver cannot lower is refused by name and writes no image". The four gate families were re-run locally: `ok karkain/pkg/cli 46.659s`.
+
 ## Boundaries
 
 - No byte-identity claim: the Go oracle still refuses `/` and `%` in its native backend, so there is nothing to compare against. The contract is the executed value.

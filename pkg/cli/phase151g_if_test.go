@@ -272,12 +272,13 @@ var natIfRefusals = []struct {
 		want: "condition must be a comparison",
 	},
 	{
-		// Division is still out of scope, and it is refused in the CONDITION
-		// too -- a condition is an expression, and the expression path refuses
-		// the operator before the condition path ever sees it.
-		name: "division_in_condition",
-		src:  "func main() {\n    if 6 / 2 < 4 {\n        print(1)\n    }\n}\n",
-		want: "unsupported operator '/'",
+		// A logical operator is still out of scope in a CONDITION. The former
+		// division row was REPLACED (not deleted) when the native arithmetic
+		// chunk made `6 / 2 < 4` a valid comparison; this row keeps the table's
+		// property -- a condition this driver cannot lower is refused by name.
+		name: "logical_and_in_condition",
+		src:  "func main() {\n    if 6 && 2 < 4 {\n        print(1)\n    }\n}\n",
+		want: "condition must be a comparison",
 	},
 }
 

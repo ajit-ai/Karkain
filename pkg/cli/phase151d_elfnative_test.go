@@ -364,11 +364,16 @@ func TestPhase151D_LinuxRefusesUnsupportedPrograms(t *testing.T) {
 		// substitutes are still outside the subset on every target and are
 		// covered by name in the NAT-CALL gate's refusal table:
 		//
-		//   * integer division, which the driver refuses rather than inventing
-		//     a truncation or a divide-by-zero contract;
+		//   * a map literal binding, which the driver refuses rather than
+		//     inventing a heap representation;
 		//   * a float expression, which has encoder primitives (151A Steps
 		//     8a-8e) but no statement lowering yet.
-		{"unsupported_division", "func main() {\n    print(1 / 2)\n}\n"},
+		//
+		// The former integer-division row was REPLACED (not deleted) when the
+		// native arithmetic chunk added signed / and %: CI reported "kcc
+		// ACCEPTED a program it cannot lower" at PR #78. The substitute above
+		// is still outside the subset on every target.
+		{"unsupported_map_literal", "func main() {\n    let m = {1: 2}\n    print(m[1])\n}\n"},
 		{"unsupported_float", "func main() {\n    print(1.5)\n}\n"},
 	}
 	for _, c := range cases {

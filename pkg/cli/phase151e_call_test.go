@@ -709,23 +709,24 @@ var natERefusals = []natERefusal{
 		code: "error[K145]", want: "len() requires an array or string variable, not an expression",
 	},
 	{
-		// Division, modulo, comparison and the logical operators are refused
-		// by name rather than lowered, because each needs its own fidelity
-		// argument against the oracle (signed division truncation, the six
-		// comparison forms, short-circuit evaluation).
-		name: "callee_division",
-		src:  "func f(n int) int { return n / 2 }\nfunc main() { print(f(1)) }\n",
-		code: "error[K145]", want: "unsupported operator '/' (want +, - or *)",
+		// The logical operators and non-int expression kinds are refused by
+		// name rather than lowered. Division, modulo and comparison-as-value
+		// were REPLACED here (not deleted) when the native arithmetic chunk
+		// added them; the replacements below are still refused on every target
+		// and were measured before being pinned.
+		name: "callee_float_literal",
+		src:  "func f(n int) int { return 1.5 }\nfunc main() { print(f(1)) }\n",
+		code: "error[K145]", want: "expression of kind 22",
 	},
 	{
-		name: "callee_modulo",
-		src:  "func f(n int) int { return n % 2 }\nfunc main() { print(f(1)) }\n",
-		code: "error[K145]", want: "unsupported operator '%'",
+		name: "callee_map_literal",
+		src:  "func f(n int) int { return {1: 2} }\nfunc main() { print(f(1)) }\n",
+		code: "error[K145]", want: "expression of kind 37",
 	},
 	{
-		name: "callee_comparison",
-		src:  "func f(n int) int { return n < 2 }\nfunc main() { print(f(1)) }\n",
-		code: "error[K145]", want: "unsupported operator '<'",
+		name: "callee_logical_or",
+		src:  "func f(n int) int { return n || 1 }\nfunc main() { print(f(1)) }\n",
+		code: "error[K145]", want: "unsupported operator '||'",
 	},
 	{
 		name: "callee_logical_and",
