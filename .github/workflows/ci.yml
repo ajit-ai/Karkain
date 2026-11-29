@@ -34,6 +34,7 @@ jobs:
       kark: ${{ steps.detect.outputs.kark }}
       tests: ${{ steps.detect.outputs.tests }}
       broad: ${{ steps.detect.outputs.broad }}
+      build_matrix: ${{ steps.matrix.outputs.build_matrix }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,6 +82,22 @@ jobs:
           emit broad "$broad"
           echo "Changed paths:"
           cat changed-files.txt
+
+      # The matrix is generated here, NOT selected in build.if. GitHub Actions
+      # evaluates a job-level `if` before matrix expansion, so `matrix` is not
+      # available there. Pass the already-filtered list through fromJSON.
+      - name: Build matrix for this event
+        id: matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          PR_MATRIX='[{"goos":"windows","goarch":"amd64","ext":".exe","format":"zip"},{"goos":"linux","goarch":"amd64","ext":"","format":"tar.gz"}]'
+          ALL_MATRIX='[{"goos":"windows","goarch":"amd64","ext":".exe","format":"zip"},{"goos":"windows","goarch":"arm64","ext":".exe","format":"zip"},{"goos":"linux","goarch":"amd64","ext":"","format":"tar.gz"},{"goos":"linux","goarch":"arm64","ext":"","format":"tar.gz"},{"goos":"linux","goarch":"arm","ext":"","format":"tar.gz"},{"goos":"linux","goarch":"386","ext":"","format":"tar.gz"},{"goos":"linux","goarch":"ppc64le","ext":"","format":"tar.gz"},{"goos":"linux","goarch":"s390x","ext":"","format":"tar.gz"},{"goos":"darwin","goarch":"amd64","ext":"","format":"tar.gz"},{"goos":"darwin","goarch":"arm64","ext":"","format":"tar.gz"},{"goos":"freebsd","goarch":"amd64","ext":"","format":"tar.gz"},{"goos":"netbsd","goarch":"amd64","ext":"","format":"tar.gz"},{"goos":"openbsd","goarch":"amd64","ext":"","format":"tar.gz"}]'
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "build_matrix=$PR_MATRIX" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_matrix=$ALL_MATRIX" >> "$GITHUB_OUTPUT"
+          fi
 
   docs:
     name: Documentation
@@ -1787,88 +1804,22 @@ jobs:
     # pull requests, or full regression on every other event. A skipped needed
     # job must not silently remove the build, so `!cancelled()` plus an explicit
     # result check is used instead of the default all-success behaviour.
-    needs: [pr-fast, test, kcc-whole-tree]
+    needs: [changes, pr-fast, test, kcc-whole-tree]
     if: >-
       !cancelled() &&
       needs.pr-fast.result != 'failure' &&
       needs.test.result != 'failure' &&
       needs.kcc-whole-tree.result != 'failure' &&
       (needs.pr-fast.result == 'success' || needs.test.result == 'success') &&
-      (github.event_name != 'pull_request' || matrix.pr == true)
+      (github.event_name == 'pull_request' || needs.kcc-whole-tree.result == 'success')
     runs-on: ubuntu-latest
     strategy:
-      # PRs build the two host-relevant archives; 32-bit widths are already
-      # type-checked by the cross-arch vet in fast/full qualification. The
-      # other eleven targets remain MANDATORY on main/schedule/dispatch/tags,
-      # so the 13-target release matrix is unchanged for qualification.
+      # The matrix is built by the `changes` job and consumed here. There is
+      # deliberately NO matrix.* reference in build.if: job-level if is
+      # evaluated BEFORE matrix expansion. PRs get the two host-relevant
+      # archives; all 13 targets remain on main/schedule/dispatch/tags.
       fail-fast: false
-      matrix:
-        include:
-          - goos: windows
-            goarch: amd64
-            ext: .exe
-            format: zip
-            pr: true
-          - goos: windows
-            goarch: arm64
-            ext: .exe
-            format: zip
-            pr: false
-          - goos: linux
-            goarch: amd64
-            ext: ""
-            format: tar.gz
-            pr: true
-          - goos: linux
-            goarch: arm64
-            ext: ""
-            format: tar.gz
-            pr: false
-          - goos: linux
-            goarch: arm
-            ext: ""
-            format: tar.gz
-            pr: false
-          - goos: linux
-            goarch: "386"
-            ext: ""
-            format: tar.gz
-            pr: false
-          - goos: linux
-            goarch: ppc64le
-            ext: ""
-            format: tar.gz
-            pr: false
-          - goos: linux
-            goarch: s390x
-            ext: ""
-            format: tar.gz
-            pr: false
-          - goos: darwin
-            goarch: amd64
-            ext: ""
-            format: tar.gz
-            pr: false
-          - goos: darwin
-            goarch: arm64
-            ext: ""
-            format: tar.gz
-            pr: false
-          - goos: freebsd
-            goarch: amd64
-            ext: ""
-            format: tar.gz
-            pr: false
-          - goos: netbsd
-            goarch: amd64
-            ext: ""
-            format: tar.gz
-            pr: false
-          - goos: openbsd
-            goarch: amd64
-            ext: ""
-            format: tar.gz
-            pr: false
+      matrix: fromJSON(needs.changes.outputs.build_matrix)
     steps:
       - uses: actions/checkout@v4
 
