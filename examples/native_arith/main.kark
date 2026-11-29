@@ -1,0 +1,14 @@
+// Native arithmetic chunk gate fixture.
+// Exercises the two capabilities added to the kcc native driver:
+//   - signed integer / and %, including negative operands
+//   - a comparison used as a VALUE (setcc + movzx, not a branch)
+// Expected stdout on every C-free native target:
+//   3 / 2 / -2 / 1 / 0 / 1
+func main() {
+    print(17 / 5)
+    print(17 % 5)
+    print(- 7 / 3)
+    print(3 > 2)
+    print(2 > 3)
+    print(3 == 3)
+}
