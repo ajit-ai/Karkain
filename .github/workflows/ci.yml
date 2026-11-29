@@ -204,6 +204,26 @@ jobs:
       - name: Run v1.2.38 direct kcc run native default gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1238_' -count=1 -timeout 30m
 
+      # Chunk B: os_monotonic_ms lowers to clock_gettime in the kcc native
+      # driver. The Linux leg executes the ELF; the Windows/macOS legs check
+      # that the builtin is refused by name, so no wrong image is produced.
+      - name: Run native monotonic clock gate
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc --target native-x86_64-linux)
+            if [ "$OUT" != "$(printf '1\n1\n1')" ]; then
+              echo "unexpected monotonic-clock stdout: $OUT"
+              exit 1
+            fi
+          else
+            OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc 2>&1 || true)
+            case "$OUT" in
+              *os_monotonic_ms*) ;;
+              *) echo "expected an os_monotonic_ms refusal, got: $OUT"; exit 1;;
+            esac
+          fi
+
       # Native arithmetic chunk: signed / and % and comparison-as-value are
       # lowered by kcc itself. The expected stdout is compared byte for byte;
       # a wrong sign on a negative division or a branch left in RAX fails here.

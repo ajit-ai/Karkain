@@ -1,0 +1,31 @@
+# Native monotonic clock (Chunk B)
+
+**Status:** implemented, emitted, not executed on this host. PR pending.
+
+## Files
+
+| File | Change |
+|---|---|
+| `src/compiler/native_abi.kark` | `natABISysClockGettime` = 228 (Linux `__NR_clock_gettime`), `natABIClockMonotonic` = 1, `natABITimespecBytes` = 16. |
+| `src/compiler/native_time.kark` | **new** — `natEmitMonotonic`: `lea rdi,[rsp+binTemp]`, clock id 1, syscall 228, then `tv_sec*1000 + tv_nsec/1000000`. |
+| `src/compiler/native_value.kark` | pre-scan refuses the builtin on Windows and macOS; scanner enforces zero args; `natEmitIntCall` dispatches it. |
+| `src/compiler/sema.kark`, `src/compiler/checker.kark` | `os_monotonic_ms` registered as a 0-argument builtin. |
+| `examples/native_time/main.kark` | executed fixture: prints three `1` lines when the clock is positive and non-decreasing. |
+| `.github/workflows/ci.yml` | Linux leg executes the ELF; other legs assert the named refusal. |
+
+## Why Linux only
+
+`clock_gettime`'s syscall number and the 16-byte `struct timespec` layout are verified for Linux x86_64. Darwin's number is not verified here, and an unverified guess would either fault or silently return garbage. Windows has no such syscall in the native entry stub. Both are refused by name before any image is written.
+
+## Evidence (2026-11-29, windows/amd64)
+
+Fresh kcc built from the edited `.kark`:
+- Windows `native-check` → `error[K145]` naming `os_monotonic_ms`.
+- macOS `native-check` → same refusal.
+- Linux `native-check` → `[ok] native supported`; `build` emits a 227-byte ELF with header `7F 45 4C 46 02 01 01 00`.
+
+The ELF was **not executed** on this host (no WSL). The CI step above executes it on `ubuntu-latest`.
+
+## Not claimed
+
+No byte-identity, no KIR pin prediction (CI must measure the new whole-tree count), no claim that time works on macOS or Windows.

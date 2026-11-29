@@ -70,3 +70,11 @@ func natABISysKill(isMac) {
     if (isMac) { return natABIDarwinBase() + 37 }
     return 62
 }
+
+// Linux __NR_clock_gettime 228 and CLOCK_MONOTONIC 1. The kernel writes a
+// 16-byte struct timespec {tv_sec, tv_nsec} into the caller's buffer.
+// Darwin's clock_gettime number and struct layout are NOT verified here, so
+// the builtin is refused on macOS rather than guessed.
+func natABISysClockGettime() { return 228 }
+func natABIClockMonotonic()  { return 1 }
+func natABITimespecBytes()   { return 16 }

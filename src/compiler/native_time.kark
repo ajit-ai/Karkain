@@ -1,0 +1,34 @@
+// Native monotonic clock (Chunk B).
+//
+// Linux only: __NR_clock_gettime 228 writes a 16-byte struct timespec
+// {tv_sec, tv_nsec} into the caller's buffer. Darwin's syscall number and
+// struct layout are not verified, so natNativeProgramOS refuses this builtin
+// on macOS and Windows before an image is written.
+//
+// The result is milliseconds: tv_sec * 1000 + tv_nsec / 1000000. Both
+// constants are literals, so the signed-division lowering added in the
+// arithmetic chunk handles the second one and no runtime diagnostic is needed.
+
+func natEmitMonotonic(s, binTemp) {
+    s = natLeaRegStack(s, natRegRDI(), binTemp)
+    s = natMovRegImm32(s, natRegRSI(), natABIClockMonotonic())
+    s = natMovRegImm32(s, natRegRAX(), natABISysClockGettime())
+    s = natSyscall(s)
+
+    // syscall clobbers RCX and R11, so every register used after it is
+    // reloaded. tv_sec is staged in binTemp+32, well inside the 512-byte
+    // scratch region.
+    s = natLoadStack(s, natRegRAX(), binTemp)
+    s = natMovRegImm32(s, natRegRCX(), 1000)
+    s = natMulRegReg(s, natRegRAX(), natRegRCX())
+    s = natStoreStack(s, natRegRAX(), binTemp + 32)
+
+    s = natLoadStack(s, natRegRAX(), binTemp + 8)
+    s = natMovRegImm64(s, natRegRCX(), 1000000)
+    s = natCqo(s)
+    s = natIDivReg(s, natRegRCX())
+    s = natMovRegReg(s, natRegRCX(), natRegRAX())
+
+    s = natLoadStack(s, natRegRAX(), binTemp + 32)
+    return natAddRegReg(s, natRegRAX(), natRegRCX())
+}
