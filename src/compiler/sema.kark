@@ -125,6 +125,9 @@ func isBuiltinFunc(name) {
     if (name == "os_process_kill") { return 1 }
     if (name == "os_signal_raise") { return 1 }
     if (name == "os_monotonic_ms") { return 1 }
+    if (name == "os_uptime_seconds") { return 1 }
+    if (name == "os_memory_total_mb") { return 1 }
+    if (name == "os_memory_available_mb") { return 1 }
     if (name == "contains") { return 1 }
     if (name == "split") { return 1 }
     if (name == "sqrt") { return 1 }
@@ -247,6 +250,9 @@ func builtinArity(name) {
     if (name == "os_process_kill") { return 2 }
     if (name == "os_signal_raise") { return 1 }
     if (name == "os_monotonic_ms") { return 0 }
+    if (name == "os_uptime_seconds") { return 0 }
+    if (name == "os_memory_total_mb") { return 0 }
+    if (name == "os_memory_available_mb") { return 0 }
     if (name == "contains") { return 2 }
     if (name == "split") { return 2 }
     if (name == "sqrt") { return 1 }
