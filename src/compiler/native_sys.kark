@@ -32,6 +32,11 @@ func natEmitSysinfo(s, binTemp, which) {
     s = natMovRegImm32(s, natRegRAX(), natABISysSysinfo())
     s = natSyscall(s)
     if (which == 0) { return natSysinfoField(s, binTemp, natABISysinfoUptime()) }
+    if (which == 3) {
+        s = natSysinfoField(s, binTemp, natABISysinfoProcs())
+        s = natMovRegImm32(s, natRegRCX(), 65535)
+        return natAndRegReg(s, natRegRAX(), natRegRCX())
+    }
     if (which == 1) {
         s = natSysinfoField(s, binTemp, natABISysinfoTotalRam())
         return natSysinfoToMB(s, binTemp)

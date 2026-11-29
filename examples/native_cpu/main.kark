@@ -1,0 +1,5 @@
+// Native CPU-count gate fixture. Prints the number of processors reported by
+// the kernel; the CI step checks it is a positive integer on Linux.
+func main() {
+    print(os_cpu_count())
+}
