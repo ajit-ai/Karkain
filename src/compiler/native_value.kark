@@ -4652,6 +4652,13 @@ func natNativeExprHasCall(e) {
 // diagnostic than the true one.
 func natNativeScanCall(e, plan, line, fns) {
     string fname = callFunc(e)
+    if (fname == "abs") {
+        if (len(callArgs(e)) != 1) {
+            return natNativeRefuse("abs() takes 1 argument (got " +
+                str(len(callArgs(e))) + ")", line)
+        }
+        return natNativeScanIntExpr(callArgs(e)[0], plan, line, fns, 0)
+    }
     if (fname == "os_uptime_seconds" || fname == "os_memory_total_mb" ||
         fname == "os_memory_available_mb" || fname == "os_cpu_count" ||
         fname == "os_total_mem_mb" || fname == "os_available_mem_mb" ||
@@ -6649,6 +6656,20 @@ func natNativeScanStrEqOperand(e, plan, line) {
 func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
     string fname = callFunc(e)
     int args = callArgs(e)
+    // NAT-ABS: abs(n) = n < 0 ? -n : n. Uses the same test/negate pair the
+    // unary-minus lowering uses; INT64_MIN negates to itself (the C backend
+    // has the same wraparound), so no special case is invented.
+    if (fname == "abs") {
+        s = natEmitIntExpr(s, args[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        Value fd = natFresh(s, "absdone")
+        s = fd[0]
+        Value doneLbl = fd[1]
+        s = natTestRegReg(s, natRegRAX(), natRegRAX())
+        s = natJns(s, doneLbl)
+        s = natNegReg(s, natRegRAX())
+        s = natMark(s, doneLbl)
+        return s
+    }
     int isWin = 0
     if (natStTargetOS(s) == natOSWindows()) { isWin = 1 }
     // NAT-TIME: clock_gettime(CLOCK_MONOTONIC, tp) writes a 16-byte timespec
