@@ -430,23 +430,25 @@ var forinRefusals = []forinRefusal{
 		want:   "for-in iterates a variable on the native target",
 	},
 	{
-		// len() is lowered in a direct print/return position, but not inside a
-		// loop body in this slice. The refusal must name it, not emit a wrong
-		// header load.
-		name:   "len_inside_forin",
-		src:    "func main() {\n    let a = [1, 2]\n    for x in a { print(len(a)) }\n}\n",
+		// v1.2.40: len() of an ARRAY is now lowered in a loop body too and was
+		// measured printing 2/2. Keep coverage by refusing the still-invalid
+		// shape: the for-in binding is an int, so len(x) must be named, not
+		// silently read as an array header.
+		name:   "len_of_forin_binding",
+		src:    "func main() {\n    let a = [1, 2]\n    for x in a { print(len(x)) }\n}\n",
 		target: NativeLinuxTarget,
-		want:   "`len()` inside a called function is not lowered by the native driver",
+		want:   "len() requires an array or string",
 	},
 	{
-		// PRE-EXISTING, OUT OF SCOPE, PINNED. The PE linker's patch guard rejects
-		// a push() image whose rodata reference does not fit the section body.
-		// Phase 2.2 does not fix it; it makes sure the failure stays loud rather
-		// than being mistaken for a for-in regression or silently succeeding.
-		name:   "push_pe_patch_guard",
+		// PRE-EXISTING, OUT OF SCOPE, PINNED. push() in the native CLI path is
+		// still unsupported. With the P0 encoder-error guard the refusal now
+		// happens BEFORE the PE linker patch guard: natEncodeError sees the
+		// unmarked fn_push label and returns a controlled K117. Still loud, no
+		// image, and it cannot be mistaken for a for-in regression.
+		name:   "push_unmarked_helper_label",
 		src:    "func main() { let a = [1, 2] let b = push(a, 3) print(len(b)) }\n",
 		target: NativeWindowsTarget,
-		want:   "native pe: rodata patch",
+		want:   "error[K117]: native encoder: undefined label 'fn_push'",
 	},
 }
 
