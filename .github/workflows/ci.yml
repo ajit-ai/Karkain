@@ -422,6 +422,15 @@ jobs:
             case "$OUT" in *os_random_int*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
           fi
 
+      # Chunk C: abs lowers natively with test/negate.
+      - name: Run native abs gate
+        shell: bash
+        run: |
+          TARGET=native-x86_64-linux
+          if [ "$RUNNER_OS" = "Windows" ]; then TARGET=native-x86_64-windows; fi
+          OUT=$(go run ./cmd/karkain run examples/native_abs/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
+          if [ "$OUT" != "$(printf '7\n7\n0')" ]; then echo "unexpected abs stdout: $OUT"; exit 1; fi
+
       # Chunk B: os_pid lowers natively through the existing getpid ABI.
       - name: Run native PID gate
         shell: bash
