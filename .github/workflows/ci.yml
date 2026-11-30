@@ -225,7 +225,7 @@ jobs:
               case "$V" in *[!0-9]*) echo "metrics line $I is not an integer: $OUT"; exit 1;; esac
               if [ "$V" -le 0 ]; then echo "metrics line $I is not positive: $OUT"; exit 1; fi
             done <<< "$OUT"
-            if [ "$I" -ne 3 ]; then echo "expected three metrics lines: $OUT"; exit 1; fi
+            if [ "$I" -ne 2 ]; then echo "expected two metrics lines: $OUT"; exit 1; fi
           else
             OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc 2>&1 || true)
             case "$OUT" in *sysinfo-based\ metrics*) ;; *) echo "expected a sysinfo refusal, got: $OUT"; exit 1;; esac
@@ -445,32 +445,20 @@ jobs:
           fi
 
       # Chunk B: os_uptime_ms lowers natively from sysinfo.uptime * 1000.
-      - name: Run native uptime gate
+      # WITHDRAWN: os_uptime_ms native lowering produced an invalid image.
+      - name: Run native uptime refusal gate
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            OUT=$(go run ./cmd/karkain run examples/native_uptimems/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
-            case "$OUT" in *[!0-9]*) echo "uptime is not an integer: $OUT"; exit 1;; esac
-            if [ "$OUT" -le 0 ]; then echo "uptime is not positive: $OUT"; exit 1; fi
-          else
-            OUT=$(go run ./cmd/karkain run examples/native_uptimems/main.kark --engine kcc 2>&1 || true)
-            case "$OUT" in *sysinfo-based\ metrics*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
-          fi
+          OUT=$(go run ./cmd/karkain run examples/native_uptimems/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
+          case "$OUT" in *sysinfo\ RAM/uptime-ms\ lowering\ is\ withdrawn*) ;; *) echo "expected withdrawal refusal, got: $OUT"; exit 1;; esac
 
       # Chunk B: the OS-metrics memory builtins lower natively via sysinfo.
-      - name: Run native OS-memory gate
+      # WITHDRAWN: the OS-memory native lowering produced an invalid image.
+      - name: Run native OS-memory refusal gate
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            OUT=$(go run ./cmd/karkain run examples/native_memaliases/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
-            while read -r V; do
-              case "$V" in *[!0-9]*) echo "memory value is not an integer: $OUT"; exit 1;; esac
-              if [ "$V" -le 0 ]; then echo "memory value is not positive: $OUT"; exit 1; fi
-            done <<< "$OUT"
-          else
-            OUT=$(go run ./cmd/karkain run examples/native_memaliases/main.kark --engine kcc 2>&1 || true)
-            case "$OUT" in *sysinfo-based\ metrics*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
-          fi
+          OUT=$(go run ./cmd/karkain run examples/native_memaliases/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
+          case "$OUT" in *sysinfo\ RAM/uptime-ms\ lowering\ is\ withdrawn*) ;; *) echo "expected withdrawal refusal, got: $OUT"; exit 1;; esac
 
       # Chunk B: os_cpu_count now lowers natively from sysinfo.procs on Linux.
       - name: Run native CPU-count gate
@@ -524,7 +512,7 @@ jobs:
               esac
               if [ "$V" -le 0 ]; then echo "metrics line $I is not positive: $OUT"; exit 1; fi
             done <<< "$OUT"
-            if [ "$I" -ne 3 ]; then echo "expected three metrics lines: $OUT"; exit 1; fi
+            if [ "$I" -ne 2 ]; then echo "expected two metrics lines: $OUT"; exit 1; fi
           else
             OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc 2>&1 || true)
             case "$OUT" in

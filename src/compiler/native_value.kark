@@ -4660,9 +4660,7 @@ func natNativeScanCall(e, plan, line, fns) {
         return natNativeScanIntExpr(callArgs(e)[0], plan, line, fns, 0)
     }
     if (fname == "os_uptime_seconds" || fname == "os_memory_total_mb" ||
-        fname == "os_memory_available_mb" || fname == "os_cpu_count" ||
-        fname == "os_total_mem_mb" || fname == "os_available_mem_mb" ||
-        fname == "os_uptime_ms") {
+        fname == "os_memory_available_mb" || fname == "os_cpu_count") {
         if (len(callArgs(e)) != 0) {
             return natNativeRefuse(fname + "() takes no arguments", line)
         }
@@ -6738,16 +6736,7 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
         if (fname == "os_memory_total_mb") { which = 1 }
         if (fname == "os_memory_available_mb") { which = 2 }
         if (fname == "os_cpu_count") { which = 3 }
-        if (fname == "os_total_mem_mb") { which = 1 }
-        if (fname == "os_available_mem_mb") { which = 2 }
-        int uptimeMs = 0
-        if (fname == "os_uptime_ms") { which = 0; uptimeMs = 1 }
-        s = natEmitSysinfo(s, binTemp, which)
-        if (uptimeMs == 1) {
-            s = natMovRegImm32(s, natRegRCX(), 1000)
-            s = natMulRegReg(s, natRegRAX(), natRegRCX())
-        }
-        return s
+        return natEmitSysinfo(s, binTemp, which)
     }
     // NAT-PROCESS: kill(pid, sig) and its self-targeting form. The pid is
     // staged in binTemp while the signal is evaluated, so neither argument
@@ -7647,14 +7636,21 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
         natAstStmtsHasCall(stmts, "os_signal_default") == 1)) {
         return [natNativeRefuseNoLine("signal disposition is available only on the Linux native target (rt_sigaction layout)"), []]
     }
+    // WITHDRAWN: os_total_mem_mb / os_available_mem_mb / os_uptime_ms used
+    // natSysinfoToMB, which produced a zero-filled .text and a stale _start
+    // entry (measured: entry 0x400149 with a 227-byte ELF). Refuse on ALL
+    // targets rather than ship an image that can never execute correctly.
+    // The C23 path still provides these builtins.
+    if (natAstStmtsHasCall(stmts, "os_total_mem_mb") == 1 ||
+        natAstStmtsHasCall(stmts, "os_available_mem_mb") == 1 ||
+        natAstStmtsHasCall(stmts, "os_uptime_ms") == 1) {
+        return [natNativeRefuseNoLine("sysinfo RAM/uptime-ms lowering is withdrawn: the emitted image was invalid (see NATIVE-SYSINFO-WITHDRAW.md)"), []]
+    }
     if (targetOS != 0 && (natAstStmtsHasCall(stmts, "os_uptime_seconds") == 1 ||
         natAstStmtsHasCall(stmts, "os_memory_total_mb") == 1 ||
         natAstStmtsHasCall(stmts, "os_memory_available_mb") == 1 ||
         natAstStmtsHasCall(stmts, "os_cpu_count") == 1 ||
-        natAstStmtsHasCall(stmts, "os_pid") == 1 ||
-        natAstStmtsHasCall(stmts, "os_total_mem_mb") == 1 ||
-        natAstStmtsHasCall(stmts, "os_available_mem_mb") == 1 ||
-        natAstStmtsHasCall(stmts, "os_uptime_ms") == 1)) {
+        natAstStmtsHasCall(stmts, "os_pid") == 1)) {
         return [natNativeRefuseNoLine("sysinfo-based metrics are available only on the Linux native target"), []]
     }
     if (targetOS == 1 && natAstStmtsHasCall(stmts, "os_file_write") == 1) {
