@@ -1,0 +1,97 @@
+// ============================================================
+// KOBJ v1 - a relocatable object representation owned by Karkain.
+//
+// This is the FIRST v1.2.41 slice: a byte-level object writer in .kark,
+// with fixed corpora so the format is testable before the linker path
+// changes. It emits KOBJ v1, NOT an executable. The Go native object model
+// (pkg/codegen/object.go) remains the reference for symbol/relocation
+// responsibilities, not a production dependency.
+//
+// Layout (all integers little-endian):
+//   0..3   magic "KOBJ"
+//   4..7   version u32 = 1
+//   8..11  textLen u32
+//  12..15  symbolCount u32
+//  16..19  relocationCount u32
+//  20..23  entrySymbolIndex u32
+//  24..    text bytes
+//  symbols, each:
+//   u32 nameLen, name bytes, u32 section, u32 offset,
+//   u32 binding (0 local, 1 global), u32 type (0 object, 1 function)
+//  relocations, each:
+//   u32 offset, u32 type (1 ADDR64, 2 PCREL32), u32 symbolIndex, i64 addend
+// ============================================================
+
+func natObjAscii(s, text) {
+    int i = 0
+    while (i < len(text)) {
+        s[0] = appendArray(s[0], asciiVal(substr(text, i, 1)))
+        i = i + 1
+    }
+    return s
+}
+
+func natObjString(s, text) {
+    s = natU32(s, len(text))
+    return natObjAscii(s, text)
+}
+
+func natObjBegin(text, symbols, relocs, entry) {
+    Value s = [[]]
+    s = natObjAscii(s, "KOBJ")
+    s = natU32(s, 1)
+    s = natU32(s, len(text))
+    s = natU32(s, len(symbols))
+    s = natU32(s, len(relocs))
+    s = natU32(s, entry)
+    int i = 0
+    while (i < len(text)) {
+        s[0] = appendArray(s[0], text[i])
+        i = i + 1
+    }
+    i = 0
+    while (i < len(symbols)) {
+        Value sym = symbols[i]
+        s = natObjString(s, sym[0])
+        s = natU32(s, sym[1])
+        s = natU32(s, sym[2])
+        s = natU32(s, sym[3])
+        s = natU32(s, sym[4])
+        i = i + 1
+    }
+    i = 0
+    while (i < len(relocs)) {
+        Value rel = relocs[i]
+        s = natU32(s, rel[0])
+        s = natU32(s, rel[1])
+        s = natU32(s, rel[2])
+        s = natBytesLE(s, rel[3], 8)
+        i = i + 1
+    }
+    return s[0]
+}
+
+// natObjCorpus returns the bytes of one of three fixed KOBJ v1 objects.
+// No Go encoder is involved: the bytes are produced by this .kark source.
+func natObjCorpus(n) {
+    if (n == 0) {
+        // One function, no relocations: `ret`.
+        return natObjBegin([195], [["main", 0, 0, 1, 1]], [], 0)
+    }
+    if (n == 1) {
+        // A call rel32 against a second symbol, plus ret. Addend -4 is the
+        // standard PC-relative bias at the end of the 5-byte call.
+        Value text = [232, 0, 0, 0, 0, 195]
+        Value syms = [["main", 0, 0, 1, 1], ["helper", 0, 5, 1, 1]]
+        Value rels = [[1, 2, 1, 0 - 4]]
+        return natObjBegin(text, syms, rels, 0)
+    }
+    if (n == 2) {
+        // An absolute 64-bit reference at offset 2: movabs rax, imm64.
+        Value text = [72, 184, 0, 0, 0, 0, 0, 0, 0, 0, 195]
+        Value syms = [["target", 0, 0, 1, 0]]
+        Value rels = [[2, 1, 0, 0]]
+        return natObjBegin(text, syms, rels, 0)
+    }
+    return []
+}

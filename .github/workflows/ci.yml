@@ -259,6 +259,11 @@ jobs:
         if: needs.changes.outputs.native == 'true'
         run: go test ./pkg/cli/ -run 'TestPhaseW08_' -count=1 -timeout 20m
 
+      # v1.2.41 first slice: KOBJ v1 relocatable object writer owned by kcc.
+      - name: Run v1.2.41 native object format gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseV1241_' -count=1 -timeout 20m
+
       - name: Native arithmetic execution check
         if: needs.changes.outputs.native == 'true'
         shell: bash
@@ -689,6 +694,9 @@ jobs:
 
       - name: Run W08 native .kark test migration gate
         run: go test ./pkg/cli/ -run 'TestPhaseW08_' -count=1 -timeout 20m
+
+      - name: Run v1.2.41 native object format gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1241_' -count=1 -timeout 20m
 
       # A1: kcc writes and runs a native image itself. Direct kcc invocation
       # plus PATH shims; the legacy path is the non-empty positive control.
