@@ -1,9 +1,7 @@
 // Native system metrics gate fixture.
-// Call each builtin directly (binding a builtin call in a let is a known
-// driver limitation). Expected on the Linux native target: three positive
-// values, each on its own line.
+// The RAM builtins that used natSysinfoToMB are withdrawn (invalid image),
+// so this fixture now exercises the verified subset only.
 func main() {
     print(os_uptime_seconds())
-    print(os_memory_total_mb())
-    print(os_memory_available_mb())
+    print(os_cpu_count())
 }

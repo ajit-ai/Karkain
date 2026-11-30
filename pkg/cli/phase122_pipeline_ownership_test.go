@@ -427,8 +427,16 @@ func TestPhase122_PipelineOwnership(t *testing.T) {
 		// RE-PINNED for the native abs chunk: 21517 -> 21531 (+14),
 		// measured on the PR #92 CI check (Phase 122 job, 2026-11-30)
 		// (text=21531 verify=21531), never predicted. Historical chain kept.
-		if got := phase121Count(t, out, "[ok] kir text: "); got != 21531 {
-			t.Errorf("whole-tree kir text = %d lines, want 21531:\n%s", got, out)
+		// RE-PINNED after withdrawing the invalid sysinfo RAM/uptime-ms lowering:
+		// 21531 -> 21521 (-10), measured on the PR #93 CI check (Phase 122 job,
+		// 2026-11-30) (text=21521 verify=21521), never predicted. The count DROPPED
+		// because the lowering was removed. Historical chain kept.
+		// RE-PINNED after the KIR backend input, W08 native test runner and
+		// program-wide rodata/reporter/arena planning: 21521 -> 21952 (+431),
+		// measured on the PR #93 CI check (Phase 122 job, 2026-12-01)
+		// (text=21952 verify=21952), never predicted. Historical chain kept.
+		if got := phase121Count(t, out, "[ok] kir text: "); got != 21952 {
+			t.Errorf("whole-tree kir text = %d lines, want 21952:\n%s", got, out)
 		}
 		if tc, vc := phase121Count(t, out, "[ok] kir text: "), phase121Count(t, out, "[ok] kir verify: "); tc != vc {
 			t.Errorf("kir.kark count mismatch: %d vs %d\n%s", tc, vc, out)

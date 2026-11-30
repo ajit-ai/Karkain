@@ -1,0 +1,84 @@
+// W08 native migration of pkg/cli/phase_v1239_kirbackend_test.go.
+// These are .kark tests executed by the C-free native backend via
+// `kcc native-test`; every assertion is native machine code in a
+// kcc-produced executable, not a Go test and not a C23 assertion.
+func five() int {
+    return 5
+}
+
+func add(a int, b int) int {
+    return a + b
+}
+
+func test_let_and_int() {
+    let x = 42
+    assert_eq(x, 42)
+}
+
+func test_integer_expressions() {
+    assert_eq(1 + 2 * 3, 7)
+    assert_eq(10 - 4, 6)
+    assert_eq(17 / 5, 3)
+    assert_eq(17 % 5, 2)
+}
+
+func test_print_value() {
+    // The printed value is verified by the CLI differential gate; this test
+    // verifies the same expression lowers natively without a C23 fallback.
+    let x = 7
+    assert_eq(x, 7)
+}
+
+func test_return_value() {
+    assert_eq(five(), 5)
+}
+
+func test_if_else() {
+    let x = 9
+    if (x > 7) {
+        assert_eq(1, 1)
+    } else {
+        assert_eq(1, 0)
+    }
+}
+
+func test_while_and_for() {
+    let i = 0
+    while (i < 3) {
+        i = i + 1
+    }
+    assert_eq(i, 3)
+    let s = 0
+    for (let j = 0; j < 4; j = j + 1) {
+        s = s + j
+    }
+    assert_eq(s, 6)
+}
+
+func test_direct_call() {
+    assert_eq(add(20, 22), 42)
+}
+
+// v1.2.40: string and array literals now work in CALLEES too, because
+// rodata interning and reporter detection are program-wide.
+func test_string_literal_callee() {
+    let s = "hi"
+    if (s == "hi") { assert_eq(1, 1) } else { assert_eq(1, 0) }
+}
+
+func test_array_index_callee() {
+    let a = [4, 5, 6]
+    assert_eq(a[1], 5)
+}
+
+func test_len_callee() {
+    let s = "hi"
+    assert_eq(len(s), 2)
+}
+
+func test_concat_callee() {
+    let t = "a" + "b"
+    if (t == "ab") { assert_eq(1, 1) } else { assert_eq(1, 0) }
+}
+
+
