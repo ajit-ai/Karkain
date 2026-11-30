@@ -1107,8 +1107,11 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 	// RE-PINNED for the native abs chunk: 21517 -> 21531 (+14),
 	// measured on the PR #92 CI check (Phase 122 job, 2026-11-30)
 	// (text=21531 verify=21531), never predicted. Historical chain kept.
-	if text != 21531 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 21531; see the comment above for the measured chain. output follows: %s", text, out)
+	// RE-PINNED after withdrawing the invalid sysinfo RAM/uptime-ms lowering:
+	// 21531 -> 21521 (-10), measured on the PR #93 CI check (Phase 122 job,
+	// 2026-11-30) (text=21521 verify=21521), never predicted. Historical chain kept.
+	if text != 21521 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 21521; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }

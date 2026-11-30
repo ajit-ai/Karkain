@@ -19,6 +19,8 @@ The emitted ELF is 227 bytes with one `PT_LOAD`; `.text` is 107 bytes of zeros w
 
 CI gates for those fixtures now assert the named refusal; the general metrics fixture exercises only `os_uptime_seconds` and `os_cpu_count`.
 
+CI measured `whole-tree kir text = 21521` against 21531; both assertion sites were re-pinned to **21521 from that measurement only**, with the chains extended. The count dropped because code was removed.
+
 ## Not claimed
 
 No root cause inside `natSysinfoToMB` is asserted — the arithmetic and rotine look plausible, and the defect class (zero-filled `.text`, stale label offset) matches the documented uninitialized-memory class. Withdrawing is the safe correction; re-enabling needs a diagnosed fix.
