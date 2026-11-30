@@ -435,8 +435,11 @@ func TestPhase122_PipelineOwnership(t *testing.T) {
 		// program-wide rodata/reporter/arena planning: 21521 -> 21952 (+431),
 		// measured on the PR #93 CI check (Phase 122 job, 2026-12-01)
 		// (text=21952 verify=21952), never predicted. Historical chain kept.
-		if got := phase121Count(t, out, "[ok] kir text: "); got != 21952 {
-			t.Errorf("whole-tree kir text = %d lines, want 21952:\n%s", got, out)
+		// RE-PINNED after adding the KOBJ v1 object writer in .kark:
+		// 21952 -> 22005 (+53), measured on the PR #94 CI check (Phase 122 job,
+		// 2026-12-01) (text=22005 verify=22005), never predicted. Historical chain kept.
+		if got := phase121Count(t, out, "[ok] kir text: "); got != 22005 {
+			t.Errorf("whole-tree kir text = %d lines, want 22005:\n%s", got, out)
 		}
 		if tc, vc := phase121Count(t, out, "[ok] kir text: "), phase121Count(t, out, "[ok] kir verify: "); tc != vc {
 			t.Errorf("kir.kark count mismatch: %d vs %d\n%s", tc, vc, out)

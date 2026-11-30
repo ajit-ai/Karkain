@@ -1114,8 +1114,11 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 	// program-wide rodata/reporter/arena planning: 21521 -> 21952 (+431),
 	// measured on the PR #93 CI check (Phase 122 job, 2026-12-01)
 	// (text=21952 verify=21952), never predicted. Historical chain kept.
-	if text != 21952 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 21952; see the comment above for the measured chain. output follows: %s", text, out)
+	// RE-PINNED after adding the KOBJ v1 object writer in .kark:
+	// 21952 -> 22005 (+53), measured on the PR #94 CI check (Phase 122 job,
+	// 2026-12-01) (text=22005 verify=22005), never predicted. Historical chain kept.
+	if text != 22005 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 22005; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }
