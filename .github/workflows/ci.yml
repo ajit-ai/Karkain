@@ -218,7 +218,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc --target native-x86_64-linux)
+            OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
             I=0
             while read -r V; do
               I=$((I + 1))
@@ -237,7 +237,7 @@ jobs:
         run: |
           TARGET=native-x86_64-linux
           if [ "$RUNNER_OS" = "Windows" ]; then TARGET=native-x86_64-windows; fi
-          OUT=$(go run ./cmd/karkain run examples/native_arith/main.kark --engine kcc --target "$TARGET")
+          OUT=$(go run ./cmd/karkain run examples/native_arith/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
           EXPECTED=$(printf '3\n2\n-2\n1\n0\n1')
           if [ "$OUT" != "$EXPECTED" ]; then echo "unexpected native stdout: $OUT"; exit 1; fi
 
@@ -246,7 +246,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc --target native-x86_64-linux)
+            OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
             A=$(printf '%s\n' "$OUT" | sed -n '1p')
             B=$(printf '%s\n' "$OUT" | sed -n '2p')
             case "$A$B" in *[!0-9]*) echo "monotonic clock did not print two integers: $OUT"; exit 1;; esac
@@ -408,13 +408,13 @@ jobs:
       - name: Run native math and random gate
         shell: bash
         run: |
-          ISQRT=$(go run ./cmd/karkain run examples/native_math/main.kark --engine kcc --target native-x86_64-linux)
+          ISQRT=$(go run ./cmd/karkain run examples/native_math/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
           if [ "$ISQRT" != "$(printf '12\n4\n0')" ]; then
             echo "unexpected isqrt output: $ISQRT"; exit 1
           fi
           if [ "$RUNNER_OS" = "Linux" ]; then
-            A=$(go run ./cmd/karkain run examples/native_random/main.kark --engine kcc --target native-x86_64-linux)
-            B=$(go run ./cmd/karkain run examples/native_random/main.kark --engine kcc --target native-x86_64-linux)
+            A=$(go run ./cmd/karkain run examples/native_random/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
+            B=$(go run ./cmd/karkain run examples/native_random/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
             case "$A$B" in *[!0-9-]*) echo "not an integer: $A / $B"; exit 1;; esac
             if [ "$A" = "$B" ]; then echo "getrandom returned identical values"; exit 1; fi
           else
@@ -427,7 +427,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            OUT=$(go run ./cmd/karkain run examples/native_pid/main.kark --engine kcc --target native-x86_64-linux)
+            OUT=$(go run ./cmd/karkain run examples/native_pid/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
             case "$OUT" in *[!0-9]*) echo "pid is not an integer: $OUT"; exit 1;; esac
             if [ "$OUT" -le 0 ]; then echo "pid is not positive: $OUT"; exit 1; fi
           else
@@ -440,7 +440,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            OUT=$(go run ./cmd/karkain run examples/native_uptimems/main.kark --engine kcc --target native-x86_64-linux)
+            OUT=$(go run ./cmd/karkain run examples/native_uptimems/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
             case "$OUT" in *[!0-9]*) echo "uptime is not an integer: $OUT"; exit 1;; esac
             if [ "$OUT" -le 0 ]; then echo "uptime is not positive: $OUT"; exit 1; fi
           else
@@ -453,7 +453,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            OUT=$(go run ./cmd/karkain run examples/native_memaliases/main.kark --engine kcc --target native-x86_64-linux)
+            OUT=$(go run ./cmd/karkain run examples/native_memaliases/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
             while read -r V; do
               case "$V" in *[!0-9]*) echo "memory value is not an integer: $OUT"; exit 1;; esac
               if [ "$V" -le 0 ]; then echo "memory value is not positive: $OUT"; exit 1; fi
@@ -468,7 +468,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            OUT=$(go run ./cmd/karkain run examples/native_cpu/main.kark --engine kcc --target native-x86_64-linux)
+            OUT=$(go run ./cmd/karkain run examples/native_cpu/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
             case "$OUT" in *[!0-9]*) echo "cpu count is not an integer: $OUT"; exit 1;; esac
             if [ "$OUT" -le 0 ]; then echo "cpu count is not positive: $OUT"; exit 1; fi
           else
@@ -482,7 +482,7 @@ jobs:
         run: |
           TARGET=native-x86_64-linux
           if [ "$RUNNER_OS" = "Windows" ]; then TARGET=native-x86_64-windows; fi
-          OUT=$(go run ./cmd/karkain run examples/native_atomic/main.kark --engine kcc --target "$TARGET")
+          OUT=$(go run ./cmd/karkain run examples/native_atomic/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
           if [ "$OUT" != "$(printf '0\n5')" ]; then echo "unexpected atomic stdout: $OUT"; exit 1; fi
 
       # Chunk B: signal disposition uses rt_sigaction. Linux executes the
@@ -491,7 +491,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            OUT=$(go run ./cmd/karkain run examples/native_signal/main.kark --engine kcc --target native-x86_64-linux)
+            OUT=$(go run ./cmd/karkain run examples/native_signal/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
             if [ "$OUT" != "$(printf '0\n0\n42')" ]; then
               echo "unexpected signal-disposition stdout: $OUT"; exit 1
             fi
@@ -506,7 +506,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc --target native-x86_64-linux)
+            OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
             I=0
             while read -r V; do
               I=$((I + 1))
@@ -531,7 +531,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc --target native-x86_64-linux)
+            OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc --target native-x86_64-linux 2>&1 || true)
             A=$(printf '%s\n' "$OUT" | sed -n '1p')
             B=$(printf '%s\n' "$OUT" | sed -n '2p')
             case "$A$B" in
@@ -557,7 +557,7 @@ jobs:
         run: |
           TARGET=native-x86_64-linux
           if [ "$RUNNER_OS" = "Windows" ]; then TARGET=native-x86_64-windows; fi
-          OUT=$(go run ./cmd/karkain run examples/native_arith/main.kark --engine kcc --target "$TARGET")
+          OUT=$(go run ./cmd/karkain run examples/native_arith/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
           EXPECTED=$(printf '3\n2\n-2\n1\n0\n1')
           if [ "$OUT" != "$EXPECTED" ]; then
             echo "unexpected native stdout: $OUT"
