@@ -134,8 +134,13 @@ var nat9eRefusals = []struct {
 	},
 	{
 		// A builtin that exists in the language but is not lowered natively yet.
+		// abs used to occupy this row; it is now lowered natively, so CI failed
+		// with "expected a refusal" when the row still used it. Replaced by
+		// sqrt, measured to still refuse by name. The row is REPLACED, not
+		// deleted: the table must keep proving that an unlowered builtin gets
+		// a diagnostic and writes no image.
 		name: "other_builtin_not_lowered",
-		src:  "func main() {\n    let a = [7, 35]\n    print(abs(a[0]))\n}\n",
+		src:  "func main() {\n    let a = [7, 35]\n    print(sqrt(a[0]))\n}\n",
 		want: "is not lowered by the native driver",
 	},
 }
