@@ -19,8 +19,12 @@ func natEmitSigaction(s, binTemp, sigExpr, plan, fns, binTempBase, extrasBase, f
         off = off + 8
     }
 
-    // handler = dfl ? SIG_DFL(0) : SIG_IGN(1).
-    s = natMovRegImm32(s, natRegRAX(), dfl)
+    // dfl is 0 for os_signal_ignore and 1 for os_signal_default, while the
+    // kernel handler values are SIG_DFL=0 and SIG_IGN=1. Writing dfl directly
+    // INVERTED the two dispositions: ignore installed SIG_DFL, so a raised
+    // SIGINT killed the process immediately after printing its return value.
+    // Invert once, here, where both encodings are visible.
+    s = natMovRegImm32(s, natRegRAX(), 1 - dfl)
     s = natStoreStack(s, natRegRAX(), binTemp)
 
     // RDI=sig, RSI=act, RDX=oldact(NULL), R10=sigsetsize(8), RAX=syscall.
