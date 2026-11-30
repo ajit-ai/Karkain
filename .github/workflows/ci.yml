@@ -227,9 +227,37 @@ jobs:
             done <<< "$OUT"
             if [ "$I" -ne 2 ]; then echo "expected two metrics lines: $OUT"; exit 1; fi
           else
-            OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc 2>&1 || true)
+            # v1.2.38 made the implicit native default fall back to C23
+            # SILENTLY when the native driver refuses a program. Asserting a
+            # refusal on that path cannot work: the refusal is swallowed and
+            # the C23 compile fails for an unrelated reason (os_uptime_seconds
+            # has no C23 lowering). Force the native target so this step tests
+            # the named native refusal it was written to test.
+            TARGET=native-x86_64-windows
+            if [ "$RUNNER_OS" = "macOS" ]; then TARGET=native-x86_64-macos; fi
+            OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
             case "$OUT" in *sysinfo-based\ metrics*) ;; *) echo "expected a sysinfo refusal, got: $OUT"; exit 1;; esac
           fi
+
+      # P0 corrective: the unmarked-label os_cpu_count path produced a
+      # structurally invalid ELF with no diagnostic. Gate the dispatch arm and
+      # the separate encoder-error guard together.
+      - name: Run P0 native sysinfo regression gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseP0_' -count=1 -timeout 20m
+
+      # v1.2.39 KIRBackend: KIR v1 text is the INPUT of the native backend for
+      # the bounded subset; byte differential against the AST path plus oracle
+      # validation and exact-byte execution where a PE runner exists.
+      - name: Run KIRBackend KIR-driven native subset gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseV1239_' -count=1 -timeout 30m
+
+      # W08: Go tests migrated into .kark must run through the C-free native
+      # backend, and a failing .kark test must be reported as FAIL.
+      - name: Run W08 native .kark test migration gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseW08_' -count=1 -timeout 20m
 
       - name: Native arithmetic execution check
         if: needs.changes.outputs.native == 'true'
@@ -252,7 +280,11 @@ jobs:
             case "$A$B" in *[!0-9]*) echo "monotonic clock did not print two integers: $OUT"; exit 1;; esac
             if [ "$A" -le 0 ] || [ "$B" -lt "$A" ]; then echo "not positive and non-decreasing: $OUT"; exit 1; fi
           else
-            OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc 2>&1 || true)
+            # Force the native target: the implicit default now falls back to
+            # C23 silently, which hides the named refusal behind a gcc error.
+            TARGET=native-x86_64-windows
+            if [ "$RUNNER_OS" = "macOS" ]; then TARGET=native-x86_64-macos; fi
+            OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
             case "$OUT" in *os_monotonic_ms*) ;; *) echo "expected a clock refusal, got: $OUT"; exit 1;; esac
           fi
 
@@ -418,7 +450,11 @@ jobs:
             case "$A$B" in *[!0-9-]*) echo "not an integer: $A / $B"; exit 1;; esac
             if [ "$A" = "$B" ]; then echo "getrandom returned identical values"; exit 1; fi
           else
-            OUT=$(go run ./cmd/karkain run examples/native_random/main.kark --engine kcc 2>&1 || true)
+            # Force the native target: the implicit default now falls back to
+            # C23 silently, which hides the named refusal behind a gcc error.
+            TARGET=native-x86_64-windows
+            if [ "$RUNNER_OS" = "macOS" ]; then TARGET=native-x86_64-macos; fi
+            OUT=$(go run ./cmd/karkain run examples/native_random/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
             case "$OUT" in *os_random_int*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
           fi
 
@@ -440,7 +476,11 @@ jobs:
             case "$OUT" in *[!0-9]*) echo "pid is not an integer: $OUT"; exit 1;; esac
             if [ "$OUT" -le 0 ]; then echo "pid is not positive: $OUT"; exit 1; fi
           else
-            OUT=$(go run ./cmd/karkain run examples/native_pid/main.kark --engine kcc 2>&1 || true)
+            # Force the native target: the implicit default now falls back to
+            # C23 silently, which hides the named refusal behind a gcc error.
+            TARGET=native-x86_64-windows
+            if [ "$RUNNER_OS" = "macOS" ]; then TARGET=native-x86_64-macos; fi
+            OUT=$(go run ./cmd/karkain run examples/native_pid/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
             case "$OUT" in *sysinfo-based\ metrics*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
           fi
 
@@ -469,7 +509,11 @@ jobs:
             case "$OUT" in *[!0-9]*) echo "cpu count is not an integer: $OUT"; exit 1;; esac
             if [ "$OUT" -le 0 ]; then echo "cpu count is not positive: $OUT"; exit 1; fi
           else
-            OUT=$(go run ./cmd/karkain run examples/native_cpu/main.kark --engine kcc 2>&1 || true)
+            # Force the native target: the implicit default now falls back to
+            # C23 silently, which hides the named refusal behind a gcc error.
+            TARGET=native-x86_64-windows
+            if [ "$RUNNER_OS" = "macOS" ]; then TARGET=native-x86_64-macos; fi
+            OUT=$(go run ./cmd/karkain run examples/native_cpu/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
             case "$OUT" in *sysinfo-based\ metrics*) ;; *) echo "expected refusal, got: $OUT"; exit 1;; esac
           fi
 
@@ -493,7 +537,11 @@ jobs:
               echo "unexpected signal-disposition stdout: $OUT"; exit 1
             fi
           else
-            OUT=$(go run ./cmd/karkain run examples/native_signal/main.kark --engine kcc 2>&1 || true)
+            # Force the native target: the implicit default now falls back to
+            # C23 silently, which hides the named refusal behind a gcc error.
+            TARGET=native-x86_64-windows
+            if [ "$RUNNER_OS" = "macOS" ]; then TARGET=native-x86_64-macos; fi
+            OUT=$(go run ./cmd/karkain run examples/native_signal/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
             case "$OUT" in *signal\ disposition*) ;; *) echo "expected a signal refusal, got: $OUT"; exit 1;; esac
           fi
 
@@ -514,7 +562,12 @@ jobs:
             done <<< "$OUT"
             if [ "$I" -ne 2 ]; then echo "expected two metrics lines: $OUT"; exit 1; fi
           else
-            OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc 2>&1 || true)
+            # Force the native target: the implicit default silently falls
+            # back to C23 (v1.2.38), where os_uptime_seconds has no lowering,
+            # so a gcc error -- not the named native refusal -- was observed.
+            TARGET=native-x86_64-windows
+            if [ "$RUNNER_OS" = "macOS" ]; then TARGET=native-x86_64-macos; fi
+            OUT=$(go run ./cmd/karkain run examples/native_metrics/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
             case "$OUT" in
               *sysinfo-based\ metrics*) ;;
               *) echo "expected a sysinfo refusal, got: $OUT"; exit 1;;
@@ -539,7 +592,11 @@ jobs:
               exit 1
             fi
           else
-            OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc 2>&1 || true)
+            # Force the native target: the implicit default now falls back to
+            # C23 silently, which hides the named refusal behind a gcc error.
+            TARGET=native-x86_64-windows
+            if [ "$RUNNER_OS" = "macOS" ]; then TARGET=native-x86_64-macos; fi
+            OUT=$(go run ./cmd/karkain run examples/native_time/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
             case "$OUT" in
               *os_monotonic_ms*) ;;
               *) echo "expected an os_monotonic_ms refusal, got: $OUT"; exit 1;;
@@ -620,6 +677,18 @@ jobs:
       # its own step so it reports separately from the broader CLI family.
       - name: Run kcc for-scope corrective gate
         run: go test ./pkg/cli/ -run 'TestPhaseForScope_' -count=1 -timeout 30m
+
+      # P0 corrective: os_cpu_count reached the generic call path and produced
+      # an invalid image; the encoder-error guard must keep refusing loudly.
+      - name: Run P0 native sysinfo regression gate
+        run: go test ./pkg/cli/ -run 'TestPhaseP0_' -count=1 -timeout 20m
+
+      # v1.2.39: KIR is a backend input, not only an emitted artefact.
+      - name: Run KIRBackend KIR-driven native subset gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1239_' -count=1 -timeout 30m
+
+      - name: Run W08 native .kark test migration gate
+        run: go test ./pkg/cli/ -run 'TestPhaseW08_' -count=1 -timeout 20m
 
       # A1: kcc writes and runs a native image itself. Direct kcc invocation
       # plus PATH shims; the legacy path is the non-empty positive control.

@@ -637,7 +637,18 @@ func natSetTargetOS(s, os) {
 // slot. Zero means "no string index in this program", so all existing emitters
 // keep their current behavior.
 func natNewEmitter(unused) {
-    return [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], 0, [], 0]
+    // Slot 19: the PROGRAM-WIDE string literal list. v1.2.40 makes rodata
+    // collection cover every function body, not only main; natRodataOffsetFor
+    // needs the same list the linker interned, and threading it through every
+    // lowering call would touch far more code than this additive slot. An empty
+    // list keeps every main-only program byte-identical.
+    return [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], 0, [], 0, []]
+}
+
+func natStGlobalLits(s) { return s[19] }
+func natSetGlobalLits(s, lits) {
+    s[19] = lits
+    return s
 }
 
 // natStStrIdxKind / natSetStrIdxKind are the v1.2.3 diagnostic-kind slot.
@@ -871,14 +882,22 @@ func natMovImm64(s, opcode, v) {
     return s
 }
 
-// natFinish resolves every rel32 fixup and returns the finished code.
+// natEncodeError reports the first encoding error WITHOUT resolving anything:
+// a duplicate label definition, or a rel32 fixup whose target label was never
+// marked. Returns "" when the code is resolvable.
 //
-// Returns the code on success. On a duplicate label or a missing one it
-// returns the string "error[K117]: <detail>" instead, so the caller can
-// refuse loudly. The alternative -- writing a zero displacement -- would
-// produce an image that jumps to the wrong place and looks like a compiler
-// bug rather than a build error.
-func natFinish(s) {
+// WHY THIS IS SEPARATE FROM natFinish. natFinish's return value is EITHER the
+// finished code OR a diagnostic string, and this language has no builtin that
+// can tell one from the other. Every frozen corpus call site is written
+// `natToHex(natFinish(x))`, which is correct because those sequences are
+// resolvable by construction. The WHOLE-PROGRAM driver is not: it lowers a
+// user's source, so an emitter error there is reachable, and handing the
+// diagnostic to a linker produced a structurally invalid image with the real
+// K117 message discarded (measured: a 224-byte ELF whose entry was outside the
+// image). The driver therefore asks natEncodeError FIRST and refuses with the
+// message, leaving natFinish's contract -- and every frozen corpus call site --
+// untouched.
+func natEncodeError(s) {
     // Duplicate labels first: a duplicate is a definition error, and
     // resolving against the second definition would hide it behind a
     // plausible-looking displacement.
@@ -892,6 +911,26 @@ func natFinish(s) {
         if (target < 0) {
             return "error[K117]: native encoder: undefined label '" + natStPatchLabel(s)[i] + "' referenced by a rel32 fixup at byte " + str(natStPatchOff(s)[i])
         }
+        i = i + 1
+    }
+    return ""
+}
+
+// natFinish resolves every rel32 fixup and returns the finished code.
+//
+// Returns the code on success. On a duplicate label or a missing one it
+// returns the string "error[K117]: <detail>" instead, so the caller can
+// refuse loudly. The alternative -- writing a zero displacement -- would
+// produce an image that jumps to the wrong place and looks like a compiler
+// bug rather than a build error.
+func natFinish(s) {
+    string err = natEncodeError(s)
+    if (err != "") {
+        return err
+    }
+    int i = 0
+    while (i < len(natStPatchOff(s))) {
+        Value target = natLabelOff(s, natStPatchLabel(s)[i])
         // rel = target - (pos + 4), written as a signed 32-bit value.
         let rel = target - (natStPatchOff(s)[i] + 4)
         s[0][natStPatchOff(s)[i]] = rel & natMask(0)

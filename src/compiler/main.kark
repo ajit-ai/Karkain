@@ -234,6 +234,67 @@ if (command == "native-ast") {
         return
     }
 
+    // v1.2.39: the KIR BACKEND command. The source is parsed and type-checked
+    // exactly as for native-ast, but the native driver is then handed the
+    // program DECODED FROM KIR TEXT (kirEmit -> nkDecode), never the original
+    // AST. This is the first path where KIR is an input to code generation
+    // rather than an artefact that is only emitted and verified.
+    // NO Go fallback and NO C23 fallback: an unsupported construct is refused
+    // by name with error[K139] and no image is produced.
+    if (command == "native-kir") {
+        if (argc < 3) {
+            print("Usage: karkain native-kir <file.kark>")
+            return
+        }
+        int srcKir = assembleProject(args[2])
+        if (srcKir == "") {
+            print("error[K002]: could not assemble " + args[2])
+            return
+        }
+        Value ntokKir = tokenize(srcKir)
+        int pstateKir = createParserState(ntokKir, srcKir)
+        int astKir = parseWithState(pstateKir)
+        if (hasParserErrors(pstateKir)) {
+            printParserErrors(pstateKir)
+            return
+        }
+        Value terrsKir = typeCheckProgram(astKir)
+        if (len(terrsKir) > 0) {
+            int teKir = 0
+            while (teKir < len(terrsKir)) {
+                print(terrsKir[teKir])
+                teKir = teKir + 1
+            }
+            return
+        }
+        Value kirLines = kirEmit(astKir, args[2])
+        Value decoded = nkDecode(kirLines)
+        if (decoded[0] != "") {
+            print(decoded[0])
+            return
+        }
+        int resKir = natNativeProgram(decoded[1], natHasFlag(args, "--regalloc"))
+        if (resKir[0] != "") {
+            print(resKir[0])
+            return
+        }
+        print(natToHex(resKir[1]))
+        return
+    }
+
+    // W08: native .kark test runner. No gcc, no C23, no Go implementation of
+    // the test: the assertions are native instructions in a kcc-produced image.
+    if (command == "native-test") {
+        if (argc < 3) {
+            print("Usage: karkain native-test <path> [--target native-x86_64-*]")
+            return
+        }
+        string ntTarget = natHostTarget()
+        if (argc >= 5 && args[3] == "--target") { ntTarget = args[4] }
+        runNativeTests(args[2], ntTarget)
+        return
+    }
+
     // Phase 151A: the `_start` entry stub and the Linux exit tail. Same
     // measurement contract as the four encoder/container commands above -- the
     // cases are compiled into kcc and the gate compares them against the real
@@ -816,6 +877,120 @@ func natPrintTypeErrors(errs) {
         print(errs[i])
         i = i + 1
     }
+}
+
+// W08: run *_test.kark functions through the C-FREE native backend. The C23
+// test runner above still uses gcc; this one emits a native image with the
+// same whole-program driver a native build uses, executes it, and reads the
+// process status. A failed assert traps with Int3 => non-zero => FAIL.
+// Output mirrors the C23 runner's summary so a Go harness can parse it
+// during the transition without becoming the implementation.
+func runNativeTests(testPath, target) {
+    Value files = collectTestFiles(testPath)
+    if (len(files) == 0) {
+        print("No test files found.")
+        return
+    }
+    int total = 0
+    int passed = 0
+    int failed = 0
+    int fi = 0
+    while (fi < len(files)) {
+        Value file = files[fi]
+        print("=== Running native tests in " + file + " ===")
+        string source = readFile(file)
+        if (source == "") {
+            print("  error reading " + file)
+            fi = fi + 1
+            continue
+        }
+        Value tokens = tokenize(source)
+        int state = createParserState(tokens, source)
+        int ast = parseWithState(state)
+        if (hasParserErrors(state)) {
+            printParserErrors(state)
+            fi = fi + 1
+            continue
+        }
+        // A .kark test file may be a complete program with its own `func main`.
+        // Run it directly instead of synthesising a second main, which would be
+        // a duplicate definition. This lets main-only capabilities (string
+        // literals, len, concat) be tested natively before callee support.
+        if (natNativeFindMain(progStatements(ast)) != 0) {
+            int directCode = nativeTestRunOne(source, target, file)
+            if (directCode == 0) {
+                print("  PASS main_program")
+                passed = passed + 1
+            } else {
+                print("  FAIL main_program")
+                failed = failed + 1
+            }
+            total = total + 1
+            fi = fi + 1
+            continue
+        }
+        int tests = collectTestNames(ast)
+        int tn = len(tests)
+        if (tn == 0) { fi = fi + 1; continue }
+        string allDriver = source + "\nfunc main() {\n" + buildCallList(tests) + "}\n"
+        int allCode = nativeTestRunOne(allDriver, target, file)
+        if (allCode == 0) {
+            int ti = 0
+            while (ti < tn) {
+                print("  PASS " + tests[ti])
+                passed = passed + 1
+                total = total + 1
+                ti = ti + 1
+            }
+        } else {
+            int ti = 0
+            while (ti < tn) {
+                string oneDriver = source + "\nfunc main() {\n    " + tests[ti] + "()\n}\n"
+                int code = nativeTestRunOne(oneDriver, target, file)
+                if (code == 0) {
+                    print("  PASS " + tests[ti])
+                    passed = passed + 1
+                } else {
+                    print("  FAIL " + tests[ti])
+                    failed = failed + 1
+                }
+                total = total + 1
+                ti = ti + 1
+            }
+        }
+        fi = fi + 1
+    }
+    print("")
+    print("=== Test Summary: " + str(total) + " tests, " + str(passed) +
+        " passed, " + str(failed) + " failed, 0 skipped ===")
+    print(str(passed) + " passed; " + str(failed) + " failed; 0 skipped; " + str(total) + " total")
+}
+
+func nativeTestRunOne(source, target, file) {
+    Value toks = tokenize(source)
+    int st = createParserState(toks, source)
+    int ast = parseWithState(st)
+    if (hasParserErrors(st)) {
+        printParserErrors(st)
+        return 2
+    }
+    int nos = natTargetOSNum(target)
+    int res = natNativeProgramOS(ast, nos, fileBaseName(file), 0)
+    if (res[0] != "") {
+        print(res[0])
+        return 2
+    }
+    string tmp = "karkain_native_test"
+    if (nos == 1) { tmp = tmp + ".exe" }
+    if (writeBytes(tmp, res[1]) == 0) {
+        print("error[K145]: cannot write " + tmp)
+        return 2
+    }
+    string cmd = tmp
+    if (nos != 1) { cmd = "./" + tmp }
+    int code = system(cmd)
+    removeFile(tmp)
+    return code
 }
 
 // natEmitAndRun writes a kcc-produced image with writeBytes (writeToFile would

@@ -1,0 +1,377 @@
+// ============================================================
+// KIR v1 text -> native backend input (v1.2.39, initial subset).
+//
+// This is the decoder that makes KIR the INPUT of the C-free native
+// backend. It consumes the exact text kirEmit produces; it never
+// reads the original AST. The nodes it builds are the same node
+// shape the existing whole-program driver already lowers, so there
+// is no second lowering pass and no parallel AST compiler.
+//
+// Supported subset (positive gates in phase_v1239_kirbackend_test.go):
+//   let/var of an int, int literals and expressions, print, return,
+//   if/else, while, C-style for, break/continue, direct calls,
+//   array literals and integer indexing.
+// Everything else is refused by name with error[K139]; it is NEVER
+// silently handed to the C23 backend.
+// ============================================================
+
+func nkError(msg) {
+    return ["error[K139]: KIR native backend: " + msg, []]
+}
+
+// nkDecode returns [errorString, programNode].
+func nkDecode(lines) {
+    if (len(lines) < 2) { return nkError("empty KIR input") }
+    if (lines[0] != "KIR v1") { return nkError("input is not KIR v1") }
+    int i = 2
+    // Imports are outside the initial native subset. Refuse by name rather
+    // than pretending the program has none.
+    while (i < len(lines)) {
+        string h = nkHead(lines[i])
+        if (h == "") { i = i + 1; continue }
+        if (nkIsImport(h) == 1) {
+            return nkError("an import is not supported by the KIR native backend yet")
+        }
+        i = i + 1
+    }
+    Value res = nkStmts(lines, 2, len(lines), 0)
+    if (res[2] != "") {
+        return ["error[K139]: KIR native backend: " + res[2], []]
+    }
+    return ["", makeProgram(res[0], [])]
+}
+
+func nkIsImport(head) {
+    if (head == "import") { return 1 }
+    if (head == "cimport") { return 1 }
+    return 0
+}
+
+// nkDepth counts two-space indentation levels.
+func nkDepth(line) {
+    int n = 0
+    while (n < len(line) && substr(line, n, 1) == " ") { n = n + 1 }
+    return n / 2
+}
+
+// nkHead strips the trailing " line: <decimal>" suffix KIR appends.
+func nkHead(line) {
+    int p = indexOf(line, " line: ")
+    if (p < 0) { return trim(line) }
+    return trim(substr(line, 0, p))
+}
+
+// nkLine reads the source line number from the KIR suffix.
+func nkLine(line) {
+    int p = indexOf(line, " line: ")
+    if (p < 0) { return 0 }
+    string tail = substr(line, p + 7, len(line) - p - 7)
+    return int(trim(tail))
+}
+
+// nkStmts parses statements at exactly one depth. Returns [nodes, next, err].
+func nkStmts(lines, start, stop, depth) {
+    Value nodes = []
+    int i = start
+    while (i < stop) {
+        if (nkDepth(lines[i]) != depth) { return [nodes, i, ""] }
+        if (trim(lines[i]) == "") { i = i + 1; continue }
+        Value one = nkStmt(lines, i, stop, depth)
+        if (one[2] != "") { return [nodes, i, one[2]] }
+        nodes = appendArray(nodes, one[0])
+        i = one[1]
+    }
+    return [nodes, i, ""]
+}
+
+// nkStmt builds one AST node and returns [node, nextIndex, err].
+func nkStmt(lines, i, stop, depth) {
+    string head = nkHead(lines[i])
+    int ln = nkLine(lines[i])
+    string first = nkFirstWord(head)
+
+    if (first == "func") {
+        string rest = trim(substr(head, 4, len(head) - 4))
+        int lp = indexOf(rest, "(params: ")
+        string name = trim(substr(rest, 0, lp))
+        string pt = substr(rest, lp + 9, len(rest) - lp - 10)
+        Value params = nkSplitComma(pt)
+        Value bodyRes = nkStmts(lines, i + 1, stop, depth + 1)
+        if (bodyRes[2] != "") { return [bodyRes[0], bodyRes[1], bodyRes[2]] }
+        return [makeFuncDecl(name, params, bodyRes[0], ln, 0), bodyRes[1], ""]
+    }
+    if (first == "let" || first == "var") {
+        Value parts = nkSplitAssign(head, first)
+        if (parts[2] != "") { return [parts[0], i + 1, parts[2]] }
+        Value ev = nkParseText(parts[1], ln)
+        if (ev[2] != "") { return [ev[0], i + 1, ev[2]] }
+        if (first == "let") {
+            return [makeLetDecl(parts[0], ev[0], "", ln), i + 1, ""]
+        }
+        return [makeVarDecl(parts[0], ev[0], "", ln), i + 1, ""]
+    }
+    if (first == "print") {
+        string e = trim(substr(head, 5, len(head) - 5))
+        Value ev = nkParseText(e, ln)
+        if (ev[2] != "") { return [ev[0], i + 1, ev[2]] }
+        return [makePrint(ev[0], ln), i + 1, ""]
+    }
+    if (first == "return") {
+        string e = trim(substr(head, 6, len(head) - 6))
+        if (e == "") { return [makeReturn([], ln), i + 1, ""] }
+        Value ev = nkParseText(e, ln)
+        if (ev[2] != "") { return [ev[0], i + 1, ev[2]] }
+        return [makeReturn(ev[0], ln), i + 1, ""]
+    }
+    if (first == "if") {
+        string e = trim(substr(head, 2, len(head) - 2))
+        Value ev = nkParseText(e, ln)
+        if (ev[2] != "") { return [ev[0], i + 1, ev[2]] }
+        int alse = -1
+        int k = i + 1
+        while (k < stop) {
+            // KIR renders `else` at the SAME indentation as its `if`,
+            // not one level deeper like the branch bodies.
+            if (nkDepth(lines[k]) == depth && nkFirstWord(nkHead(lines[k])) == "else") {
+                alse = k
+                k = stop
+            }
+            k = k + 1
+        }
+        int bodyEnd = stop
+        if (alse >= 0) { bodyEnd = alse }
+        Value cons = nkStmts(lines, i + 1, bodyEnd, depth + 1)
+        if (cons[2] != "") { return [cons[0], cons[1], cons[2]] }
+        Value alt = []
+        int next = cons[1]
+        if (alse >= 0) {
+            Value ar = nkStmts(lines, alse + 1, stop, depth + 1)
+            if (ar[2] != "") { return [ar[0], ar[1], ar[2]] }
+            alt = ar[0]
+            next = ar[1]
+        }
+        return [makeIf(ev[0], cons[0], alt, ln), next, ""]
+    }
+    if (first == "while") {
+        string e = trim(substr(head, 5, len(head) - 5))
+        Value ev = nkParseText(e, ln)
+        if (ev[2] != "") { return [ev[0], i + 1, ev[2]] }
+        Value bodyRes = nkStmts(lines, i + 1, stop, depth + 1)
+        if (bodyRes[2] != "") { return [bodyRes[0], bodyRes[1], bodyRes[2]] }
+        return [makeWhile(ev[0], bodyRes[0], ln), bodyRes[1], ""]
+    }
+    if (first == "for") {
+        string e = trim(substr(head, 3, len(head) - 3))
+        Value clauses = nkSplitSemi(e)
+        Value initNode = []
+        if (clauses[0] != "_" && clauses[0] != "") {
+            if (nkFirstWord(clauses[0]) == "let" || nkFirstWord(clauses[0]) == "var") {
+                Value pp = nkSplitAssign(clauses[0], nkFirstWord(clauses[0]))
+                if (pp[2] != "") { return [pp[0], i + 1, pp[2]] }
+                Value iv = nkParseText(pp[1], ln)
+                if (iv[2] != "") { return [iv[0], i + 1, iv[2]] }
+                if (nkFirstWord(clauses[0]) == "let") {
+                    initNode = makeLetDecl(pp[0], iv[0], "", ln)
+                } else {
+                    initNode = makeVarDecl(pp[0], iv[0], "", ln)
+                }
+            } else {
+                Value iv2 = nkParseText(clauses[0], ln)
+                if (iv2[2] != "") { return [iv2[0], i + 1, iv2[2]] }
+                initNode = iv2[0]
+            }
+        }
+        Value condNode = []
+        if (clauses[1] != "_" && clauses[1] != "") {
+            Value cv = nkParseText(clauses[1], ln)
+            if (cv[2] != "") { return [cv[0], i + 1, cv[2]] }
+            condNode = cv[0]
+        }
+        Value postNode = []
+        if (clauses[2] != "_" && clauses[2] != "") {
+            Value pv = nkParseText(clauses[2], ln)
+            if (pv[2] != "") { return [pv[0], i + 1, pv[2]] }
+            postNode = pv[0]
+        }
+        Value bodyRes = nkStmts(lines, i + 1, stop, depth + 1)
+        if (bodyRes[2] != "") { return [bodyRes[0], bodyRes[1], bodyRes[2]] }
+        return [makeFor(initNode, condNode, postNode, bodyRes[0], ln), bodyRes[1], ""]
+    }
+    if (first == "break") { return [makeBreak(ln), i + 1, ""] }
+    if (first == "continue") { return [makeContinue(ln), i + 1, ""] }
+    if (substr(head, 0, 1) == "(") {
+        Value ev = nkParseText(head, ln)
+        if (ev[2] != "") { return [ev[0], i + 1, ev[2]] }
+        return [makeExprStmt(ev[0], ln), i + 1, ""]
+    }
+    return [makeIntLit("0", ln), i + 1,
+        "unsupported statement '" + first + "'"]
+}
+
+func nkFirstWord(s) {
+    int p = indexOf(s, " ")
+    if (p < 0) { return s }
+    return substr(s, 0, p)
+}
+
+// nkSplitAssign returns [name, expressionText, error].
+func nkSplitAssign(text, keyword) {
+    string rest = trim(substr(text, len(keyword), len(text) - len(keyword)))
+    int p = indexOf(rest, " = ")
+    if (p < 0) { return ["", "", "malformed " + keyword + " declaration"] }
+    return [trim(substr(rest, 0, p)), trim(substr(rest, p + 3, len(rest) - p - 3)), ""]
+}
+
+// nkSplitSemi splits a KIR for head into three clauses.
+func nkSplitSemi(text) {
+    Value out = []
+    int start = 0
+    while (len(out) < 2) {
+        int p = indexOf(substr(text, start, len(text) - start), "; ")
+        if (p < 0) { break }
+        p = start + p
+        out = appendArray(out, trim(substr(text, start, p - start)))
+        start = p + 2
+    }
+    out = appendArray(out, trim(substr(text, start, len(text) - start)))
+    while (len(out) < 3) { out = appendArray(out, "_") }
+    return out
+}
+
+func nkSplitComma(text) {
+    Value out = []
+    string s = trim(text)
+    if (s == "") { return out }
+    int start = 0
+    int guard = 0
+    while (guard < 64) {
+        int p = indexOf(substr(s, start, len(s) - start), ", ")
+        if (p < 0) { break }
+        p = start + p
+        out = appendArray(out, trim(substr(s, start, p - start)))
+        start = p + 2
+        guard = guard + 1
+    }
+    out = appendArray(out, trim(substr(s, start, len(s) - start)))
+    return out
+}
+
+// ---------------- S-expression expression decoder ----------------
+
+func nkParseText(text, line) {
+    Value toks = nkTokens(text)
+    Value res = nkParseExpr(toks, 0, line)
+    if (res[2] != "") { return [res[0], res[1], res[2]] }
+    if (res[1] != len(toks)) { return [res[0], res[1], "trailing expression tokens"] }
+    return [res[0], res[1], ""]
+}
+
+func nkTokens(s) {
+    Value out = []
+    int i = 0
+    while (i < len(s)) {
+        string ch = substr(s, i, 1)
+        if (ch == " ") { i = i + 1; continue }
+        if (ch == "(" || ch == ")") { out = appendArray(out, ch); i = i + 1; continue }
+        if (ch == "\"") {
+            int st = i
+            i = i + 1
+            while (i < len(s) && substr(s, i, 1) != "\"") { i = i + 1 }
+            i = i + 1
+            out = appendArray(out, substr(s, st, i - st))
+            continue
+        }
+        int st = i
+        while (i < len(s)) {
+            string c = substr(s, i, 1)
+            if (c == " " || c == "(" || c == ")") { break }
+            i = i + 1
+        }
+        out = appendArray(out, substr(s, st, i - st))
+    }
+    return out
+}
+
+func nkParseExpr(toks, pos, line) {
+    if (pos >= len(toks)) { return [makeIntLit("0", line), pos, "missing expression"] }
+    string t = toks[pos]
+    if (t != "(") { return [nkAtom(t, line), pos + 1, ""] }
+    int p = pos + 1
+    if (p >= len(toks)) { return [makeIntLit("0", line), pos, "unterminated expression"] }
+    string op = toks[p]
+    p = p + 1
+    if (op == "call") {
+        if (p >= len(toks)) { return [makeIntLit("0", line), p, "call without a name"] }
+        string fname = toks[p]
+        p = p + 1
+        Value args = []
+        while (p < len(toks) && toks[p] != ")") {
+            Value a = nkParseExpr(toks, p, line)
+            if (a[2] != "") { return [a[0], a[1], a[2]] }
+            args = appendArray(args, a[0])
+            p = a[1]
+        }
+        if (p >= len(toks)) { return [makeIntLit("0", line), p, "unterminated call"] }
+        return [makeCall(fname, args, line, 0), p + 1, ""]
+    }
+    if (op == "array") {
+        Value elems = []
+        while (p < len(toks) && toks[p] != ")") {
+            Value a = nkParseExpr(toks, p, line)
+            if (a[2] != "") { return [a[0], a[1], a[2]] }
+            elems = appendArray(elems, a[0])
+            p = a[1]
+        }
+        if (p >= len(toks)) { return [makeIntLit("0", line), p, "unterminated array"] }
+        return [makeArrayLit(elems, line), p + 1, ""]
+    }
+    if (op == "index") {
+        Value a = nkParseExpr(toks, p, line)
+        if (a[2] != "") { return [a[0], a[1], a[2]] }
+        Value b = nkParseExpr(toks, a[1], line)
+        if (b[2] != "") { return [b[0], b[1], b[2]] }
+        if (p >= len(toks)) { return [makeIntLit("0", line), p, "unterminated index"] }
+        // KIR v1 records one line per STATEMENT; the parser gives the index
+        // EXPRESSION the following line, which is what the bounds reporter
+        // bakes into rodata. Restore that offset so the KIR-driven image is
+        // byte-identical to the AST-driven one. KIR v2 should carry
+        // expression-level lines instead of reconstructing them here.
+        return [makeIndex(a[0], b[0], line + 1), b[1] + 1, ""]
+    }
+    if (nkIsBinaryOp(op) == 0 && op != "-") {
+        return [makeIntLit("0", line), p, "unsupported expression operator '" + op + "'"]
+    }
+    Value args2 = []
+    while (p < len(toks) && toks[p] != ")") {
+        Value a = nkParseExpr(toks, p, line)
+        if (a[2] != "") { return [a[0], a[1], a[2]] }
+        args2 = appendArray(args2, a[0])
+        p = a[1]
+    }
+    if (p >= len(toks)) { return [makeIntLit("0", line), p, "unterminated expression"] }
+    if (len(args2) == 1) {
+        return [makeUnary(op, args2[0], line), p + 1, ""]
+    }
+    if (len(args2) != 2) {
+        return [makeIntLit("0", line), p, "expected two operands for '" + op + "'"]
+    }
+    return [makeBinary(op, args2[0], args2[1], line), p + 1, ""]
+}
+
+func nkAtom(tok, line) {
+    if (substr(tok, 0, 1) == "\"") {
+        string inner = substr(tok, 1, len(tok) - 2)
+        return makeStringLit(inner, line)
+    }
+    if (kirIsDigits(tok) == 1) { return makeIntLit(tok, line) }
+    if (tok == "true" || tok == "false") { return makeBoolLit(tok, line) }
+    return makeIdent(tok, line, 0)
+}
+
+func nkIsBinaryOp(op) {
+    if (op == "+" || op == "-" || op == "*" || op == "/" || op == "%") { return 1 }
+    if (op == "==" || op == "!=" || op == "<" || op == "<=" || op == ">" || op == ">=") { return 1 }
+    if (op == "&&" || op == "||" || op == "&" || op == "|" || op == "^") { return 1 }
+    if (op == "<<" || op == ">>" || op == "=") { return 1 }
+    return 0
+}

@@ -4470,6 +4470,17 @@ func natNativeScanDecl(n, plan, tbl, fns, isMain) {
         }
     }
     if (isMain == 0) {
+        // v1.2.40: a string literal is interned PROGRAM-wide now, so a callee
+        // can bind one too. Concatenation and len() remain main-only until
+        // their own lowering work lands.
+        if (nodeType(v) == NODE_STRING_LIT()) { return "" }
+        if (nodeType(v) == NODE_BINARY() &&
+            natNativeIsStrBinary(v, [], plan) == 1) {
+            return natNativeScanConcat(v, [], plan, natNativeDeclLine(n), fns)
+        }
+        if (nodeType(v) == NODE_ARRAY_LIT()) {
+            return natNativeScanElems(arrayLitElems(v), natNativeDeclLine(n))
+        }
         return natNativeScanIntExpr(v, plan, natNativeDeclLine(n), fns, 0)
     }
     string vt = nodeType(v)
@@ -4659,6 +4670,25 @@ func natNativeScanCall(e, plan, line, fns) {
         }
         return natNativeScanIntExpr(callArgs(e)[0], plan, line, fns, 0)
     }
+    // NATIVE TEST MIGRATION (W08): assert/assert_eq/assert_ne must be native
+    // capability, not a C23-only test helper, or a .kark test can never run on
+    // the C-free path. Validate arity here so the emitter cannot be reached
+    // with a malformed call.
+    if (fname == "assert" || fname == "assert_eq" || fname == "assert_ne") {
+        int want = 1
+        if (fname != "assert") { want = 2 }
+        if (len(callArgs(e)) != want) {
+            return natNativeRefuse(fname + "() takes " + str(want) +
+                " argument(s)", line)
+        }
+        int ai = 0
+        while (ai < want) {
+            Value abad = natNativeScanIntExpr(callArgs(e)[ai], plan, line, fns, 0)
+            if (abad != "") { return abad }
+            ai = ai + 1
+        }
+        return ""
+    }
     if (fname == "os_uptime_seconds" || fname == "os_memory_total_mb" ||
         fname == "os_memory_available_mb" || fname == "os_cpu_count") {
         if (len(callArgs(e)) != 0) {
@@ -4750,8 +4780,10 @@ func natNativeScanCall(e, plan, line, fns) {
         return ""
     }
     if (fname == "len") {
-        return natNativeRefuse("`len()` inside a called function is not lowered by the " +
-            "native driver in this slice", line)
+        // v1.2.40: len is one frame load, so it is valid in any function once
+        // the binding's kind is known. natNativeScanLen already validates the
+        // argument and rejects scalars/expressions by name.
+        return natNativeScanLen(e, [], plan, line)
     }
     int fi = natNativeFuncIndex(fns, fname)
     if (fi < 0) {
@@ -5939,6 +5971,23 @@ if (nodeType(n) == NODE_PRINT()) {
     return out
 }
 
+// natNativeProgramStrLits returns the rodata literal list in the SAME order the
+// driver interns them: main's literals first, then every callee's literals in
+// function declaration order. Main-only programs get exactly the list they had
+// before, so every existing byte pin is unchanged.
+func natNativeProgramStrLits(body, fns) {
+    Value out = natNativeStrLiterals(body)
+    int fi = 0
+    while (fi < natNativeFuncCount(fns)) {
+        if (natNativeFuncNameAt(fns, fi) != "main") {
+            out = natNativeStrLitConcat(out,
+                natNativeStrLiterals(natNativeFuncBodyAt(fns, fi)))
+        }
+        fi = fi + 1
+    }
+    return out
+}
+
 // natNativeStrLitAppend appends every string literal reachable from ONE expression,
 // descending through `+`.
 //
@@ -6654,6 +6703,43 @@ func natNativeScanStrEqOperand(e, plan, line) {
 func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
     string fname = callFunc(e)
     int args = callArgs(e)
+    // NATIVE ASSERT: a failed assertion traps with Int3, which is a non-zero
+    // process status the native test runner reads as FAIL. Success falls
+    // through with RAX holding the first operand, so an assert in an
+    // expression position does not invent a value.
+    if (fname == "assert" || fname == "assert_eq" || fname == "assert_ne") {
+        s = natEmitIntExpr(s, args[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        Value fr = natFresh(s, "assertfail")
+        s = fr[0]
+        string failLbl = fr[1]
+        Value dr = natFresh(s, "assertok")
+        s = dr[0]
+        string doneLbl = dr[1]
+        if (fname == "assert") {
+            s = natTestRegReg(s, natRegRAX(), natRegRAX())
+            s = natJz(s, failLbl)
+        } else {
+            s = natStoreStack(s, natRegRAX(), binTemp + depth * 8)
+            s = natEmitIntExpr(s, args[1], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+            s = natMovRegReg(s, natRegRCX(), natRegRAX())
+            s = natLoadStack(s, natRegRAX(), binTemp + depth * 8)
+            s = natCmpRegReg(s, natRegRAX(), natRegRCX())
+            if (fname == "assert_eq") { s = natJnz(s, failLbl) }
+            if (fname == "assert_ne") { s = natJz(s, failLbl) }
+        }
+        s = natJmp(s, doneLbl)
+        s = natMark(s, failLbl)
+        s = natInt3(s)
+        s = natMark(s, doneLbl)
+        return s
+    }
+    // v1.2.40: `len` as a VALUE (an operand of another expression) is one load
+    // of the array/string header's second frame unit, identical to the print
+    // and return paths. The scanner validated the argument already.
+    if (fname == "len") {
+        int lenOrd = natNativeSlotIndex(plan, identName(args[0]))
+        return natArrayLen(s, natNativeSlotOff(plan, lenOrd))
+    }
     // NAT-ABS: abs(n) = n < 0 ? -n : n. Uses the same test/negate pair the
     // unary-minus lowering uses; INT64_MIN negates to itself (the C backend
     // has the same wraparound), so no special case is invented.
@@ -6729,9 +6815,15 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
     if (fname == "os_monotonic_ms") {
         return natEmitMonotonic(s, binTemp)
     }
-    // NAT-SYS: which=0 uptime seconds, 1 total RAM MB, 2 available RAM MB.
+    // NAT-SYS: which=0 uptime seconds, 1 total RAM MB, 2 available RAM MB,
+    // 3 CPU count. `os_cpu_count` MUST be in this condition: it is accepted by
+    // the scanner and natEmitSysinfo implements which=3, but omitting it here
+    // sent the call down the generic user-call path, which references a label
+    // no function marks -- measured as a 224-byte structurally invalid ELF
+    // rather than a diagnostic, because natFinish's K117 string was linked as
+    // if it were code.
     if (fname == "os_uptime_seconds" || fname == "os_memory_total_mb" ||
-        fname == "os_memory_available_mb") {
+        fname == "os_memory_available_mb" || fname == "os_cpu_count") {
         int which = 0
         if (fname == "os_memory_total_mb") { which = 1 }
         if (fname == "os_memory_available_mb") { which = 2 }
@@ -7783,6 +7875,20 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
     if (natNativeProgramUsesHexDecode(fns, tbl) == 1) { usesHexDecode = 1 }
     int usesRtErr = 0
     if (natNativeUsesRuntimeError(body) == 1) { usesRtErr = 1 }
+    // v1.2.40: an index in a CALLEE also calls the runtime reporter. Detecting
+    // it only in main left an undefined label and the new natEncodeError guard
+    // correctly refused the image instead of linking a broken one.
+    if (usesRtErr == 0) {
+        int fiR = 0
+        while (fiR < natNativeFuncCount(fns)) {
+            if (natNativeFuncNameAt(fns, fiR) != "main") {
+                if (natNativeUsesRuntimeError(natNativeFuncBodyAt(fns, fiR)) == 1) {
+                    usesRtErr = 1
+                }
+            }
+            fiR = fiR + 1
+        }
+    }
     if (usesHexDecode == 1) { usesRtErr = 1 }
     if (usesBase64Decode == 1) { usesRtErr = 1 }
     // v1.2.3: a string byte index needs its own reporter kind string. Detect it
@@ -7806,7 +7912,10 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
         }
     }
     if (usesStrIdx == 1) { usesRtErr = 1 }
-    int lits = natNativeStrLiterals(body)
+    // v1.2.40: rodata is a PROGRAM-wide resource. A literal in a called
+    // function must be interned or its offset lookup indexes past the end of
+    // the offsets array (measured as a natNativeLower array-index crash).
+    int lits = natNativeProgramStrLits(body, fns)
     Value strs = ["-", "\n"]
     // litBase is the list position of the first literal.
     int litBase = 2
@@ -7939,6 +8048,7 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
     // final byte layout is affected.
     Value s = natNewEmitter(0)
     s = natSetTargetOS(s, targetOS)
+    s = natSetGlobalLits(s, lits)
     // v1.2.3: publish the string-index diagnostic offset AFTER the emitter
     // exists. natEmitStrIndex reads it from slot 18 at emission time.
     if (usesStrIdx == 1) {
@@ -7973,7 +8083,7 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
     // print_str. So the gate was optimizing against an invented baseline rather
     // than the one parity is measured against.
     s = natPrintStrBody(s, isWin, 1)
-    int arenaLen = natNativeArenaBytes(body, plan)
+    int arenaLen = natNativeProgramArenaBytes(body, plan, fns, tbl, useRegAlloc)
     if (arenaLen > 0) {
         s = natAllocHelper(s, arenaLen)
     }
@@ -8057,6 +8167,18 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
     // after it is marked. It must be read AFTER the entry sequence is emitted,
     // because that is what fixes the label's offset -- reading it before would
     // capture a placeholder.
+    // A duplicate or undefined label is REACHABLE from a user program, and
+    // natFinish signals it by returning a STRING. Handing that string to a
+    // linker produced a structurally invalid image and discarded the K117
+    // diagnostic (measured: `print(os_cpu_count())` emitted a 224-byte ELF
+    // whose entry was outside the image, because the sysinfo arm was
+    // unreachable and the generic call path referenced a label no function
+    // marked). Asking natEncodeError FIRST turns that into this function's own
+    // ["<diagnostic>", []] contract, which the CLI already renders and exits 3
+    // on, and leaves natFinish's return value -- and every corpus call site
+    // written `natToHex(natFinish(...))` -- unchanged.
+    string encErr = natEncodeError(s)
+    if (encErr != "") { return [encErr, []] }
     Value entryOff = natLabelOff(s, "_start")
     Value text = natFinish(s)
 
@@ -8368,8 +8490,11 @@ func natCallAlloc(s) {
 // list used to be the WHOLE offset array, which coupled this lookup to the
 // interning order: the literals' positions depended on how many non-literal
 // entries came before them.
-func natRodataOffsetFor(val, stmts, roffs) {
-    int lits = natNativeStrLiterals(stmts)
+func natRodataOffsetFor(s, val, roffs) {
+    // The list MUST be the same one the linker interned. Using a per-function
+    // stmts list here was the v1.2.40 crash: a callee literal had no entry in
+    // roffs, so the lookup walked off the end of the array.
+    int lits = natStGlobalLits(s)
     int i = 0
     while (i < len(lits)) {
         if (lits[i] == val) { return roffs[i] }
@@ -8390,7 +8515,7 @@ func natEmitStrValue(s, expr, stmts, plan, roffs, tbl, ictx) {
   }
   if (nodeType(expr) == NODE_STRING_LIT()) {
         s = natRodataRefOff(s, natRegRDI(),
-            natRodataOffsetFor(stringLitVal(expr), stmts, roffs))
+            natRodataOffsetFor(s, stringLitVal(expr), roffs))
         return natMovRegImm32(s, natRegRSI(), len(stringLitVal(expr)))
     }
 int off = natNativeSlotOff(plan, natNativeSlotIndex(plan, identName(expr)))
@@ -8477,7 +8602,7 @@ func natEmitStrSlice(s, sliceExpr, fns, binTemp, extrasBase, frame, rctx, strTem
     let base = strTemp
     if (nodeType(sliceLeft(sliceExpr)) == NODE_STRING_LIT()) {
         s = natRodataRefOff(s, natRegRDI(),
-            natRodataOffsetFor(stringLitVal(sliceLeft(sliceExpr)), stmts, roffs))
+            natRodataOffsetFor(s, stringLitVal(sliceLeft(sliceExpr)), roffs))
         s = natMovRegImm32(s, natRegRSI(), len(stringLitVal(sliceLeft(sliceExpr))))
     } else {
         let off = natNativeSlotOff(plan, natNativeSlotIndex(plan, identName(sliceLeft(sliceExpr))))
@@ -8727,6 +8852,28 @@ func natNativeConcatIn(e, stmts, plan) {
 // (program.go:1618). Folding the header in before the floor would make a
 // floored arena 1024 bytes instead of 16 + 1024, so the header must be added
 // after the floor has already been applied to the data size.
+// natNativeProgramArenaBytes returns the largest arena any function in the
+// program needs. The arena is ONE shared bump region in the image, so sizing it
+// from main alone left a callee's concatenation without backing storage. Each
+// callee's plan comes from the same natNativeScanFor the emitter uses, so the
+// site count is measured against the kinds that function will actually lower.
+func natNativeProgramArenaBytes(body, mainPlan, fns, tbl, useRegAlloc) {
+    int best = natNativeArenaBytes(body, mainPlan)
+    int fi = 0
+    while (fi < natNativeFuncCount(fns)) {
+        if (natNativeFuncNameAt(fns, fi) != "main") {
+            Value fs = natNativeScanFor(natNativeFuncParamsAt(fns, fi),
+                natNativeFuncBodyAt(fns, fi), tbl, fns, 0, useRegAlloc)
+            if (fs[0] == "") {
+                int want = natNativeArenaBytes(natNativeFuncBodyAt(fns, fi), fs[1])
+                if (want > best) { best = want }
+            }
+        }
+        fi = fi + 1
+    }
+    return best
+}
+
 func natNativeArenaBytes(stmts, plan) {
     int pushSites = natNativePushCount(stmts)
     if (pushSites > 0) {
@@ -9521,7 +9668,7 @@ func natEmitStrCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx, st
     int i = 0
     while (i < len(args)) {
         if (nodeType(args[i]) == NODE_STRING_LIT()) {
-            s = natRodataRefOff(s, natRegRDI(), natRodataOffsetFor(stringLitVal(args[i]), stmts, roffs))
+            s = natRodataRefOff(s, natRegRDI(), natRodataOffsetFor(s, stringLitVal(args[i]), roffs))
             s = natMovRegImm32(s, natRegRSI(), len(stringLitVal(args[i])))
         } else {
             if (nodeType(args[i]) == NODE_IDENT()) {
