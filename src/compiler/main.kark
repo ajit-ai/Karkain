@@ -282,6 +282,23 @@ if (command == "native-ast") {
         return
     }
 
+    // v1.2.41: KOBJ v1 relocatable object writer. Fixed corpora, no input
+    // file, no Go fallback -- same measurement contract as native-encode.
+    if (command == "native-object") {
+        if (argc < 3) {
+            print("Usage: karkain native-object <0|1|2>")
+            return
+        }
+        int objN = int(args[2])
+        Value obj = natObjCorpus(objN)
+        if (len(obj) == 0) {
+            print("error[K145]: unknown KOBJ corpus")
+            return
+        }
+        print(natToHex(obj))
+        return
+    }
+
     // W08: native .kark test runner. No gcc, no C23, no Go implementation of
     // the test: the assertions are native instructions in a kcc-produced image.
     if (command == "native-test") {
