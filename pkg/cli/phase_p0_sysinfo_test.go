@@ -10,6 +10,7 @@
 package cli
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -181,12 +182,19 @@ func TestPhaseP0_C23CpuCountUnchanged(t *testing.T) {
 	cli := p0Prepare(t)
 	src, _ := p0Source(t, "    print(os_cpu_count())")
 	cmd := exec.Command(cli, "run", src, "--engine", "go")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("C23 run failed: %v\n%s", err, string(out))
+	// Linux CI emits gcc -Wformat-truncation warnings from the pre-existing
+	// osmetrics runtime on stderr. CombinedOutput used to mix them into the
+	// program's stdout, so a correct `4` was parsed as a warning line. Parse
+	// ONLY the child's stdout; stderr remains available for the failure text.
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("C23 run failed: %v\nstdout=%q\nstderr=%q", err, stdout.String(), stderr.String())
 	}
-	n, perr := strconv.Atoi(strings.TrimSpace(string(out)))
+	out := strings.TrimSpace(stdout.String())
+	n, perr := strconv.Atoi(out)
 	if perr != nil || n <= 0 {
-		t.Fatalf("C23 cpu count is not a positive integer: %q", string(out))
+		t.Fatalf("C23 cpu count is not a positive integer: stdout=%q stderr=%q", out, stderr.String())
 	}
 }
