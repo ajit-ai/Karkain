@@ -62,6 +62,8 @@
     {"construct": "integer division", "status": "not_supported", "gate": "TestPhase151D_", "gate_file": "pkg/cli/phase151d_elfnative_test.go"},
     {"construct": "integer modulo", "status": "not_supported", "gate": "TestPhaseNATCall_", "gate_file": "pkg/cli/phase151e_call_test.go"},
     {"construct": "comparison used as a value", "status": "not_supported", "gate": "TestPhaseNATIf_", "gate_file": "pkg/cli/phase151g_if_test.go"},
+    {"construct": "KOBJ v1 relocatable object writer (kcc-owned)", "status": "supported", "gate": "TestPhaseV1241_", "gate_file": "pkg/cli/phase_v1241_object_test.go", "note": "src/compiler/native_object.kark emits KOBJ v1; an independent Go decoder validates the bytes. No Go encoder in the production path."},
+    {"construct": "KOBJ v1 static linker: two objects, ADDR64/PCREL32, named refusals", "status": "supported", "gate": "TestPhaseV1241L_", "gate_file": "pkg/cli/phase_v1241_link_test.go", "note": "src/compiler/native_link.kark concatenates two objects' text, resolves globals by name and applies the oracle's relocation formulas. The Go side builds the inputs and computes expected bytes from the format spec; it does not link."},
 
     {"construct": "string binding inside a loop body", "status": "not_supported", "gate": "TestPhaseNATLoop_", "gate_file": "pkg/cli/phase151i_loop_test.go", "note": "The rodata cursor is threaded per statement list in this driver."},
     {"construct": "string concatenation inside a loop", "status": "not_supported", "gate": "TestPhaseNATLoop_", "gate_file": "pkg/cli/phase151i_loop_test.go", "note": "The arena is sized at compile time on the assumption that each allocation site runs at most once."},

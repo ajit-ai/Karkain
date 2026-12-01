@@ -264,6 +264,13 @@ jobs:
         if: needs.changes.outputs.native == 'true'
         run: go test ./pkg/cli/ -run 'TestPhaseV1241_' -count=1 -timeout 20m
 
+      # v1.2.41 second slice: the KOBJ v1 static linker. A separate step so a
+      # linker regression cannot hide behind a green object-writer step; the
+      # 'L' in the pattern is deliberate (it does not match the writer's step).
+      - name: Run v1.2.41 KOBJ static linker gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseV1241L_' -count=1 -timeout 20m
+
       # Corrective: SIG_DFL/SIG_IGN were inverted in native signal lowering.
       - name: Run native signal handler corrective gate
         if: needs.changes.outputs.native == 'true'
