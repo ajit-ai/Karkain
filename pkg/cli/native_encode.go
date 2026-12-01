@@ -28,6 +28,25 @@ func KCCNativeLinkCommand(hexA, hexB string) CommandResult {
 	return CommandResult{ExitCode: code, Message: msg}
 }
 
+// KCCNativeLinkManyCommand runs the self-hosted N-object KOBJ linker.
+//
+// It exists beside (not instead of) the two-object command so the older gate
+// keeps pinning the exact two-object path; both dispatch to the same Karkain
+// implementation, so they cannot disagree about a location or a relocation.
+func KCCNativeLinkManyCommand(hexes []string) CommandResult {
+	bin, err := kccBinaryPath(nil)
+	if err != nil {
+		return CommandResult{ExitCode: ExitEnv, Message: err.Error()}
+	}
+	args := append([]string{"native-link-many"}, hexes...)
+	out, code := runKCC(bin, args...)
+	msg := strings.TrimRight(out, "\n")
+	if code != 0 && msg == "" {
+		msg = "kcc native-link-many failed with exit " + strconv.Itoa(code)
+	}
+	return CommandResult{ExitCode: code, Message: msg}
+}
+
 // KCCNativeEncodeCommand runs the self-hosted engine's machine-code encoder
 // over its reference instruction sequences and returns the bytes as hex.
 //
