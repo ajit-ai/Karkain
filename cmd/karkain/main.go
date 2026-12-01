@@ -1557,7 +1557,7 @@ func main() {
 				os.Exit(cli.ExitUsage)
 			}
 			kirVerify = true
-		case "build", "run", "check", "transpile", "test", "bench", "lint", "kir", "native-encode", "native-elf", "native-macho", "native-pe", "native-pe-prog", "native-link", "native-ast", "native-value", "native-value-layout", "native-value-prims", "native-value-int", "native-value-cmp", "native-value-refuse", "native-value-loop", "native-value-loop-labels", "native-value-start", "native-value-win", "native-value-print", "native-value-float", "native-value-floatstmt", "native-value-call", "native-value-floatcall", "native-value-stringcall", "native-value-rodata", "lsp", "language-server", "fmt":
+		case "build", "run", "check", "transpile", "test", "bench", "lint", "kir", "native-encode", "native-elf", "native-macho", "native-pe", "native-pe-prog", "native-link", "native-link-many", "native-ast", "native-value", "native-value-layout", "native-value-prims", "native-value-int", "native-value-cmp", "native-value-refuse", "native-value-loop", "native-value-loop-labels", "native-value-start", "native-value-win", "native-value-print", "native-value-float", "native-value-floatstmt", "native-value-call", "native-value-floatcall", "native-value-stringcall", "native-value-rodata", "lsp", "language-server", "fmt":
 			command = arg
 		case "ide":
 			// ide info: machine-readable LanguageProvider contract for IDEs
@@ -2031,6 +2031,21 @@ func main() {
 			os.Exit(cli.ExitUsage)
 		}
 		result := cli.KCCNativeLinkCommand(targetFile, extraArgs[0])
+		if result.Message != "" {
+			fmt.Println(result.Message)
+		}
+		os.Exit(result.ExitCode)
+	}
+
+	// v1.2.41 third slice: N-object KOBJ link. Every positional argument after
+	// the command is a hex-encoded object; the Karkain linker resolves symbols
+	// across the whole list.
+	if command == "native-link-many" {
+		if targetFile == "" || len(extraArgs) < 1 {
+			fmt.Println("Usage: karkain native-link-many <hex-obj-1> <hex-obj-2> [more ...]")
+			os.Exit(cli.ExitUsage)
+		}
+		result := cli.KCCNativeLinkManyCommand(append([]string{targetFile}, extraArgs...))
 		if result.Message != "" {
 			fmt.Println(result.Message)
 		}

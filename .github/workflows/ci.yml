@@ -271,6 +271,13 @@ jobs:
         if: needs.changes.outputs.native == 'true'
         run: go test ./pkg/cli/ -run 'TestPhaseV1241L_' -count=1 -timeout 20m
 
+      # v1.2.41 third slice: the N-object link. Separate step so a regression
+      # in the generalisation cannot hide behind the two-object gate; the 'M'
+      # in the pattern matches neither TestPhaseV1241_ nor TestPhaseV1241L_.
+      - name: Run v1.2.41 multi-object link gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseV1241M_' -count=1 -timeout 20m
+
       # Corrective: SIG_DFL/SIG_IGN were inverted in native signal lowering.
       - name: Run native signal handler corrective gate
         if: needs.changes.outputs.native == 'true'

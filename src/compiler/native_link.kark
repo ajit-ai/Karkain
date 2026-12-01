@@ -140,34 +140,57 @@ func natLinkFind(table, name) {
     return -1
 }
 
-// natLinkObjects concatenates two objects' text, builds the global symbol
-// table, then applies every relocation. Returns [error, linkedText].
-func natLinkObjects(a, b) {
-    string va = natLinkValidate(a)
-    if (va != "") { return [va, []] }
-    string vb = natLinkValidate(b)
-    if (vb != "") { return [vb, []] }
-    Value pa = natLinkParse(a)
-    if (pa[3] != "") { return [pa[3], []] }
-    Value pb = natLinkParse(b)
-    if (pb[3] != "") { return [pb[3], []] }
+// natLinkMany is the general N-object link. Every object is validated and
+// parsed BEFORE any text is concatenated, so a malformed later object fails
+// without producing a partial image. Bases are the prefix sums of text lengths
+// in argument order, which is what makes a relocation in the LAST object able
+// to name a symbol defined in the FIRST.
+//
+// Returns [error, linkedText].
+func natLinkMany(objs) {
+    int n = len(objs)
+    if (n < 2) { return ["error[K142]: link needs at least two objects", []] }
 
-    Value bases = [0]
-    int secondBase = len(pa[0])
-    bases = appendArray(bases, secondBase)
+    // Validate and parse all objects first.
+    Value parsed = []
+    int oi = 0
+    while (oi < n) {
+        string verr = natLinkValidate(objs[oi])
+        if (verr != "") { return [verr, []] }
+        Value p = natLinkParse(objs[oi])
+        if (p[3] != "") { return [p[3], []] }
+        parsed = appendArray(parsed, p)
+        oi = oi + 1
+    }
+
+    // Bases in argument order, and the concatenated output text.
+    Value bases = []
+    int base = 0
+    oi = 0
+    while (oi < n) {
+        bases = appendArray(bases, base)
+        base = base + len(parsed[oi][0])
+        oi = oi + 1
+    }
     Value out = []
-    int i = 0
-    while (i < len(pa[0])) { out = appendArray(out, pa[0][i]); i = i + 1 }
-    i = 0
-    while (i < len(pb[0])) { out = appendArray(out, pb[0][i]); i = i + 1 }
+    oi = 0
+    while (oi < n) {
+        int i = 0
+        while (i < len(parsed[oi][0])) {
+            out = appendArray(out, parsed[oi][0][i])
+            i = i + 1
+        }
+        oi = oi + 1
+    }
     Value s = [out]
 
-    // Global symbol table: [name, absolute address].
+    // Global symbol table: [name, absolute address]. Duplicate detection is
+    // order-independent: the second definition anywhere in the list is the
+    // one that fails.
     Value table = []
-    Value objs = [pa, pb]
-    int oi = 0
-    while (oi < len(objs)) {
-        Value syms = objs[oi][1]
+    oi = 0
+    while (oi < n) {
+        Value syms = parsed[oi][1]
         int si = 0
         while (si < len(syms)) {
             Value sym = syms[si]
@@ -184,8 +207,8 @@ func natLinkObjects(a, b) {
 
     // Apply every relocation against the resolved table.
     oi = 0
-    while (oi < len(objs)) {
-        Value relocs = objs[oi][2]
+    while (oi < n) {
+        Value relocs = parsed[oi][2]
         int ri = 0
         while (ri < len(relocs)) {
             Value rel = relocs[ri]
@@ -211,11 +234,33 @@ func natLinkObjects(a, b) {
     return ["", s[0]]
 }
 
+// natLinkObjects is the two-object entry point kept for the object-writer and
+// linker gates. It delegates to the SAME general implementation, so the two
+// paths cannot disagree about a symbol table or a relocation formula.
+func natLinkObjects(a, b) {
+    return natLinkMany([a, b])
+}
+
 // natLinkHex decodes two hex-encoded KOBJ objects, links them, and returns
 // [error, hexText]. This is the measurement surface: the gate builds the input
 // objects in the test so the linker cannot recognise a fixed corpus.
 func natLinkHex(hexA, hexB) {
     Value rr = natLinkObjects(natHexDecode(hexA), natHexDecode(hexB))
+    if (rr[0] != "") { return [rr[0], ""] }
+    return ["", natToHex(rr[1])]
+}
+
+// natLinkHexMany decodes N hex-encoded objects and links them. The caller
+// supplies the list, so the gate can link three, four or more independently
+// built translation units and place a relocation in any one of them.
+func natLinkHexMany(hexes) {
+    Value objs = []
+    int i = 0
+    while (i < len(hexes)) {
+        objs = appendArray(objs, natHexDecode(hexes[i]))
+        i = i + 1
+    }
+    Value rr = natLinkMany(objs)
     if (rr[0] != "") { return [rr[0], ""] }
     return ["", natToHex(rr[1])]
 }

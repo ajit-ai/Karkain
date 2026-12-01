@@ -315,6 +315,26 @@ if (command == "native-ast") {
         return
     }
 
+    // v1.2.41 third slice: the N-object link. All remaining arguments are
+    // hex-encoded KOBJ objects; the general linker resolves symbols across the
+    // whole list. Same no-file, no-Go-fallback contract as native-link.
+    if (command == "native-link-many") {
+        if (argc < 4) {
+            print("Usage: karkain native-link-many <hex-obj-1> <hex-obj-2> [more ...]")
+            return
+        }
+        Value hexes = []
+        int ai = 2
+        while (ai < argc) {
+            hexes = appendArray(hexes, args[ai])
+            ai = ai + 1
+        }
+        Value res = natLinkHexMany(hexes)
+        if (res[0] != "") { print(res[0]); return }
+        print(res[1])
+        return
+    }
+
     // W08: native .kark test runner. No gcc, no C23, no Go implementation of
     // the test: the assertions are native instructions in a kcc-produced image.
     if (command == "native-test") {
