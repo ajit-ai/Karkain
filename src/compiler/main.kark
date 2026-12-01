@@ -299,6 +299,22 @@ if (command == "native-ast") {
         return
     }
 
+    // v1.2.41 second slice: the KOBJ v1 static linker. It takes TWO hex-encoded
+    // KOBJ objects so the gate can build arbitrary inputs (including corrupt
+    // ones) and check the linker's answer against an independently computed
+    // expected link. No input file, no Go fallback -- the same contract as the
+    // encoder and object-writer commands.
+    if (command == "native-link") {
+        if (argc < 4) {
+            print("Usage: karkain native-link <hex-object-a> <hex-object-b>")
+            return
+        }
+        Value res = natLinkHex(args[2], args[3])
+        if (res[0] != "") { print(res[0]); return }
+        print(res[1])
+        return
+    }
+
     // W08: native .kark test runner. No gcc, no C23, no Go implementation of
     // the test: the assertions are native instructions in a kcc-produced image.
     if (command == "native-test") {

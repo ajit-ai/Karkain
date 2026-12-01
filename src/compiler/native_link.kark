@@ -1,0 +1,226 @@
+// ============================================================
+// KOBJ v1 static linker, owned by Karkain (v1.2.41, second slice).
+//
+// It consumes relocatable objects produced by native_object.kark, resolves
+// global symbols, applies ADDR64 / PCREL32 relocations, and returns a flat
+// linked text section. No Go object model and no gc/link external tool is
+// involved. The fixed corpora are kept for the object-writer gate; the
+// linker also accepts HEX objects from its caller so the gate can construct
+// arbitrary inputs, including deliberately corrupt ones.
+//
+// Relocation semantics mirror pkg/codegen/relocation.go, which is the
+// language's reference for the object model (not a production dependency):
+//   ADDR64   value = symbolAddr + addend, stored LE64 at the patch
+//   PCREL32  value = symbolAddr - (base + patchOffset + 4) + addend, LE32
+// ============================================================
+
+func natLinkU32(data, p) {
+    return data[p] + data[p + 1] * 256 + data[p + 2] * 65536 + data[p + 3] * 16777216
+}
+
+// natLinkChar maps one byte of a symbol name back to its character. KOBJ
+// stores raw ASCII, and Karkain strings are not byte-indexable, so this walks
+// the printable alphabet as the compiler's other binary readers do.
+func natLinkChar(v) {
+    string alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"
+    int i = 0
+    while (i < len(alpha)) {
+        if (asciiVal(substr(alpha, i, 1)) == v) { return substr(alpha, i, 1) }
+        i = i + 1
+    }
+    return "?"
+}
+
+// natLinkParse returns [text, symbols, relocs, error].
+// Symbols are [name, section, offset, binding, type].
+// Relocations are [offset, type, symbolName, addend].
+func natLinkParse(data) {
+    if (len(data) < 24) { return [[], [], [], "error[K142]: short KOBJ object"] }
+    // Magic and version are validated by natLinkValidate before this runs.
+    int p = 8
+    int textLen = natLinkU32(data, p)
+    p = p + 4
+    int symCount = natLinkU32(data, p)
+    p = p + 4
+    int relCount = natLinkU32(data, p)
+    p = p + 4
+    p = p + 4 // entry symbol index (unused by the flat link)
+    if (p + textLen > len(data)) { return [[], [], [], "error[K142]: text extends past object"] }
+    Value text = []
+    int i = 0
+    while (i < textLen) {
+        text = appendArray(text, data[p + i])
+        i = i + 1
+    }
+    p = p + textLen
+    Value syms = []
+    i = 0
+    while (i < symCount) {
+        if (p + 4 > len(data)) { return [[], [], [], "error[K142]: truncated symbol"] }
+        int nameLen = natLinkU32(data, p)
+        p = p + 4
+        if (p + nameLen + 16 > len(data)) { return [[], [], [], "error[K142]: truncated symbol"] }
+        string name = ""
+        int j = 0
+        while (j < nameLen) {
+            name = name + natLinkChar(data[p + j])
+            j = j + 1
+        }
+        p = p + nameLen
+        int section = natLinkU32(data, p)
+        int off = natLinkU32(data, p + 4)
+        int binding = natLinkU32(data, p + 8)
+        int typ = natLinkU32(data, p + 12)
+        p = p + 16
+        syms = appendArray(syms, [name, section, off, binding, typ])
+        i = i + 1
+    }
+    Value relocs = []
+    i = 0
+    while (i < relCount) {
+        if (p + 20 > len(data)) { return [[], [], [], "error[K142]: truncated relocation"] }
+        int roff = natLinkU32(data, p)
+        int rtyp = natLinkU32(data, p + 4)
+        int rsym = natLinkU32(data, p + 8)
+        int addLow = natLinkU32(data, p + 12)
+        int addHi = natLinkU32(data, p + 16)
+        // The addend is i64. Reject anything that is not a clean sign
+        // extension of the low word rather than silently truncating it.
+        if (addHi != 0 && addHi != 4294967295) {
+            return [[], [], [], "error[K142]: relocation addend out of range"]
+        }
+        int addend = addLow
+        if (addHi == 4294967295) { addend = addLow - 4294967296 }
+        p = p + 20
+        string rname = "?"
+        if (rsym < len(syms)) { rname = syms[rsym][0] }
+        int need = 4
+        if (rtyp == 1) { need = 8 }
+        if (roff + need > textLen) { return [[], [], [], "error[K142]: relocation offset past text"] }
+        relocs = appendArray(relocs, [roff, rtyp, rname, addend])
+        i = i + 1
+    }
+    return [text, syms, relocs, ""]
+}
+
+// natLinkValidate checks the fixed header before the parser reads anything.
+func natLinkValidate(data) {
+    if (len(data) < 24) { return "error[K142]: short KOBJ object" }
+    if (data[0] != 75 || data[1] != 79 || data[2] != 66 || data[3] != 74) {
+        return "error[K142]: bad KOBJ magic"
+    }
+    if (natLinkU32(data, 4) != 1) { return "error[K142]: unsupported KOBJ version" }
+    return ""
+}
+
+func natLinkPut32(s, pos, v) {
+    int i = 0
+    while (i < 4) {
+        s[0][pos + i] = (v >> (i * 8)) & natMask(0)
+        i = i + 1
+    }
+    return s
+}
+
+func natLinkPut64(s, pos, v) {
+    int i = 0
+    while (i < 8) {
+        s[0][pos + i] = (v >> (i * 8)) & natMask(0)
+        i = i + 1
+    }
+    return s
+}
+
+func natLinkFind(table, name) {
+    int i = 0
+    while (i < len(table)) {
+        if (table[i][0] == name) { return i }
+        i = i + 1
+    }
+    return -1
+}
+
+// natLinkObjects concatenates two objects' text, builds the global symbol
+// table, then applies every relocation. Returns [error, linkedText].
+func natLinkObjects(a, b) {
+    string va = natLinkValidate(a)
+    if (va != "") { return [va, []] }
+    string vb = natLinkValidate(b)
+    if (vb != "") { return [vb, []] }
+    Value pa = natLinkParse(a)
+    if (pa[3] != "") { return [pa[3], []] }
+    Value pb = natLinkParse(b)
+    if (pb[3] != "") { return [pb[3], []] }
+
+    Value bases = [0]
+    int secondBase = len(pa[0])
+    bases = appendArray(bases, secondBase)
+    Value out = []
+    int i = 0
+    while (i < len(pa[0])) { out = appendArray(out, pa[0][i]); i = i + 1 }
+    i = 0
+    while (i < len(pb[0])) { out = appendArray(out, pb[0][i]); i = i + 1 }
+    Value s = [out]
+
+    // Global symbol table: [name, absolute address].
+    Value table = []
+    Value objs = [pa, pb]
+    int oi = 0
+    while (oi < len(objs)) {
+        Value syms = objs[oi][1]
+        int si = 0
+        while (si < len(syms)) {
+            Value sym = syms[si]
+            if (sym[3] == 1) {
+                if (natLinkFind(table, sym[0]) >= 0) {
+                    return ["error[K142]: duplicate global symbol '" + sym[0] + "'", []]
+                }
+                table = appendArray(table, [sym[0], bases[oi] + sym[2]])
+            }
+            si = si + 1
+        }
+        oi = oi + 1
+    }
+
+    // Apply every relocation against the resolved table.
+    oi = 0
+    while (oi < len(objs)) {
+        Value relocs = objs[oi][2]
+        int ri = 0
+        while (ri < len(relocs)) {
+            Value rel = relocs[ri]
+            int ti = natLinkFind(table, rel[2])
+            if (ti < 0) {
+                return ["error[K142]: undefined symbol '" + rel[2] + "'", []]
+            }
+            int dest = bases[oi] + rel[0]
+            // `addr` is a reserved word in this language, so the resolved
+            // address is named symAddr rather than addr.
+            int symAddr = table[ti][1] + rel[3]
+            if (rel[1] == 1) {
+                s = natLinkPut64(s, dest, symAddr)
+            } else {
+                if (rel[1] != 2) { return ["error[K142]: unknown relocation type", []] }
+                int val = symAddr - (dest + 4)
+                s = natLinkPut32(s, dest, val)
+            }
+            ri = ri + 1
+        }
+        oi = oi + 1
+    }
+    return ["", s[0]]
+}
+
+// natLinkHex decodes two hex-encoded KOBJ objects, links them, and returns
+// [error, hexText]. This is the measurement surface: the gate builds the input
+// objects in the test so the linker cannot recognise a fixed corpus.
+func natLinkHex(hexA, hexB) {
+    Value rr = natLinkObjects(natHexDecode(hexA), natHexDecode(hexB))
+    if (rr[0] != "") { return [rr[0], ""] }
+    return ["", natToHex(rr[1])]
+}
+
+// natLinkCorpus links two fixed KOBJ corpora. Kept for the object-writer gate.
+func natLinkCorpus(a, b) {
+    return natLinkObjects(natObjCorpus(a), natObjCorpus(b))
+}

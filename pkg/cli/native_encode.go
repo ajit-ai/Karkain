@@ -7,6 +7,27 @@ import (
 	"strings"
 )
 
+// KCCNativeLinkCommand runs the self-hosted KOBJ v1 static linker over two
+// HEX-encoded objects supplied by the caller.
+//
+// The objects come from the test, not from a corpus compiled into kcc, so the
+// gate can exercise arbitrary layouts and deliberately corrupt inputs. The Go
+// side only transports arguments and results: the linker itself lives in
+// src/compiler/native_link.kark, and a Go implementation here would make the
+// byte comparison vacuous.
+func KCCNativeLinkCommand(hexA, hexB string) CommandResult {
+	bin, err := kccBinaryPath(nil)
+	if err != nil {
+		return CommandResult{ExitCode: ExitEnv, Message: err.Error()}
+	}
+	out, code := runKCC(bin, "native-link", hexA, hexB)
+	msg := strings.TrimRight(out, "\n")
+	if code != 0 && msg == "" {
+		msg = "kcc native-link failed with exit " + strconv.Itoa(code)
+	}
+	return CommandResult{ExitCode: code, Message: msg}
+}
+
 // KCCNativeEncodeCommand runs the self-hosted engine's machine-code encoder
 // over its reference instruction sequences and returns the bytes as hex.
 //
