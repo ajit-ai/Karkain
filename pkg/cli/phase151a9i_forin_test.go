@@ -440,15 +440,17 @@ var forinRefusals = []forinRefusal{
 		want:   "len() requires an array or string",
 	},
 	{
-		// PRE-EXISTING, OUT OF SCOPE, PINNED. push() in the native CLI path is
-		// still unsupported. With the P0 encoder-error guard the refusal now
-		// happens BEFORE the PE linker patch guard: natEncodeError sees the
-		// unmarked fn_push label and returns a controlled K117. Still loud, no
-		// image, and it cannot be mistaken for a for-in regression.
-		name:   "push_unmarked_helper_label",
-		src:    "func main() { let a = [1, 2] let b = push(a, 3) print(len(b)) }\n",
+		// CORRECTIVE CHANGE (push-in-main): the former row pinned
+		// `error[K117]: native encoder: undefined label 'fn_push'` for a VALID
+		// push program. That refusal was real when the generic string-call arm
+		// swallowed push(), but the root cause was fixed by excluding push()
+		// from that arm (src/compiler/native_value.kark). The row is REPLACED,
+		// not deleted, so the table still proves that the driver refuses a
+		// push program BY NAME: a wrong-arity call is now the measured shape.
+		name:   "push_wrong_arity_still_refused",
+		src:    "func main() { let a = [1, 2] let b = push(a) print(len(b)) }\n",
 		target: NativeWindowsTarget,
-		want:   "error[K117]: native encoder: undefined label 'fn_push'",
+		want:   "push() takes exactly 2 arguments",
 	},
 }
 

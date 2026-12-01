@@ -7020,9 +7020,18 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                 s = natStoreStack(s, natRegRDI(), natNativeSlotOff(plan, idx))
                 s = natStoreStack(s, natRegRSI(), natNativeSlotOff(plan, idx) + 8)
                 site = site + 1
-            } else if (nodeType(v) == NODE_CALL()) {
+            } else if (nodeType(v) == NODE_CALL() && callFunc(v) != "push") {
                 // Phase 2.1 (v1.2.x): string call in a decl position.
-                 // Phase 2.1 (v1.2.x): string call in a decl position.
+                //
+                // push() is EXCLUDED from this arm on purpose. The generic string-call
+                // arm was added after the dedicated push lowering below, and without
+                // this exclusion it swallowed every push() binding: natEmitStrCall
+                // staged both push arguments as string units and emitted a call to
+                // the label `fn_push`, which no function marks, so the encoder
+                // refused with an internal `undefined label` diagnostic instead of
+                // reaching the push lowering (and the PE patch guard the refusal
+                // gate pins). A construct the plan accepts as an ARRAY must never
+                // reach the string-call emitter.
                  if (callFunc(v) == "trim") {
                      s = natEmitTrimCall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx, stmts, roffs, tbl, site, strTemp, codecTemp)
                 } else if (callFunc(v) == "hex_decode_bytes") {
