@@ -368,7 +368,14 @@ func TestPhaseNATQual_TheNativePathInvokesNeitherCNorGo(t *testing.T) {
 	// (3) The positive control: the LEGACY path IS supposed to reach gcc, and
 	// the shims must fire there. If they do not, step (2) proves nothing.
 	ctlDir, ctlLog := natQualShimDir(t)
-	ctl := natQualRunBuild(t, karkain, src, "", ctlDir)
+	// CORRECTIVE CHANGE (push-in-main follow-up): the control used to pass an
+	// EMPTY target, which was the legacy C23 path when this gate was written.
+	// v1.2.35 slice 2 made native the default for an untargeted kcc build, so
+	// the control now takes the very path this test is trying to distinguish
+	// from and its shim log is empty -- a false negative that would make the
+	// empty NATIVE trace above prove nothing. An EXPLICIT c23 target keeps the
+	// control on the gcc path (measured: its shim logs the gcc invocation).
+	ctl := natQualRunBuild(t, karkain, src, "c23", ctlDir)
 	_ = ctl // the control build is EXPECTED to fail: the gcc shim fails the link
 	log := natQualLogBytes(t, ctlLog)
 	if log == "" {

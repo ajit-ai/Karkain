@@ -89,5 +89,20 @@ is a relaxation of a gate that still describes supported behavior.
 ## Not claimed
 
 macOS execution (no runner, no Intel-Mac host); PE byte identity (the two entry
-bootstraps are separate implementations, so PE compares stdout); a fix for the
-`push()` PE patch guard; a register-allocation performance claim.
+bootstraps are separate implementations, so PE compares stdout); a register-allocation performance claim.
+
+## Corrective change — the `push()` patch guard is FIXED (later slice)
+
+The "not claimed" line above named "a fix for the `push()` PE patch guard".
+That fix has since landed as a corrective change against this baseline, and
+the line is superseded by `docs/audit/PUSH-IN-MAIN-CORRECTIVE.md`. The diagnosis
+recorded above was wrong: the patch position was not the defect. The generic
+string-call arm swallowed `push()` and emitted a call to the unmarked `fn_push`
+label, so the encoder raised `error[K117]: native encoder: undefined label
+'fn_push'`. Excluding `push()` from that arm in `native_value.kark` makes the
+dedicated lowering reachable; six programs now execute with exact-byte goldens
+and the native/C23 source-unchanged divergence is pinned. The frozen refusal
+row in `phase_push_main_test.go` and the two push rows in
+`phase151l_strstage_test.go` were corrected to the measured supported behavior
+(rows replaced/retyped, not deleted), and the feature matrix's push row is now
+`supported`.
