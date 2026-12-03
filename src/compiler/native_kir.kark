@@ -132,6 +132,10 @@ func nkStmt(lines, i, stop, depth) {
         while (k < stop) {
             // KIR renders `else` at the SAME indentation as its `if`,
             // not one level deeper like the branch bodies.
+            // Stop scanning when we reach a shallower statement (e.g. a
+            // sibling function at depth 0) — that `else` belongs to a
+            // different `if`, not this one.
+            if (nkDepth(lines[k]) < depth) { break }
             if (nkDepth(lines[k]) == depth && nkFirstWord(nkHead(lines[k])) == "else") {
                 alse = k
                 k = stop

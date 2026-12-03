@@ -1101,6 +1101,15 @@ jobs:
       - name: Run NAT-IF kcc native conditional-branch gate
         run: go test ./pkg/cli/ -run 'TestPhaseNATIf_' -count=1 -timeout 30m -v
 
+      # Phase D9, the fn_<name> undefined-label corrective gate: an `if`-only
+      # function emitted before an `if`/`else` function, with `main` calling the
+      # latter, used to make kcc's native encoder refuse with `undefined label
+      # 'fn_g'`. The fix in `native_kir.kark` stops the KIR decoder's `else`
+      # scanner from crossing function boundaries, so both functions are lowered
+      # and their labels are defined.
+      - name: Run Phase D9 fn-undefined-label corrective gate
+        run: go test ./pkg/cli/ -run 'TestPhaseD9_' -count=1 -timeout 30m -v
+
       # NAT-QUAL, the v1.2.0 native-independence QUALIFICATION. It adds no
       # language construct; it answers what the qualified native path supports
       # and proves the claim of independence.
