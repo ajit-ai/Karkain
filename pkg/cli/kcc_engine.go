@@ -476,7 +476,14 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 		cfg.Target = effectiveTarget
 		res := KCCNativeBuildCommand(file, outputPath, cfg, verbose)
 		declined := res.ExitCode == ExitCompile || res.ExitCode == ExitEnv
-		if declined && strings.Contains(res.Message, "K145") && implicitTarget {
+		// K145 is the native driver's "not lowered" refusal; K139 is the KIR
+		// decoder's "cannot represent this construct" refusal. Since v1.2.40
+		// the production build lowers through KIR, so a construct the decoder
+		// does not understand (e.g. spawn) arrives as K139. Treating only K145
+		// as a decline made an implicit native build fail instead of taking the
+		// documented C23 fallback with disclosure.
+		nativeDeclined := strings.Contains(res.Message, "K145") || strings.Contains(res.Message, "K139")
+		if declined && nativeDeclined && implicitTarget {
 			// Native was attempted first and explicitly declined this program.
 			// Disclose the switch on stderr even without --verbose: falling
 			// back silently would claim a backend that did not produce the image.
