@@ -34,7 +34,7 @@ func main() {
 
     if (command == "build") {
         if (argc < 3) {
-            print("Usage: karkain build <file.kark> [--target c23|wgsl|opencl|openqasm|qir|kbc|native-x86_64-linux|native-x86_64-windows|native-x86_64-macos]")
+            print("Usage: karkain build <file.kark> [--target c23|wgsl|opencl|openqasm|qir|kbc|native-x86_64-linux|native-x86_64-windows|native-x86_64-macos] [--kobj] [--output <path>] [--regalloc] [--ast]")
             return
         }
         string target = "c23"
@@ -50,7 +50,7 @@ func main() {
         // machine-code backend, so the answer is a refusal naming the reason
         // (see PHASE-151A-BASELINE.md 4: real emission is 151A/B/C).
         if (isNativeTarget(target)) {
-            buildNativeFile(args[2], target, natHasFlag(args, "--regalloc"), natOutputArg(args))
+            buildNativeFile(args[2], target, natHasFlag(args, "--regalloc"), natOutputArg(args), natUseKIR(args), natHasFlag(args, "--kobj"))
             return
         }
         buildFile(args[2], target)
@@ -69,11 +69,11 @@ func main() {
         // kcc asks its own driver (via natNativeProgramOS in runNativeDefault)
         // and falls back to C23 on a refusal.
         if (explicitTarget == 1 && isNativeTarget(target)) {
-            runNativeFile(args[2], target, natHasFlag(args, "--regalloc"))
+            runNativeFile(args[2], target, natHasFlag(args, "--regalloc"), natUseKIR(args))
             return
         }
         if (explicitTarget == 0) {
-            runNativeDefault(args[2], natHasFlag(args, "--regalloc"))
+            runNativeDefault(args[2], natHasFlag(args, "--regalloc"), natUseKIR(args))
             return
         }
         runFile(args[2])
@@ -111,7 +111,7 @@ func main() {
         }
         string ntarget = natHostTarget()
         if (argc >= 5 && args[3] == "--target") { ntarget = args[4] }
-        nativeCheckFile(args[2], ntarget)
+        nativeCheckFile(args[2], ntarget, natUseKIR(args))
         return
     }
 
@@ -332,6 +332,97 @@ if (command == "native-ast") {
         Value res = natLinkHexMany(hexes)
         if (res[0] != "") { print(res[0]); return }
         print(res[1])
+        return
+    }
+
+    // v1.2.42: kcc link - link multiple .kobj files into a native executable.
+    // Usage: kcc link <obj1.kobj> <obj2.kobj> [...] [-o <output>] [--target <native-*>]
+    // No gcc, no C23, no Go fallback. KCC owns the entire link pipeline.
+    if (command == "link") {
+        if (argc < 4) {
+            print("Usage: kcc link <obj1.kobj> [obj2.kobj ...] [-o <output>] [--target native-x86_64-*]")
+            return
+        }
+        Value objs = []
+        string outPath = ""
+        string linkTarget = natHostTarget()
+        int ai = 2
+        while (ai < argc) {
+            if (args[ai] == "-o" && ai + 1 < argc) {
+                outPath = args[ai + 1]
+                ai = ai + 2
+                continue
+            }
+            if (args[ai] == "--target" && ai + 1 < argc) {
+                linkTarget = args[ai + 1]
+                ai = ai + 2
+                continue
+            }
+            Value data = readBytes(args[ai])
+            if (len(data) == 0) {
+                print("error[K142]: cannot read " + args[ai])
+                assert(false)
+                return
+            }
+            objs = appendArray(objs, data)
+            ai = ai + 1
+        }
+        if (len(objs) < 1) {
+            print("error[K142]: link needs at least one object")
+            assert(false)
+            return
+        }
+        Value res = natLinkManyImage(objs)
+        // A refusal must be observable to a shell, not just as text: the gate
+        // drives this binary directly, so an exit 0 would make every rejection
+        // case look like a successful link. An explicit `return 3` in `main`
+        // does NOT work -- codegen.kark:2153 hardcodes `return 0;` for main --
+        // so use the existing assert builtin, whose C helper ends in exit(1).
+        if (res[0] != "") { print(res[0]); assert(false); return }
+        int nos = 0
+        if (linkTarget == "native-x86_64-windows") { nos = 1 }
+        if (linkTarget == "native-x86_64-macos") { nos = 2 }
+        string defaultOut = "a.out"
+        if (nos == 1) { defaultOut = "a.exe" }
+        if (outPath == "") { outPath = defaultOut }
+        // Wrap the linked text in a container. The object's trailing metadata
+        // carries rodata, the arena and all four absolute patch lists; handing
+        // empty lists here (the first draft) built a structurally valid image
+        // with zeroed pointers that Windows refused to load.
+        Value text = res[1]
+        int entryOff = res[2]
+        Value rodata = res[3]
+        Value heap = res[4]
+        Value rp = res[5]
+        Value ip = res[6]
+        Value ap = res[7]
+        Value hp = res[8]
+        if (nos == 1) {
+            string badpe = natPECheckAllPatches(len(text), rp, ip, ap, hp)
+            if (badpe != "") { print(badpe); assert(false); return }
+            let image = natPELink(text, rodata, heap, rp, ip, ap, hp, natPETextOff(), natPETextOff() + entryOff)
+            let wrote = writeBytes(outPath, image)
+            if (wrote == 0) { print("error[K145]: cannot write " + outPath); assert(false); return }
+            print("[kcc] linked " + str(len(objs)) + " objects -> " + outPath + " (" + str(len(image)) + " bytes)")
+            return
+        }
+        if (nos == 2) {
+            // A Mach-O link needs rebase opcodes for every baked absolute
+            // address. The flat linker does not derive them, and emitting an
+            // ELF under a macOS target name would be a miscompile, so refuse.
+            print("error[K145]: kcc link does not support native-x86_64-macos yet (PIE rebase opcodes)")
+            assert(false)
+            return
+        }
+        int phnum = 1
+        if (len(heap) > 0) { phnum = 2 }
+        string textOff = natEhSize() + natPhSize() * phnum
+        // ELF is non-PIE: resolve rodata/arena addresses in place, then link.
+        text = natLinkBakeELF(text, rp, hp, textOff, len(rodata), len(heap))
+        let image = natELFLink(text, rodata, heap, textOff, textOff + entryOff)
+        let wrote = writeBytes(outPath, image)
+        if (wrote == 0) { print("error[K145]: cannot write " + outPath); assert(false); return }
+        print("[kcc] linked " + str(len(objs)) + " objects -> " + outPath + " (" + str(len(image)) + " bytes)")
         return
     }
 
@@ -767,6 +858,46 @@ func natHasFlag(args, name) {
     return 0
 }
 
+// natUseKIR reports whether the native backend consumes KIR text. Since
+// v1.2.42 the answer is YES for every normal build/run/check: kirEmit emits
+// the parsed program, nkDecode rebuilds the AST shape, and ONLY that decoded
+// program reaches the lowering. `--ast` is an explicit, native-only escape
+// hatch for the original AST path; it never reaches C23 or the Go backend.
+func natUseKIR(args) {
+    if (natHasFlag(args, "--ast") == 1) { return 0 }
+    return 1
+}
+
+// natKIRLower is the single production seam from parse tree to native image.
+// It is deliberately a two-line emit/decode pair around the SAME lowering the
+// `native-ast` measurement command drives: there is no second compiler and no
+// Go code. A decoder refusal is returned by name with no image, so an
+// unsupported construct cannot silently take the old path.
+func natKIRLower(ast, path, nos, useRegAlloc, useKIR, wantKOBJ) {
+    // A KOBJ may be a LIBRARY module with no `main`. The normal program path
+    // always has one, so it passed hasMain=1/wantEntry=1 unconditionally; that
+    // made a module defining only `answer()` fail with "no `func main`" before
+    // the emitter was ever reached. For KOBJ output, derive both flags from the
+    // real AST: hasMain controls the entry-stub requirement, and wantEntry
+    // suppresses the stub for a module (the linker supplies the entry from the
+    // module that does define main).
+    int hm = 1
+    if (wantKOBJ == 1) {
+        hm = 0
+        if (natNativeFindMain(ast[1]) != 0) { hm = 1 }
+    }
+    if (useKIR == 0) { return natNativeProgramOS(ast, nos, fileBaseName(path), useRegAlloc, wantKOBJ, hm, hm) }
+    Value lines = kirEmit(ast, path)
+    Value decoded = nkDecode(lines)
+    if (decoded[0] != "") { return [decoded[0], []] }
+    int hm2 = 1
+    if (wantKOBJ == 1) {
+        hm2 = 0
+        if (natNativeFindMain(decoded[1][1]) != 0) { hm2 = 1 }
+    }
+    return natNativeProgramOS(decoded[1], nos, fileBaseName(path), useRegAlloc, wantKOBJ, hm2, hm2)
+}
+
 // buildNativeFile is kcc's own answer to a C-free native request.
 //
 // It performs the FULL self-hosted pipeline -- assemble, tokenize, parse, and
@@ -793,8 +924,18 @@ func natOutputArg(args) {
     return ""
 }
 
-func buildNativeFile(path, target, useRegAlloc, outPath) {
-    string source = assembleProject(path)
+func buildNativeFile(path, target, useRegAlloc, outPath, useKIR, wantKOBJ) {
+    // A KOBJ is ONE translation unit. assembleProject() adopts every sibling
+    // .kark in the directory that does not declare `func main(`, which is
+    // right for a whole-program build and WRONG here: building main.kobj in a
+    // directory that also holds module_a.kark silently compiled both, and the
+    // linker then found two definitions of fn_answer. Read only the named file.
+    string source = ""
+    if (wantKOBJ == 1) {
+        source = stripModuleImports(readFile(path))
+    } else {
+        source = assembleProject(path)
+    }
     if (source == "") { return }
 
     Value tokens = tokenize(source)
@@ -814,11 +955,26 @@ func buildNativeFile(path, target, useRegAlloc, outPath) {
     int typeErrs = typeCheckProgram(ast)
     if (len(typeErrs) > 0) {
         int ei = 0
+        int shown = 0
         while (ei < len(typeErrs)) {
-            print(typeErrs[ei])
+            string diag = typeErrs[ei]
+            // A KOBJ is one unit of a SEPARATE compilation. An undefined
+            // function may be defined in another object, so the single-unit
+            // checker's K101 is wrong here: it made `main` calling `answer()`
+            // fail at build time, before the linker ever saw the program.
+            // The linker is the authority for cross-unit symbols and refuses
+            // an unresolved one by name with error[K142]. Every OTHER
+            // diagnostic still refuses the build, including the K139 enum
+            // case the v1.2.42 refusal gate pins.
+            if (wantKOBJ == 1 && indexOf(diag, "error[K101]") >= 0) {
+                ei = ei + 1
+                continue
+            }
+            print(diag)
+            shown = shown + 1
             ei = ei + 1
         }
-        return
+        if (shown > 0) { return }
     }
 
 // Provenance, printed by the self-hosted engine. The parity harness
@@ -864,9 +1020,22 @@ func buildNativeFile(path, target, useRegAlloc, outPath) {
         // typed. A path would make the diagnostic differ from the Go engine's on the
         // same program, which is a divergence rather than extra detail. fileBaseName
         // already exists for exactly this and is defined above in this file.
-        int nres = natNativeProgramOS(ast, nos, fileBaseName(path), useRegAlloc)
+        int nres = natKIRLower(ast, path, nos, useRegAlloc, useKIR, wantKOBJ)
         if (nres[0] != "") {
           print(nres[0])
+          return
+        }
+        if (wantKOBJ == 1) {
+          // v1.2.42: KOBJ output mode. Write a relocatable KOBJ v1 object
+          // instead of a container image. Default output path is the source
+          // path with .kobj appended.
+          print("[kcc] native object " + str(len(nres[1])) + " bytes")
+          string kobjPath = outPath
+          if (kobjPath == "") { kobjPath = path + ".kobj" }
+          let wrote = writeBytes(kobjPath, nres[1])
+          if (wrote == 0) { print("error[K145]: cannot write " + kobjPath); return }
+          print("[ok] " + kobjPath)
+          print(natToHex(nres[1]))
           return
         }
         print("[kcc] native image " + str(len(nres[1])) + " bytes")
@@ -1028,7 +1197,7 @@ func nativeTestRunOne(source, target, file) {
         return 2
     }
     int nos = natTargetOSNum(target)
-    int res = natNativeProgramOS(ast, nos, fileBaseName(file), 0)
+    int res = natNativeProgramOS(ast, nos, fileBaseName(file), 0, 0, 1, 1)
     if (res[0] != "") {
         print(res[0])
         return 2
@@ -1060,13 +1229,13 @@ func natEmitAndRun(img, nos) {
     removeFile(out)
 }
 
-func nativeCheckFile(path, target) {
+func nativeCheckFile(path, target, useKIR) {
     Value prep = natPrepare(path, 1)
     int status = int(prep[0])
     if (status < 0) { return }
     if (status == 0) { natPrintTypeErrors(prep[3]); return }
 
-    int nres = natNativeProgramOS(prep[1], natTargetOSNum(target), fileBaseName(path), 0)
+    int nres = natKIRLower(prep[1], path, natTargetOSNum(target), 0, useKIR, 0)
     if (nres[0] != "") {
         print(nres[0])
         return
@@ -1074,14 +1243,14 @@ func nativeCheckFile(path, target) {
     print("[ok] native supported")
 }
 
-func runNativeFile(path, target, useRegAlloc) {
+func runNativeFile(path, target, useRegAlloc, useKIR) {
     Value prep = natPrepare(path, 1)
     int status = int(prep[0])
     if (status < 0) { return }
     if (status == 0) { natPrintTypeErrors(prep[3]); return }
 
     int nos = natTargetOSNum(target)
-    int nres = natNativeProgramOS(prep[1], nos, fileBaseName(path), useRegAlloc)
+    int nres = natKIRLower(prep[1], path, nos, useRegAlloc, useKIR, 0)
     if (nres[0] != "") {
         print(nres[0])
         return
@@ -1094,7 +1263,7 @@ func runNativeFile(path, target, useRegAlloc) {
 // one natNativeProgramOS call whose image is used on success. A refusal keeps
 // the historical C23 path with the SAME AST, so no source is assembled or
 // parsed twice and no diagnostic can be printed twice.
-func runNativeDefault(path, useRegAlloc) {
+func runNativeDefault(path, useRegAlloc, useKIR) {
     string target = natHostTarget()
     int nos = natTargetOSNum(target)
     Value prep = natPrepare(path, 1)
@@ -1103,9 +1272,18 @@ func runNativeDefault(path, useRegAlloc) {
     Value ast = prep[1]
 
     if (status == 1) {
-        int nres = natNativeProgramOS(ast, nos, fileBaseName(path), useRegAlloc)
+        int nres = natKIRLower(ast, path, nos, useRegAlloc, useKIR, 0)
         if (nres[0] == "") {
             natEmitAndRun(nres[1], nos)
+            return
+        }
+        // A KIR decode refusal is a statement about the INPUT, not a
+        // statement that the native backend lacks the construct. Falling
+        // back to C23 here would conceal an un-decoded language form, so
+        // it is printed and the run stops. This is the same anti-silent-
+        // fallback rule the explicit native target has always enforced.
+        if (useKIR == 1 && contains(nres[0], "error[K139]") == 1) {
+            print(nres[0])
             return
         }
     }

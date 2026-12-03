@@ -4344,7 +4344,12 @@ if (k == NODE_PRINT()) {
   // natEmitIntCall lowers the call, and a void callee's implicit `xor rax,rax` is
   // simply never read.
   if (nodeType(e) == NODE_CALL()) {
-  int bad = natNativeScanCall(e, plan, exprStmtLine(n), fns)
+  string bad = ""
+  if (callFunc(e) == "push") {
+  bad = natNativeScanPush(e, plan, exprStmtLine(n), fns)
+  } else {
+  bad = natNativeScanCall(e, plan, exprStmtLine(n), fns)
+  }
   if (bad != "") { return [bad, hasReturn] }
   } else {
   return [natNativeRefuseNoLine("expression statement `" + getNodeType(e) +
@@ -4653,6 +4658,28 @@ func natNativeExprHasCall(e) {
     return 0
 }
 
+// natNativeScanPush validates a bare `push(arr, v)` statement. It shares the
+// receiver/value rules with the `let b = push(a, v)` arm: the receiver must be
+// an array local and the appended value an integer expression.
+func natNativeScanPush(e, plan, line, fns) {
+    int args = callArgs(e)
+    if (len(args) != 2) {
+        return natNativeRefuse("push() takes exactly 2 arguments (got " + str(len(args)) + ")", line)
+    }
+    if (nodeType(args[0]) != NODE_IDENT()) {
+        return natNativeRefuse("push() requires an array variable (got " + getNodeType(args[0]) + ")", line)
+    }
+    string srcName = identName(args[0])
+    int srcOrd = natNativeSlotIndex(plan, srcName)
+    if (srcOrd < 0) {
+        return natNativeRefuse("undeclared local `" + srcName + "`", line)
+    }
+    if (natNativeSlotKind(plan, srcOrd) != natKindArray()) {
+        return natNativeRefuse("push() requires an array receiver (got " + natKindName(natNativeSlotKind(plan, srcOrd)) + ")", line)
+    }
+    return natNativeScanIntExpr(args[1], plan, line, fns, 0)
+}
+
 // natNativeScanCall validates a call to a USER function.
 //
 // Everything here is a refusal path except the recursive argument check, and that is
@@ -4799,7 +4826,16 @@ func natNativeScanCall(e, plan, line, fns) {
                 "the native driver in this slice (only a function defined in this " +
                 "program can be called)", line)
         }
-        return natNativeRefuse("call to undefined function `" + fname + "`", line)
+        // A KOBJ is a unit of SEPARATE compilation: the callee may be a
+        // function defined in ANOTHER object. The emitter already lowers any
+        // call to `natNativeFuncLabel(fname)` with a rel32 fixup, and
+        // natKOBJObject turns that fixup into a PCREL32 relocation, so the
+        // linker -- not this single-unit scanner -- is the authority for the
+        // symbol's existence. Refusing here made `main` calling `answer()`
+        // fail at build time and left the linker with nothing to resolve.
+        // In a whole-program build the checker's K101 fires first (this branch
+        // was unreachable there), so normal programs are unaffected.
+        return ""
     }
     int params = natNativeFuncParamsAt(fns, fi)
     int args = callArgs(e)
@@ -4959,7 +4995,12 @@ func natNativeScanLoopArena(stmts, plan) {
         return "string concatenation inside a loop is not supported on the native target (the heap arena is sized at compile time, so a repeated concatenation cannot be bounded)"
     }
     if (kind == 2) {
-        return "push() inside a loop is not supported on the native target (the heap arena is sized at compile time, so a repeated push cannot be bounded)"
+        // A push inside a loop is supported with a COMPILE-TIME iteration
+        // bound (natNativeLoopPushMultiplier). The arena is sized for that
+        // bound and exhaustion still traps loudly; this is not a silent
+        // fallback to C23. An unbounded loop that exceeds the bound fails at
+        // the allocator's Int3, not with a wrong value.
+        return ""
     }
     if (kind == 3) {
         return "map insertion inside a loop is not supported on the native target (map capacity is sized at compile time, so a repeated insert cannot be bounded)"
@@ -6938,6 +6979,50 @@ func natNativeHomeParams(s, params, plan) {
     return s
 }
 
+// natEmitPushStmt lowers a bare `push(arr, v)` statement. It is the same
+// compile-time-bounded new-array allocation as `let b = push(a, v)`, with one
+// difference: the result is stored back into the receiver's frame slot, because
+// a bare push is an in-place update from the caller's point of view.
+func natEmitPushStmt(s, e, plan, fns, binTemp, strTemp, extrasBase, frame, rctx) {
+    int args = callArgs(e)
+    int idx = natNativeSlotIndex(plan, identName(args[0]))
+    int srcOff = natNativeSlotOff(plan, idx)
+    int stage = strTemp
+    s = natEmitIntExpr(s, args[1], plan, fns, binTemp, extrasBase, frame, 0, rctx)
+    s = natStoreStack(s, natRegRAX(), stage)
+    s = natLoadStack(s, natRegRAX(), srcOff)
+    s = natStoreStack(s, natRegRAX(), stage + 8)
+    s = natLoadStack(s, natRegRAX(), srcOff + 8)
+    s = natStoreStack(s, natRegRAX(), stage + 16)
+    s = natLoadStack(s, natRegRDI(), stage + 16)
+    s = natAddRegImm32(s, natRegRDI(), 1)
+    s = natShlRegImm(s, natRegRDI(), 3)
+    s = natCallAlloc(s)
+    s = natStoreStack(s, natRegRAX(), stage + 24)
+    s = natLoadStack(s, natRegR8(), stage + 8)
+    s = natLoadStack(s, natRegR9(), stage + 16)
+    s = natLoadStack(s, natRegR10(), stage + 24)
+    string loopLbl = "push$scp" + str(len(s))
+    string doneLbl = "push$sdone" + str(len(s))
+    s = natXorRegReg(s, natRegRDX())
+    s = natMark(s, loopLbl)
+    s = natCmpRegReg(s, natRegRDX(), natRegR9())
+    s = natJae(s, doneLbl)
+    s = natLoadScaled64(s, natRegRAX(), natRegR8(), natRegRDX(), 8, 0)
+    s = natStoreScaled64(s, natRegRAX(), natRegR10(), natRegRDX(), 8, 0)
+    s = natIncReg(s, natRegRDX())
+    s = natJmp(s, loopLbl)
+    s = natMark(s, doneLbl)
+    s = natLoadStack(s, natRegRAX(), stage)
+    s = natStoreScaled64(s, natRegRAX(), natRegR10(), natRegR9(), 8, 0)
+    s = natLoadStack(s, natRegRAX(), stage + 24)
+    s = natStoreStack(s, natRegRAX(), srcOff)
+    s = natLoadStack(s, natRegRAX(), stage + 16)
+    s = natAddRegImm32(s, natRegRAX(), 1)
+    s = natStoreStack(s, natRegRAX(), srcOff + 8)
+    return s
+}
+
 // natNativeLower emits one function's body into an existing emitter state.
 //
 // The `sub rsp, 8` around a USER call is Win64 ABI, not padding, and it lives in
@@ -7315,7 +7400,11 @@ identName(callArgs(pv)[0]))
         // discarded, which is exactly what a void callee's caller does; a callee that
         // DOES return a value here is not an error, just an unused one, matching the
         // oracle's expression-statement handling.
+        if (nodeType(ae) == NODE_CALL() && callFunc(ae) == "push") {
+        s = natEmitPushStmt(s, ae, plan, fns, binTemp, strTemp, extrasBase, frame, rctx)
+        } else {
         s = natEmitIntCall(s, ae, plan, fns, binTemp, extrasBase, frame, 0, rctx)
+        }
         }
         } else {
         if (k == NODE_RETURN()) {
@@ -7641,7 +7730,7 @@ func natNativeEmitFunc(s, name, params, body, plan, hasReturn, fns, roffs, tbl, 
 // `natNativeProgram` is a one-line wrapper naming the Windows target rather
 // than a second copy of the driver.
 func natNativeProgram(ast, useRegAlloc) {
-    return natNativeProgramOS(ast, natOSWindows(), "", useRegAlloc)
+    return natNativeProgramOS(ast, natOSWindows(), "", useRegAlloc, 0, 1, 1)
 }
 
 // natNativeProgramOS compiles a PARSED PROGRAM to a native image for one OS.
@@ -7726,7 +7815,7 @@ func natAstStmtsHasCall(stmts, name) {
     return 0
 }
 
-func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
+func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMain, wantEntry) {
     Value stmts = ast[1]
     // NAT-SYS: sysinfo is a Linux syscall with a 112-byte struct layout.
     // Refuse elsewhere rather than guess a Darwin sysctl or Windows API.
@@ -7773,40 +7862,44 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
         return [natNativeRefuseNoLine("os_monotonic_ms is available only on the Linux native target " +
             "(the clock_gettime number and timespec layout are not verified elsewhere)"), []]
     }
-    int mainFn = natNativeFindMain(stmts)
-    if (mainFn == 0) {
-        return [natNativeRefuseNoLine("no `func main`; the native entry stub calls " +
-            "karkain_main, so a `main` is required"), []]
-    }
-    int body = natNativeBodyStmts(mainFn)
-  // Step 9h-1: record declarations live at PROGRAM top level, not in main's body, so
-  // the layout table is built ONCE from the top-level statements and threaded into
-  // the planner, the scanner and the lowering. Building it from the body found no
-  // declarations at all and refused every record as an unknown type.
-  int tbl = natStructTable(stmts)
+    int plan = 0
+    Value mainHasReturn = []
+    int body = 0
+    // Step 9h-1: record declarations live at PROGRAM top level, not in main's body, so
+    // the layout table is built ONCE from the top-level statements and threaded into
+    // the planner, the scanner and the lowering.
+    int tbl = natStructTable(stmts)
     // NAT-CALL: the program is no longer one function. `fns` is every top-level
     // function declaration in SOURCE ORDER, which is the order the oracle emits them
     // in and therefore the order their labels must be assigned in -- `fresh()`
     // numbering is global, so emitting a helper for one function before another moves
     // every subsequent label displacement and breaks byte-identity.
     int fns = natNativeFuncs(stmts)
-    int mainIdx = natNativeFuncIndex(fns, "main")
-    if (mainIdx < 0) {
-        return [natNativeRefuseNoLine("no `func main`; the native entry stub calls " +
-            "karkain_main, so a `main` is required"), []]
+    if (hasMain == 1) {
+        int mainFn = natNativeFindMain(stmts)
+        if (mainFn == 0) {
+            return [natNativeRefuseNoLine("no `func main`; the native entry stub calls " +
+                "karkain_main, so a `main` is required"), []]
+        }
+        body = natNativeBodyStmts(mainFn)
+        int mainIdx = natNativeFuncIndex(fns, "main")
+        if (mainIdx < 0) {
+            return [natNativeRefuseNoLine("no `func main`; the native entry stub calls " +
+                "karkain_main, so a `main` is required"), []]
+        }
+        int mainParams = natNativeFuncParamsAt(fns, mainIdx)
+        // A parameterised main has no caller to pass arguments, so the entry stub would
+        // hand it whatever the kernel left in the argument registers. Refused by name
+        // rather than mis-homed.
+        if (len(mainParams) > 0) {
+            return [natNativeRefuseNoLine("`main` must take no parameters on the native " +
+                "target: the entry stub calls it with none"), []]
+        }
+        int scan = natNativeScanFor(mainParams, body, tbl, fns, 1, useRegAlloc)
+        if (scan[0] != "") { return [scan[0], []] }
+        plan = scan[1]
+        mainHasReturn = scan[2]
     }
-    int mainParams = natNativeFuncParamsAt(fns, mainIdx)
-    // A parameterised main has no caller to pass arguments, so the entry stub would
-    // hand it whatever the kernel left in the argument registers. Refused by name
-    // rather than mis-homed.
-    if (len(mainParams) > 0) {
-        return [natNativeRefuseNoLine("`main` must take no parameters on the native " +
-            "target: the entry stub calls it with none"), []]
-    }
-    int scan = natNativeScanFor(mainParams, body, tbl, fns, 1, useRegAlloc)
-    if (scan[0] != "") { return [scan[0], []] }
-    int plan = scan[1]
-    Value mainHasReturn = scan[2]
 
     // The frame is DERIVED from the program's own bindings through the value model's
     // own layout pass, so a program with two locals gets a different frame from one
@@ -8152,10 +8245,11 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
         let fhasReturn = mainHasReturn
         int fisMain = 0
         if (fname == "main") { fisMain = 1 }
-        if (fisMain == 0) {
-            // A callee's own plan and return flag. A refusal here aborts the WHOLE
-            // program: a half-emitted image is not a build with a warning, it is an
-            // image whose missing function is a link-time surprise.
+        if (hasMain == 0 || fisMain == 0) {
+            // When hasMain=0, every function (including any named "main") is
+            // scanned individually with its own plan and return flag. When
+            // hasMain=1, only callees are scanned individually; main uses the
+            // plan computed above.
             int fscan = natNativeScanFor(fparams, fbody, tbl, fns, 0, useRegAlloc)
             if (fscan[0] != "") { return [fscan[0], []] }
             fplan = fscan[1]
@@ -8166,11 +8260,14 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
             usesStrProg, usesCodecProg)
         fi = fi + 1
     }
-    // and `_start` LAST, calling into `karkain_main`.
-    if (isWin == 1) {
-        s = natWinEntry(s)
-    } else {
-        s = natStartEntryOS(s, targetOS)
+    // and `_start` LAST, calling into `karkain_main`. Skipped for modules
+    // (wantEntry=0) which have no entry point.
+    if (wantEntry == 1) {
+        if (isWin == 1) {
+            s = natWinEntry(s)
+        } else {
+            s = natStartEntryOS(s, targetOS)
+        }
     }
     // The entry is `_start`'s offset WITHIN .text, read from the label table
     // after it is marked. It must be read AFTER the entry sequence is emitted,
@@ -8186,15 +8283,13 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
     // ["<diagnostic>", []] contract, which the CLI already renders and exits 3
     // on, and leaves natFinish's return value -- and every corpus call site
     // written `natToHex(natFinish(...))` -- unchanged.
-    string encErr = natEncodeError(s)
-    if (encErr != "") { return [encErr, []] }
-    Value entryOff = natLabelOff(s, "_start")
-    Value text = natFinish(s)
-
     // The rodata patch list is what makes the linker resolve the immediates AND
     // give each one a DIR64 entry. Passing an empty list is the Step 9b defect
     // this slice inherits: the immediates keep the preferred base on a rebasing
-    // host and the print silently loses its newline.
+    // host and the print silently loses its newline. These are computed BEFORE
+    // the KOBJ branch now: an object cannot bake an absolute address because its
+    // position in the final image is not known until link time, so it carries
+    // the lists in its trailing metadata section instead.
     int rp = natFlatPairs(natStRodataPos(s), natStRodataOff(s))
     int ap = natFlatPairs(natStAbsPos(s), natStAbsIdx(s))
     int ip = natFlatPairs(natStIatPos(s), natStIatIdx(s))
@@ -8205,6 +8300,26 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc) {
     Value heap = []
     if (arenaLen > 0) { heap = natNativeArenaBytes0(arenaLen) }
     int hp = natFlatPairs(natStHeapPos(s), natStHeapOff(s))
+
+    // v1.2.42: KOBJ output mode - handle before natFinish so modules can emit
+    // unresolved rel32s as PCREL32 relocations instead of baking them in.
+    // natKOBJObjectMeta attaches the rodata/arena bytes and all four absolute
+    // patch lists as trailing metadata; `kcc link` reads them and hands them to
+    // natPELink/natELFLink, so a linked image gets real rodata and DIR64
+    // relocations instead of zeroed pointers.
+    if (wantKOBJ == 1) {
+        // Programs check rel32 targets; modules defer cross-module references
+        // to the linker. natKOBJObject refuses absolute patches for a module by
+        // name, which is the honest boundary for separate compilation today.
+        int checkRefs = hasMain
+        return natKOBJObjectMeta(s, checkRefs, [ro[0], heap, rp, ip, ap, hp])
+    }
+
+    // Programs: resolve all rel32s via natFinish
+    string encErr = natEncodeError(s)
+    if (encErr != "") { return [encErr, []] }
+    Value entryOff = natLabelOff(s, "_start")
+    Value text = natFinish(s)
 
     if (targetOS == natOSWindows()) {
         // The PE entry follows the same rule as ELF and Mach-O: it is the
@@ -8773,33 +8888,65 @@ func natNativeConcatSites(stmts, plan) {
 }
 
 // natNativePushCount counts push() call sites in a statement list, recursively
-// into let-values, print-arguments and returns.
+// into let-values, print-arguments, returns and loop bodies.
 //
-// The walk is TOP-LEVEL only, and that is sound rather than convenient: each
-// counted site must execute at most once for the arena bound below to hold. A
-// push inside a LOOP is refused by natNativeScanLoopArena before any image is
-// produced (NAT-LOOP), and a push inside a non-loop nested body is refused by
-// the int-only body rule, because a builtin call is not an integer expression
-// there. So no reachable push site is missed by this walk. The comment here
-// used to say "a push inside a loop is not possible because the driver refuses
-// loops", which stopped being true when NAT-LOOP landed.
+// Loop bodies are counted now that a push inside a loop is supported with a
+// bounded arena: natNativeArenaBytes multiplies the per-site bound by
+// natNativeLoopPushMultiplier, and the allocator traps loudly if the program
+// exceeds it. A push inside a non-loop nested body is still refused by the
+// int-only body rule.
 func natNativePushCount(stmts) {
     int n = 0
     int i = 0
     while (i < len(stmts)) {
         Value st = stmts[i]
-        if (nodeType(st) == NODE_PRINT()) {
+        int k = nodeType(st)
+        if (k == NODE_PRINT()) {
             n = n + natNativePushIn(printVal(st))
         }
         if (natNativeIsDecl(st)) {
             n = n + natNativePushIn(natNativeDeclValue(st))
         }
-        if (nodeType(st) == NODE_RETURN()) {
+        if (k == NODE_RETURN()) {
             n = n + natNativePushIn(retVal(st))
+        }
+        if (k == NODE_EXPR_STMT()) {
+            n = n + natNativePushIn(exprStmtExpr(st))
+        }
+        if (k == NODE_WHILE()) {
+            n = n + natNativePushCount(whileBody(st))
+        }
+        if (k == NODE_FOR()) {
+            n = n + natNativePushCount(forBody(st))
+        }
+        if (k == NODE_FOR_IN()) {
+            n = n + natNativePushCount(forInBody(st))
         }
         i = i + 1
     }
     return n
+}
+
+// natNativeLoopPushMultiplier returns the conservative number of executions
+// allowed for a push site that sits inside a loop. The value is deliberately
+// fixed: deriving an exact trip count from loop conditions would require
+// interprocedural range analysis, and a wrong exact count would be a silent
+// miscompile. Exhaustion is reported by the allocator's Int3 instead.
+func natNativeLoopPushMultiplier(stmts) {
+    int i = 0
+    while (i < len(stmts)) {
+        Value st = stmts[i]
+        int k = nodeType(st)
+        if (k == NODE_WHILE() || k == NODE_FOR() || k == NODE_FOR_IN()) {
+            Value body = whileBody(st)
+            if (k == NODE_FOR()) { body = forBody(st) }
+            if (k == NODE_FOR_IN()) { body = forInBody(st) }
+            if (natNativePushCount(body) > 0) { return 64 }
+            if (natNativeLoopPushMultiplier(body) > 1) { return 64 }
+        }
+        i = i + 1
+    }
+    return 1
 }
 
 func natNativePushIn(e) {
@@ -8886,15 +9033,14 @@ func natNativeProgramArenaBytes(body, mainPlan, fns, tbl, useRegAlloc) {
 func natNativeArenaBytes(stmts, plan) {
     int pushSites = natNativePushCount(stmts)
     if (pushSites > 0) {
-        // Arena bound for pushes: site i sees at most (largest literal length + i)
-        // elements. That bound rests on EACH SITE RUNNING AT MOST ONCE, which is
-        // why natNativeScanLoopArena refuses a push inside a loop, and why
-        // natNativePushCount only has to walk the top level: a push in a nested
-        // non-loop body is refused there by the int-only body rule, and a push in
-        // a loop is refused by the arena gate. (This comment used to say "the
-        // driver refuses loops" -- true before NAT-LOOP, false since.)
-        // Simplified: pushSites * (pushSites + 1) * 8, floored at 1024.
-        int pushBytes = pushSites * (pushSites + 1) * 8
+        // Arena bound for pushes. A site running M times grows the array by one
+        // element each time, so its cumulative allocation is M*(M+1)/2 units of
+        // 8 bytes. M is 1 for straight-line code and the conservative loop
+        // multiplier when the site is inside a loop. The allocator still traps
+        // on exhaustion, so a program exceeding the bound cannot silently
+        // produce a wrong answer.
+        int m = natNativeLoopPushMultiplier(stmts)
+        int pushBytes = pushSites * m * (m + 1) * 4
         if (pushBytes < natArenaMinSize()) { pushBytes = natArenaMinSize() }
         return pushBytes + natArenaHeaderLen()
     }

@@ -116,6 +116,25 @@ hint (exit 6).
 All three targets are kcc-owned: ``kccNativeOwnedTargets`` has no member
 left to refuse, and nothing refuses with ``error[K116]`` any more.
 
+Separate compilation (v1.2.42)
+------------------------------
+
+``kcc build <file.kark> --target native-* --kobj`` emits a relocatable KOBJ
+object for ONE translation unit; sibling files are not assembled into it and
+``main`` is not required. ``kcc link <obj1.kobj> [obj2.kobj ...] -o <output>``
+links those objects: cross-object symbols resolve through one global table,
+relocations are applied, and the PE or ELF container is written by kcc with
+no gcc, C23 or Go backend. Mach-O linking is explicitly refused because the
+flat linker does not yet derive PIE rebase opcodes. Link refusals exit
+non-zero and write no image.
+
+``karkain build --incremental --target native-*`` (kcc engine) compiles each
+project unit into a content-addressed KOBJ in the incremental cache directory
+and links the objects with kcc. Changed units are rebuilt, unchanged units are
+replayed, and a corrupt cache entry is invalidated. ``--engine go`` keeps its
+historical refusal for native targets; the split is per module, not per
+function.
+
 Networking capability (v1.2.10 platform decision)
 -------------------------------------------------
 

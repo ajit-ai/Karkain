@@ -253,6 +253,13 @@ jobs:
         if: needs.changes.outputs.native == 'true'
         run: go test ./pkg/cli/ -run 'TestPhaseV1239_' -count=1 -timeout 30m
 
+      # v1.2.40: the production build/run path consumes KIR. Explicit test
+      # names keep this gate separate from the v1.2.42 KOBJ gate, whose file
+      # uses the same V1242 prefix.
+      - name: Run v1.2.40 KIR production-input gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseV1242_ProductionBuildConsumesKIR|TestPhaseV1242_CLIRunConsumesKIR|TestPhaseV1242_DecodeRefusalIsLoud' -count=1 -timeout 20m
+
       # W08: Go tests migrated into .kark must run through the C-free native
       # backend, and a failing .kark test must be reported as FAIL.
       - name: Run W08 native .kark test migration gate
@@ -278,10 +285,25 @@ jobs:
         if: needs.changes.outputs.native == 'true'
         run: go test ./pkg/cli/ -run 'TestPhaseV1241M_' -count=1 -timeout 20m
 
+      # v1.2.41 final slice: the object cache and build-path wiring. Its own
+      # step so a reuse/invalidation regression cannot hide behind the flat
+      # linker gates; the Go side orchestrates, kcc builds and links.
+      - name: Run v1.2.41 incremental object cache gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseV1241Inc_' -count=1 -timeout 30m
+
       # Corrective: SIG_DFL/SIG_IGN were inverted in native signal lowering.
       - name: Run native signal handler corrective gate
         if: needs.changes.outputs.native == 'true'
         run: go test ./pkg/cli/ -run 'TestPhaseV1242_' -count=1 -timeout 20m
+
+      # v1.2.42 continuation: separate compilation into KOBJ modules and a
+      # multi-object native link. Its own step so a linker regression cannot
+      # hide behind the object-writer or flat-link gates; the Go side is a test
+      # oracle only, no gcc and no Go backend in the link path.
+      - name: Run v1.2.42 multi-module KOBJ link gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseV1243_' -count=1 -timeout 30m
 
       - name: Native arithmetic execution check
         if: needs.changes.outputs.native == 'true'
@@ -716,6 +738,11 @@ jobs:
       - name: Run KIRBackend KIR-driven native subset gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1239_' -count=1 -timeout 30m
 
+      # v1.2.40: production build/run consume KIR; named explicitly so the
+      # gate cannot hide behind the broad V1242 pattern or the KOBJ gate.
+      - name: Run v1.2.40 KIR production-input gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1242_ProductionBuildConsumesKIR|TestPhaseV1242_CLIRunConsumesKIR|TestPhaseV1242_DecodeRefusalIsLoud' -count=1 -timeout 20m
+
       - name: Run W08 native .kark test migration gate
         run: go test ./pkg/cli/ -run 'TestPhaseW08_' -count=1 -timeout 20m
 
@@ -724,6 +751,11 @@ jobs:
 
       - name: Run native signal handler corrective gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1242_' -count=1 -timeout 20m
+
+      # v1.2.42 continuation: the KOBJ multi-module link gate. Named
+      # explicitly rather than hidden inside the V1241/V1242 steps.
+      - name: Run v1.2.42 multi-module KOBJ link gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1243_' -count=1 -timeout 30m
 
       # A1: kcc writes and runs a native image itself. Direct kcc invocation
       # plus PATH shims; the legacy path is the non-empty positive control.

@@ -1,5 +1,5 @@
 // ============================================================
-// KIR v1 text -> native backend input (v1.2.39, initial subset).
+// KIR v1 text -> native backend input (v1.2.39, expanded v1.2.42).
 //
 // This is the decoder that makes KIR the INPUT of the C-free native
 // backend. It consumes the exact text kirEmit produces; it never
@@ -8,11 +8,18 @@
 // is no second lowering pass and no parallel AST compiler.
 //
 // Supported subset (positive gates in phase_v1239_kirbackend_test.go):
-//   let/var of an int, int literals and expressions, print, return,
-//   if/else, while, C-style for, break/continue, direct calls,
-//   array literals and integer indexing.
+//   let/var bindings, int and FLOAT literals and expressions, print,
+//   return, if/else, while, C-style for, for-in, break/continue,
+//   direct calls, array literals and integer indexing, string literals
+//   and operations, record declarations/literals/field access, string
+//   slices and map literals.
 // Everything else is refused by name with error[K139]; it is NEVER
 // silently handed to the C23 backend.
+//
+// Imports are refused when a RAW source file is handed to `native-kir`.
+// The production build path feeds the decoder the OUTPUT of
+// assembleProject, which strips module imports before emitting KIR,
+// so the two paths see the same self-contained source.
 // ============================================================
 
 func nkError(msg) {
@@ -197,6 +204,42 @@ func nkStmt(lines, i, stop, depth) {
         if (bodyRes[2] != "") { return [bodyRes[0], bodyRes[1], bodyRes[2]] }
         return [makeFor(initNode, condNode, postNode, bodyRes[0], ln), bodyRes[1], ""]
     }
+    if (first == "forin") {
+        // KIR renders "forin <var> in <expr>". The variable is a bare
+        // name; the iterator is a normal KIR expression.
+        string rest = trim(substr(head, 5, len(head) - 5))
+        int ip = indexOf(rest, " in ")
+        if (ip < 0) { return [makeIntLit("0", ln), i + 1, "malformed for-in statement"] }
+        string varName = trim(substr(rest, 0, ip))
+        string iterText = trim(substr(rest, ip + 4, len(rest) - ip - 4))
+        Value iv = nkParseText(iterText, ln)
+        if (iv[2] != "") { return [iv[0], i + 1, iv[2]] }
+        Value bodyRes = nkStmts(lines, i + 1, stop, depth + 1)
+        if (bodyRes[2] != "") { return [bodyRes[0], bodyRes[1], bodyRes[2]] }
+        return [makeForIn(varName, iv[0], bodyRes[0], ln), bodyRes[1], ""]
+    }
+    if (first == "struct") {
+        // KIR renders "struct Name (f1:type, f2:type)". The compiler's
+        // own parser stores field specs as "name:type" strings, and the
+        // native record table reads exactly that shape.
+        string rest = trim(substr(head, 6, len(head) - 6))
+        int lp = indexOf(rest, "(")
+        if (lp < 0) { return [makeIntLit("0", ln), i + 1, "malformed struct declaration"] }
+        string name = trim(substr(rest, 0, lp))
+        // KIR closes the field list at the END of the head; hasSuffix is
+        // the same builtin the driver uses for import lines (no lastIndexOf
+        // exists in this language).
+        if (hasSuffix(rest, ")") == 0) { return [makeIntLit("0", ln), i + 1, "malformed struct declaration"] }
+        int rp = len(rest) - 1
+        if (rp <= lp) { return [makeIntLit("0", ln), i + 1, "malformed struct declaration"] }
+        string inside = trim(substr(rest, lp + 1, rp - lp - 1))
+        return [makeStructDecl(name, nkSplitComma(inside), ln), i + 1, ""]
+    }
+    if (first == "block") {
+        Value br = nkStmts(lines, i + 1, stop, depth + 1)
+        if (br[2] != "") { return [br[0], br[1], br[2]] }
+        return [makeBlock(br[0]), br[1], ""]
+    }
     if (first == "break") { return [makeBreak(ln), i + 1, ""] }
     if (first == "continue") { return [makeContinue(ln), i + 1, ""] }
     if (substr(head, 0, 1) == "(") {
@@ -254,6 +297,33 @@ func nkSplitComma(text) {
     }
     out = appendArray(out, trim(substr(s, start, len(s) - start)))
     return out
+}
+
+// nkOne wraps one already-extracted token as a parseable token list.
+func nkOne(tok) {
+    Value one = []
+    return appendArray(one, tok)
+}
+
+// nkSplitKV splits one KIR "key=value" entry at its FIRST '=' outside a
+// quoted string. Values in this subset are literals, so the entry is one
+// token; a multi-token RHS is refused rather than silently truncated.
+func nkSplitKV(tok) {
+    int n = len(tok)
+    int quoted = 0
+    int i = 0
+    while (i < n) {
+        string c = substr(tok, i, 1)
+        if (c == "\"") { quoted = quoted + 1; i = i + 1; continue }
+        if (c == "=" && (quoted % 2) == 0) {
+            string k = substr(tok, 0, i)
+            string v = substr(tok, i + 1, n - i - 1)
+            if (k == "" || v == "") { return ["", "", "empty entry in KIR literal"] }
+            return [k, v, ""]
+        }
+        i = i + 1
+    }
+    return ["", "", "missing '=' in KIR literal entry"]
 }
 
 // ---------------- S-expression expression decoder ----------------
@@ -338,6 +408,81 @@ func nkParseExpr(toks, pos, line) {
         // expression-level lines instead of reconstructing them here.
         return [makeIndex(a[0], b[0], line + 1), b[1] + 1, ""]
     }
+    if (op == "member") {
+        // KIR renders "(member <object> <field>)"; the compiler's own AST
+        // stores a dot node as [NODE_DOT, left, right, line].
+        Value obj = nkParseExpr(toks, p, line)
+        if (obj[2] != "") { return [obj[0], obj[1], obj[2]] }
+        int q = obj[1]
+        if (q >= len(toks) || toks[q] == ")") {
+            return [makeIntLit("0", line), q, "member without a field"]
+        }
+        // q is the FIELD token; the ')' after it is this expression's,
+        // so consume both (the caller's parse loop expects the next token
+        // after the whole S-expression).
+        return [makeDot(obj[0], toks[q], line), q + 2, ""]
+    }
+    if (op == "slice") {
+        // "(slice <left> <start> <end>)"; an omitted bound is "_" in KIR
+        // and an empty node in the AST.
+        Value l = nkParseExpr(toks, p, line)
+        if (l[2] != "") { return [l[0], l[1], l[2]] }
+        int q = l[1]
+        Value st = []
+        if (q < len(toks) && toks[q] != ")" && toks[q] != "_") {
+            Value sv = nkParseExpr(toks, q, line)
+            if (sv[2] != "") { return [sv[0], sv[1], sv[2]] }
+            st = sv[0]
+            q = sv[1]
+        } else if (q < len(toks) && toks[q] == "_") { q = q + 1 }
+        Value en = []
+        if (q < len(toks) && toks[q] != ")" && toks[q] != "_") {
+            Value ev = nkParseExpr(toks, q, line)
+            if (ev[2] != "") { return [ev[0], ev[1], ev[2]] }
+            en = ev[0]
+            q = ev[1]
+        } else if (q < len(toks) && toks[q] == "_") { q = q + 1 }
+        if (q >= len(toks) || toks[q] != ")") {
+            return [makeIntLit("0", line), q, "malformed slice expression"]
+        }
+        return [makeSlice(l[0], st, en, line), q + 1, ""]
+    }
+    if (op == "map") {
+        // KIR renders each entry as "<key>=<value>" with no spaces.
+        Value keys = []
+        Value vals = []
+        int q = p
+        while (q < len(toks) && toks[q] != ")") {
+            Value kv = nkSplitKV(toks[q])
+            if (kv[2] != "") { return [makeIntLit("0", line), q, kv[2]] }
+            Value k = nkParseExpr(nkOne(kv[0]), 0, line)
+            if (k[2] != "") { return [k[0], q, k[2]] }
+            Value v = nkParseExpr(nkOne(kv[1]), 0, line)
+            if (v[2] != "") { return [v[0], q, v[2]] }
+            keys = appendArray(keys, k[0])
+            vals = appendArray(vals, v[0])
+            q = q + 1
+        }
+        if (q >= len(toks)) { return [makeIntLit("0", line), q, "unterminated map"] }
+        return [makeMapLit(keys, vals, line), q + 1, ""]
+    }
+    if (op == "struct") {
+        if (p >= len(toks)) { return [makeIntLit("0", line), p, "struct literal without a name"] }
+        string typeName = toks[p]
+        int q = p + 1
+        Value fields = []
+        while (q < len(toks) && toks[q] != ")") {
+            Value kv = nkSplitKV(toks[q])
+            if (kv[2] != "") { return [makeIntLit("0", line), q, kv[2]] }
+            Value v = nkParseExpr(nkOne(kv[1]), 0, line)
+            if (v[2] != "") { return [v[0], q, v[2]] }
+            Value f = makeBinary("=", makeIdent(kv[0], line, 0), v[0], line)
+            fields = appendArray(fields, f)
+            q = q + 1
+        }
+        if (q >= len(toks)) { return [makeIntLit("0", line), q, "unterminated struct literal"] }
+        return [makeStructLit(typeName, fields, line), q + 1, ""]
+    }
     if (nkIsBinaryOp(op) == 0 && op != "-") {
         return [makeIntLit("0", line), p, "unsupported expression operator '" + op + "'"]
     }
@@ -358,12 +503,42 @@ func nkParseExpr(toks, pos, line) {
     return [makeBinary(op, args2[0], args2[1], line), p + 1, ""]
 }
 
+// nkNumberKind returns 0 for a non-number, 1 for an integer and 2 for a
+// floating-point token. KIR echoes the source literal, so "1.5" and "1e3"
+// must become FloatLiteral nodes or the native driver would see an
+// identifier and try to resolve it as a variable.
+func nkNumberKind(tok) {
+    int n = len(tok)
+    if (n == 0) { return 0 }
+    int dots = 0
+    int digits = 0
+    int exponent = 0
+    int i = 0
+    while (i < n) {
+        string c = substr(tok, i, 1)
+        if (c == ".") { dots = dots + 1; i = i + 1; continue }
+        if (c == "e" || c == "E") { exponent = 1; i = i + 1; continue }
+        if (c == "-" || c == "+") {
+            if (i > 0 && substr(tok, i - 1, 1) != "e" && substr(tok, i - 1, 1) != "E") { return 0 }
+            i = i + 1
+            continue
+        }
+        if (contains("0123456789", c) == 1) { digits = digits + 1; i = i + 1; continue }
+        return 0
+    }
+    if (digits == 0 || dots > 1) { return 0 }
+    if (dots > 0 || exponent == 1) { return 2 }
+    return 1
+}
+
 func nkAtom(tok, line) {
     if (substr(tok, 0, 1) == "\"") {
         string inner = substr(tok, 1, len(tok) - 2)
         return makeStringLit(inner, line)
     }
-    if (kirIsDigits(tok) == 1) { return makeIntLit(tok, line) }
+    int num = nkNumberKind(tok)
+    if (num == 1) { return makeIntLit(tok, line) }
+    if (num == 2) { return makeFloatLit(tok, line) }
     if (tok == "true" || tok == "false") { return makeBoolLit(tok, line) }
     return makeIdent(tok, line, 0)
 }

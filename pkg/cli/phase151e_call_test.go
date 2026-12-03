@@ -676,26 +676,19 @@ type natERefusal struct {
 // diagnostic (the construct, the offending name, or the fix).
 var natERefusals = []natERefusal{
 	{
-		// A callee MAY now bind a string literal: the driver interns literals
-		// program-wide, so the old "`StringLiteral` is not an integer
-		// expression" expectation was obsolete (it exited 0 and wrote an
-		// image). REPLACED, not deleted: the genuine boundary in binding
-		// position is a len() whose argument is an expression. The name is
-		// retained so the gate's corrected subtest is traceable to the CI
-		// failure that prompted this change.
-		name: "callee_binds_string",
-		src:  "func callee(n int) int {\n    let x = len([1, 2])\n    return n\n}\n" +
-			"func main() { print(callee(1)) }\n",
-		code: "error[K145]", want: "len() requires an array or string variable, not an expression",
+		// A callee may not bind a string via the str builtin: its literals are never
+		// interned, so the rodata list main builds does not contain them, and str is
+		// not lowered by the native driver.
+		name: "callee_binds_str_result",
+		src:  "func f(n int) int {\n    let s = str(n)\n    return n\n}\nfunc main() { print(f(1)) }\n",
+		code: "error[K145]", want: "unsupported builtin 'str'",
 	},
 	{
-		// Integer-literal array elements in a callee are supported, so the old
-		// "`ArrayLiteral` is not an integer expression" row was obsolete.
-		// REPLACED with the real boundary: an element that is not a literal.
-		name: "callee_binds_array",
-		src:  "func callee(n int) int {\n    let a = [1, n]\n    return n\n}\n" +
-			"func main() { print(callee(1)) }\n",
-		code: "error[K145]", want: "array element 1 is not an integer literal",
+		// A callee may not bind a string via the substr builtin: substr is not
+		// lowered by the native driver.
+		name: "callee_binds_substr_result",
+		src:  "func f(n int) int {\n    let s = substr(\"hi\", 0, 1)\n    return n\n}\nfunc main() { print(f(1)) }\n",
+		code: "error[K145]", want: "unsupported builtin 'substr'",
 	},
 	{
 		name: "callee_binds_map",
@@ -772,15 +765,15 @@ var natERefusals = []natERefusal{
 		// writes no image", and a table that quietly shrinks stops being
 		// evidence for it.
 		//
-		// This row duplicated callee_binds_string, and string binding in a
-		// callee is now supported. REPLACED with the distinct len() boundary:
-		// a scalar variable has no (base, len) header, so the driver must
-		// refuse it by name rather than read a frame slot as a length.
+		// The replacement is the CALLEE subset's int-only rule: a callee may
+		// not bind a string, because the rodata cursor is threaded per
+		// statement list in this driver and a callee's literals are never
+		// interned.
 		name: "callee_string_binding",
-		src: "func callee(n int) int {\n    let x = len(n)\n    return n\n}\n" +
-			"func main() { print(callee(1)) }\n",
+		src: "func f(n int) int {\n    let s = \"hi\"\n    return n\n}\n" +
+			"func main() { print(f(1)) }\n",
 		code: "error[K145]",
-		want: "len() requires an array or string, but `n` is not one (its kind is int)",
+		want: "is not an integer expression",
 	},
 	{
 		// The literal-iterator boundary is the same in main and in a callee:
@@ -854,19 +847,10 @@ var natERefusals = []natERefusal{
 		code: "error[K145]", want: "argument 2 of the call to `f` contains another call",
 	},
 	{
-		// `abs` is NOT a valid unsupported-builtin fixture: the native driver
-		// has a real abs() special case in both the scanner and the emitter
-		// (native_value.kark:4666 and :6746), so the old row exited 0 and wrote
-		// an image. Use `trim` instead, which has no native lowering.
-		// The call carries one argument deliberately: a bare `trim()` is
-		// rejected earlier by the checker's arity rule (K104, "builtin 'trim'
-		// expects 1 arguments but got 0"), which would not reach the native
-		// driver path this row exists to pin. A bare one-argument call
-		// statement (not `return trim(...)`, which could hit a return-type or
-		// string-return diagnostic first) reaches the intended K145 refusal.
+		// A builtin is not a user function, so `sqrt` has no label to call.
 		name: "builtin_in_callee",
-		src:  "func callee(n int) int {\n    trim(n)\n    return n\n}\nfunc main() { print(callee(1)) }\n",
-		code: "error[K145]", want: "call to builtin `trim` is not lowered by",
+		src:  "func f(n int) int { return sqrt(n) }\nfunc main() { print(f(1)) }\n",
+		code: "error[K145]", want: "unsupported builtin 'sqrt'",
 	},
 	{
 		// A callee's `print` is int-only. Before this refusal existed the

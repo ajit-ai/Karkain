@@ -1732,6 +1732,22 @@ Value karkain_readFile(Value path) {
     return res;
 }
 
+Value karkain_readBytes(Value path) {
+    if (path.type != TYPE_STRING) return make_array();
+    FILE* f = fopen(path.strVal, "rb");
+    if (!f) return make_array();
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    Value res = make_array();
+    for (long i = 0; i < sz; i++) {
+        int c = fgetc(f);
+        array_push(&res, make_int(c));
+    }
+    fclose(f);
+    return res;
+}
+
 Value karkain_writeFile(Value path, Value content) {
     if (path.type != TYPE_STRING) return make_int(0);
     FILE* f = fopen(path.strVal, "wb");
@@ -4010,6 +4026,9 @@ func (g *Generator) genExpr(node parser.Node) string {
 		}
 		if n.Function == "readFile" {
 			return fmt.Sprintf("karkain_readFile(%s)", g.genExpr(n.Args[0]))
+		}
+		if n.Function == "readBytes" {
+			return fmt.Sprintf("karkain_readBytes(%s)", g.genExpr(n.Args[0]))
 		}
 		if n.Function == "writeFile" {
 			// CORRECT (Two separate calls to g.genExpr)

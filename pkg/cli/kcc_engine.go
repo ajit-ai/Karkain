@@ -16,6 +16,7 @@ import (
 
 	"karkain/pkg/codegen"
 	"karkain/pkg/pm"
+	"karkain/pkg/stdlibpath"
 )
 
 // winsockLibFlag returns "-lws2_32" on Windows hosts so native programs linking
@@ -450,6 +451,42 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 		return CommandResult{ExitCode: ExitCompile, Message: chkOut}
 	}
 
+	// v1.2.x: native-first build. When no explicit --target was given (cfg.Target
+	// is "native", "" or "c23"), resolve to the host's native target and ask kcc
+	// to emit a C-free image first. Only if kcc refuses (K145, a construct it
+	// cannot lower yet) do we fall back to the historical C23/gcc path. An
+	// explicit --target c23 skips the native attempt entirely.
+	effectiveTarget := cfg.Target
+	nativeFirst := false
+	implicitTarget := false
+	switch effectiveTarget {
+	case "", "native":
+		effectiveTarget = NativeHostTarget()
+		nativeFirst = true
+		implicitTarget = true
+	case "c23":
+		nativeFirst = false
+	default:
+		if IsNativeTarget(effectiveTarget) {
+			nativeFirst = true
+		}
+	}
+
+	if nativeFirst {
+		cfg.Target = effectiveTarget
+		res := KCCNativeBuildCommand(file, outputPath, cfg, verbose)
+		declined := res.ExitCode == ExitCompile || res.ExitCode == ExitEnv
+		if declined && strings.Contains(res.Message, "K145") && implicitTarget {
+			// Native was attempted first and explicitly declined this program.
+			// Disclose the switch on stderr even without --verbose: falling
+			// back silently would claim a backend that did not produce the image.
+			reason := strings.TrimSpace(strings.Split(res.Message, "\n")[0])
+			fmt.Fprintf(os.Stderr, "native backend declined; using c23 backend: %s\n", reason)
+		} else {
+			return res
+		}
+	}
+
 	out, code := runKCC(bin, "build", srcFile, "--target", "c23")
 	if code != 0 || !strings.Contains(out, "[ok]") {
 		return CommandResult{ExitCode: ExitCompile, Message: out}
@@ -564,22 +601,41 @@ func dirHasKark(dir string) bool {
 	return false
 }
 
-// findKarkainStdlib walks upward from startDir looking for the Karkain standard
-// library tree (a directory containing stdlib/string/string.kark). Returns ""
-// when no stdlib tree is an ancestor.
+// findKarkainStdlib resolves the standard-library tree through the shared
+// marker-gated policy. startDir is canonicalised by stdlibpath.Find, so a
+// relative entry path from a subdirectory finds the same library as an
+// absolute path, and installed/external projects can use KARKAIN_STDLIB or a
+// stdlib tree adjacent to the executable.
 func findKarkainStdlib(startDir string) string {
-	dir := startDir
-	for {
-		cand := filepath.Join(dir, "stdlib", "string", "string.kark")
-		if info, err := os.Stat(cand); err == nil && !info.IsDir() {
-			return filepath.Join(dir, "stdlib")
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return ""
-		}
-		dir = parent
+	return stdlibpath.Find(startDir)
+}
+
+// stageStdlibModules mirrors every canonical stdlib module into the sandbox's
+// lib/ directory so the self-hosted assembler resolves std.* imports from the
+// same tree the Go front end used. It is a no-op when no stdlib is findable;
+// the module resolver then reports the missing module by name.
+func stageStdlibModules(sandbox, startDir string) error {
+	root := findKarkainStdlib(startDir)
+	if root == "" {
+		return nil
 	}
+	subs, err := os.ReadDir(root)
+	if err != nil {
+		return err
+	}
+	for _, sub := range subs {
+		if !sub.IsDir() {
+			continue
+		}
+		name := sub.Name()
+		if _, serr := os.Stat(filepath.Join(root, name, name+".kark")); serr != nil {
+			continue
+		}
+		if err := copyKarkDir(filepath.Join(root, name), filepath.Join(sandbox, "lib", name)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // copyFileContents copies a file's bytes to dstPath.
@@ -698,21 +754,8 @@ func kccMirrorFlat(targetFile, sandbox string) (string, error) {
 			}
 		}
 	}
-	if sb := findKarkainStdlib(dir); sb != "" {
-		subs, rerr := os.ReadDir(sb)
-		if rerr == nil {
-			for _, sub := range subs {
-				if !sub.IsDir() {
-					continue
-				}
-				subName := sub.Name()
-				if _, serr := os.Stat(filepath.Join(sb, subName, subName+".kark")); serr == nil {
-					if err := copyKarkDir(filepath.Join(sb, subName), filepath.Join(sandbox, "lib", subName)); err != nil {
-						return "", err
-					}
-				}
-			}
-		}
+	if err := stageStdlibModules(sandbox, dir); err != nil {
+		return "", err
 	}
 	return stagedRoot, nil
 }
@@ -772,6 +815,12 @@ func kccMirrorProject(projectDir, rootFile, sandbox string) (string, error) {
 		return copyFileContents(path, dst)
 	})
 	if err != nil {
+		return "", err
+	}
+	// Manifest projects also need the standard library inside the sandbox:
+	// the self-hosted assembler resolves std.* from <sandbox>/lib, and an
+	// external project has no stdlib/ ancestor of its own.
+	if err := stageStdlibModules(sandbox, projectDir); err != nil {
 		return "", err
 	}
 	rel, err := filepath.Rel(anchor, rootFile)

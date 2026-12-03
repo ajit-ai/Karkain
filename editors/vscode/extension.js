@@ -172,16 +172,21 @@ function activate(context) {
     vscode.languages.registerDocumentFormattingEditProvider('karkain', {
       async provideDocumentFormattingEdits(document) {
         const { execFile } = require('child_process');
+        const fs = require('fs');
         const path = document.uri.fsPath;
-        const formatted = await new Promise((resolve) => {
-          execFile(compilerPath(), ['fmt', path], { encoding: 'utf8' }, (err, stdout) => {
-            resolve(stdout ? String(stdout) : null);
+        // `karkain fmt` rewrites the file in place and prints only a status
+        // line ("formatted."). The document must be replaced with the file's
+        // new contents, never with that status text.
+        const ok = await new Promise((resolve) => {
+          execFile(compilerPath(), ['fmt', path], { encoding: 'utf8' }, (err) => {
+            resolve(!err);
           });
         });
-        if (formatted === null) {
+        if (!ok) {
           vscode.window.showErrorMessage('Karkain: formatter failed. Is `karkain` on PATH?');
           return null;
         }
+        const formatted = await fs.promises.readFile(path, 'utf8');
         return [vscode.TextEdit.replace(
           new vscode.Range(
             document.positionAt(0),

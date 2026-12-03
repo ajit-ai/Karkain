@@ -136,10 +136,13 @@ func BuildCommandIncremental(targetFile, outputPath string, cfg codegen.Config, 
 	//    (offset+type relocations against symbol boundaries), which is a
 	//    separate, larger piece of work than this flag.
 	//
-	// So the honest answer is a loud refusal naming the target, never a
-	// silent fallback to the C pipeline. The text is gated by
-	// TestPhase150D_IncrementalRefused; if emission ever gets slow enough to
-	// matter, the benchmark is what says so first.
+	// v1.2.41 final slice: KOBJ v1 now supplies the offset+type relocation
+	// model that this refusal said was missing, so a MODULE-level split is
+	// sound. The native path compiles each unit to a cached .kobj via kcc and
+	// links them with kcc; no gcc, C23 or Go linker produces the image.
+	// A per-FUNCTION split is still not sound -- `unitFiles()` enumerates
+	// modules, never functions -- and a whole-image cache is still not worth
+	// its lookup cost for the non-incremental path.
 	if IsNativeTarget(cfg.Target) {
 		return CommandResult{ExitCode: ExitUsage, Message: fmt.Sprintf(
 			"karkain build --incremental does not support --target %s: the C-free native backend emits one monolithic image in tens of microseconds, and a per-function split is not sound without a relocation model; build without --incremental",
