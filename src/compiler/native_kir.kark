@@ -242,6 +242,43 @@ func nkStmt(lines, i, stop, depth) {
     }
     if (first == "break") { return [makeBreak(ln), i + 1, ""] }
     if (first == "continue") { return [makeContinue(ln), i + 1, ""] }
+    if (first == "else") {
+        // else if / else: handle chained conditionals at the same depth.
+        string rest = trim(substr(head, 4, len(head) - 4))
+        if (nkFirstWord(rest) == "if") {
+            // else if - parse condition and body, then chain any further else if/else
+            string cond = trim(substr(rest, 2, len(rest) - 2))
+            Value ev = nkParseText(cond, ln)
+            if (ev[2] != "") { return [ev[0], i + 1, ev[2]] }
+            int k = i + 1
+            while (k < stop && nkDepth(lines[k]) != depth) { k = k + 1 }
+            Value bodyRes = nkStmts(lines, i + 1, k, depth + 1)
+            if (bodyRes[2] != "") { return [bodyRes[0], bodyRes[1], bodyRes[2]] }
+            Value alt = []
+            int next = bodyRes[1]
+            if (k < stop) {
+                string hk2 = nkHead(lines[k])
+                string fk2 = nkFirstWord(hk2)
+                if (fk2 == "else") {
+                    string rest2 = trim(substr(hk2, 4, len(hk2) - 4))
+                    if (nkFirstWord(rest2) == "if") {
+                        Value ar = nkStmt(lines, k, stop, depth)
+                        if (ar[2] != "") { return [ar[0], ar[1], ar[2]] }
+                        alt = ar[0]
+                        next = ar[1]
+                    } else {
+                        Value ar = nkStmts(lines, k + 1, stop, depth + 1)
+                        if (ar[2] != "") { return [ar[0], ar[1], ar[2]] }
+                        alt = ar[0]
+                        next = ar[1]
+                    }
+                }
+            }
+            return [makeIf(ev[0], bodyRes[0], alt, ln), next, ""]
+        } else {
+            return [makeIntLit("0", ln), i + 1, ""]
+        }
+    }
     if (substr(head, 0, 1) == "(") {
         Value ev = nkParseText(head, ln)
         if (ev[2] != "") { return [ev[0], i + 1, ev[2]] }
