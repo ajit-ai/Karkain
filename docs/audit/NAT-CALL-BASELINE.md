@@ -437,3 +437,74 @@ capability; it is a gate aligning with a checker rule that shipped in an
 earlier increment on a different branch. The refusal *table shrinking* case
 this section warned about did not occur — the rows are still there, with a
 different expected code.
+
+---
+
+## 9. Corrective change (CI run #983): four obsolete refusal fixtures
+
+**Status: COMPLETE.** A `main`-branch CI run reported four failing subtests in
+`TestPhaseNATCall_RefusalsAreByName`. Each was reproduced on the current
+checkout before anything was changed: all four exited **0** and wrote a
+**3584-byte PE image** where the gate expects exit 3, `error[K145]`, a named
+construct and no image. This was a gate defect, not a compiler regression:
+later native capabilities had made the four programs valid.
+
+### 9.1 Which capabilities superseded the old expectations
+
+| Fixture | Old expectation | Superseding capability (measured in this checkout) |
+|---|---|---|
+| `callee_binds_string` | `` `StringLiteral` is not an integer expression `` | Program-wide literal interning: a callee may bind a string literal |
+| `callee_binds_array` | `` `ArrayLiteral` is not an integer expression `` | Integer-literal array elements are lowered in callees |
+| `callee_string_binding` | `` is not an integer expression `` (a duplicate of the above) | Same string-binding support |
+| `builtin_in_callee` | `` call to builtin `abs` is not lowered by the native driver `` | `abs` has a real native special case in the scanner (`native_value.kark:4666`) and the emitter (`:6746`) |
+
+Section 4 item 1 ("callee body using a non-int kind") is therefore no longer a
+true statement of the driver's subset for strings or integer-literal arrays;
+it is superseded by the capabilities above. Its `len()`, map, record and float
+boundaries remain real and are still pinned by other rows.
+
+### 9.2 Why `abs` is not a valid unsupported-builtin fixture
+
+`abs` is lowered natively in both passes, so using it as a "not lowered"
+fixture makes the program succeed. `trim` has no native lowering and is used
+instead. A bare `trim()` is also invalid for this row: the checker's arity
+rule fires first with `error[K104] builtin 'trim' expects 1 arguments but got
+0`, which never reaches the driver path the row pins. The replacement uses a
+one-argument bare statement `trim(n)`; `return trim(...)` is avoided because
+a return-type or string-return diagnostic could fire before the intended
+unsupported-builtin refusal.
+
+### 9.3 New negative cases and their verified diagnostics
+
+All sources use this checkout's declaration syntax (`func callee(n int) int`,
+`func main() { ... }`). The task's suggested `fn main() -> int` form is not
+accepted by this compiler and produced the unrelated `no func main` refusal;
+it was adjusted so each case reaches the exact intended driver path.
+
+| Fixture | New source construct | Expected `error[K145]` substring | Measured |
+|---|---|---|---|
+| `callee_binds_string` | `let x = len([1, 2])` in the callee | `len() requires an array or string variable, not an expression` | exit 3, no image, K145, provenance present |
+| `callee_binds_array` | `let a = [1, n]` in the callee | `array element 1 is not an integer literal` | exit 3, no image, K145, provenance present |
+| `callee_string_binding` | `let x = len(n)` in the callee | `` len() requires an array or string, but `n` is not one (its kind is int) `` | exit 3, no image, K145, provenance present |
+| `builtin_in_callee` | bare `trim(n)` statement in the callee | `` call to builtin `trim` is not lowered by `` | exit 3, no image, K145, provenance present |
+
+### 9.4 Continued guarantees of the negative gate
+
+The gate implementation was not touched. Every row still asserts all five
+properties: exit status exactly 3; **no image written**; the named diagnostic
+family (`error[K145]` here); a message naming the unsupported construct; and
+kcc provenance (the last is waived only for checker-layer `error[K1*]` rows).
+The pre-fix behaviour — exit 0 plus a written image — fails this gate, which is
+the evidence that the replacements are real negatives rather than relabelled
+successes. Rows were **replaced, never deleted, skipped or disabled**, and no
+diagnostic match was relaxed without the measured output above.
+
+### 9.5 Evidence
+
+* Reproduced the CI failure on `origin/main` (`b4ca745`) in an isolated
+  worktree: all four subtests exited 0 and wrote 3584-byte images.
+* After the correction, the four subtests individually: **4/4 PASS** in 5.55 s.
+* Full `TestPhaseNATCall_` gate and related native suites were then run; the
+  exact commands and results are recorded in the final evidence report.
+* No compiler source, KIR, KOBJ, incremental-compilation or linker behaviour
+  was changed. No `.kark` file was created, modified or deleted.
