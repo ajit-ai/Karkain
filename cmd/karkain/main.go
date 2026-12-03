@@ -741,6 +741,18 @@ func handlePackageCommand(args []string) int {
 		if containsFlag(rest, "--json") {
 			if containsFlag(rest, "--licenses") {
 				warnings := kpkg.CheckLicenses(projectDir)
+				if warnings == nil {
+					data, jerr := json.MarshalIndent(struct {
+						Status   string   `json:"status"`
+						Licenses []string `json:"license_warnings"`
+					}{Status: "not_implemented", Licenses: []string{}}, "", "  ")
+					if jerr != nil {
+						fmt.Fprintln(os.Stderr, "Error: json encoding failed")
+						return cli.ExitPackage
+					}
+					fmt.Println(string(data))
+					return cli.ExitPackage
+				}
 				data, jerr := json.MarshalIndent(struct {
 					Licenses []string `json:"license_warnings"`
 				}{Licenses: warnings}, "", "  ")
@@ -778,6 +790,10 @@ func handlePackageCommand(args []string) int {
 		if containsFlag(rest, "--licenses") {
 			fmt.Println("Checking license compatibility...")
 			warnings := kpkg.CheckLicenses(projectDir)
+			if warnings == nil {
+				fmt.Println("License compatibility checking is not implemented (no license database configured)")
+				return cli.ExitPackage
+			}
 			if len(warnings) == 0 {
 				fmt.Println("All licenses compatible")
 			} else {
@@ -2137,7 +2153,7 @@ func main() {
 				if cacheDir == "" {
 					cacheDir = cli.CacheDirFor(targetFile)
 				}
-				result = cli.BuildCommandIncremental(targetFile, outputPath, cfg, verbose, cacheDir)
+				result = cli.BuildCommandIncrementalKCC(targetFile, outputPath, cfg, verbose, cacheDir)
 			} else if cfg.Target == "native" || cfg.Target == "c23" {
 				result = cli.KCCBuildCommand(nil, targetFile, outputPath, cfg, verbose)
 			} else if cli.IsNativeTarget(cfg.Target) {

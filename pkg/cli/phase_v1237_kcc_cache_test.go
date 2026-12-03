@@ -132,6 +132,10 @@ func TestPhaseV1237_BuildCacheReusesByteIdenticalArtifact(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := mustConfig(t)
+	// The gate claims the "real kcc C23 path", but NewConfig() defaults to
+	// "native" (codegen.go:42), so it had been exercising the native cache
+	// while asserting a c23 cache note. Pin the target the comment names.
+	cfg.Target = "c23"
 	out1 := filepath.Join(dir, "first.exe")
 	out2 := filepath.Join(dir, "second.exe")
 

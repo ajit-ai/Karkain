@@ -107,6 +107,19 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "Built: $Exe" -ForegroundColor Green
 
+# ---- install standard library next to the binary ----
+# Module resolution is independent of the caller's working directory: it uses
+# KARKAIN_STDLIB when set, then ancestors of the entry file, then a stdlib/
+# tree beside the executable. Installing that tree here makes external projects
+# work without requiring an environment variable.
+$SrcStdlib = Join-Path $ProjectRoot "stdlib"
+$DstStdlib = Join-Path $BinDir "stdlib"
+if (Test-Path -LiteralPath $SrcStdlib) {
+    New-Item -ItemType Directory -Path $DstStdlib -Force | Out-Null
+    Copy-Item -Path (Join-Path $SrcStdlib '*') -Destination $DstStdlib -Recurse -Force
+    Write-Host "Installed standard library: $DstStdlib" -ForegroundColor Green
+}
+
 # ---- write version fingerprint ----
 $repoVersion = Get-Content (Join-Path $ProjectRoot "VERSION") -ErrorAction SilentlyContinue
 if (-not $repoVersion) { $repoVersion = "1.2.0" }

@@ -189,6 +189,18 @@ Stable stdlib modules
 
 Full stdlib reference: :doc:`/stdlib/index`.
 
+Stable module-resolution control
+================================
+
+``KARKAIN_STDLIB`` selects the standard-library root explicitly. When it is
+unset, both engines locate ``stdlib/`` by walking up from an absolute form of
+the entry source path, so a relative path such as ``.\05_frequency_count.kark``
+resolves the same modules as an absolute path. An installed layout may also
+place ``stdlib/`` beside the ``karkain`` executable; the installers do this.
+The canonical ``std.string`` module is the marker, so a demonstration
+``examples/stdlib`` directory cannot shadow the real library. Gate:
+``TestPhaseP0_ModuleResolutionReliability``.
+
 Stable kcc cache controls
 =========================
 
@@ -208,6 +220,32 @@ Stable file builtins
 ``fputs``), it does not stop at a NUL byte, so it can write a native image.
 It is registered on both engines; gate: ``TestPhaseA1_``. See
 ``docs/audit/A1-NATIVE-BUILD-RUN-BASELINE.md``.
+
+Stable separate-compilation commands
+====================================
+
+``kcc build <file.kark> --target native-* --kobj [--output <path>]`` emits a
+relocatable KOBJ v1 object instead of a container image. A KOBJ is ONE
+translation unit: sibling ``.kark`` files are not assembled into it, and a
+``main`` function is not required. Undefined calls become external symbols;
+the linker is the authority for whether they resolve.
+
+``karkain build --incremental --target native-*`` (kcc engine) compiles each
+project unit to a content-addressed KOBJ in the incremental cache directory
+and links the objects with kcc. An unchanged unit is replayed, a changed unit
+is rebuilt, and a corrupt cache entry is invalidated. No gcc, C23 or Go
+backend produces the object or the image. The Go engine keeps its historical
+"not supported with --incremental" refusal for native targets. Gate:
+``TestPhaseV1241Inc_``.
+
+``kcc link <obj1.kobj> [obj2.kobj ...] [-o <path>] [--target native-*]`` links
+those objects into a native executable. Symbols are resolved across all
+objects, PCREL32 and ADDR64 relocations are applied, and rodata/arena patch
+lists are handed to the normal PE or ELF container writer. No gcc, C23 or Go
+backend is involved. Windows and Linux executables are produced; Mach-O
+linking is refused explicitly (a PIE needs rebase opcodes). Refusals exit
+non-zero. Gate: ``TestPhaseV1243_``. See
+``docs/audit/V1.2.42-MULTIMODULE-KOBJ-LINK.md``.
 
 Stable OS/process control (C23 path)
 ====================================

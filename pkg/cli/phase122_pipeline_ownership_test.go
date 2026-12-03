@@ -444,8 +444,11 @@ func TestPhase122_PipelineOwnership(t *testing.T) {
 		// RE-PINNED after generalising the KOBJ linker to N objects:
 		// 22178 -> 22194 (+16), measured on the PR #98 CI check (Phase 122 job,
 		// 2026-12-01) (text=22194 verify=22194), never predicted. Historical chain kept.
-		if got := phase121Count(t, out, "[ok] kir text: "); got != 22194 {
-			t.Errorf("whole-tree kir text = %d lines, want 22194:\n%s", got, out)
+		// RE-PINNED after the v1.2.x KIR backend WIP landed: 22194 -> 22709
+		// (+515), measured on the PR #101 CI check (Phase 122 job,
+		// 2026-12-03) (text=22709 verify=22709), never predicted locally.
+		if got := phase121Count(t, out, "[ok] kir text: "); got != 22709 {
+			t.Errorf("whole-tree kir text = %d lines, want 22709:\n%s", got, out)
 		}
 		if tc, vc := phase121Count(t, out, "[ok] kir text: "), phase121Count(t, out, "[ok] kir verify: "); tc != vc {
 			t.Errorf("kir.kark count mismatch: %d vs %d\n%s", tc, vc, out)

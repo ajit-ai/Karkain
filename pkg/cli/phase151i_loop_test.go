@@ -237,6 +237,14 @@ var natICorpus = []struct {
 		wantHex:    "310a320a330a340a350a310a320a330a340a350a360a",
 		expectDiff: true,
 	},
+	{
+		// Bounded push() inside a loop. The arena is sized for the loop
+		// multiplier and the allocator traps loudly on exhaustion; this
+		// replaces the old refusal row for this construct.
+		name:    "push_in_loop_bounded",
+		src:     "func main() {\n    let a = []\n    let i = 0\n    while i < 5 {\n        push(a, i)\n        i = i + 1\n    }\n    print(len(a))\n}\n",
+		wantHex: "350a",
+	},
 }
 
 // natIRefusals is the refusal table. Every entry must be REFUSED by name: a
@@ -277,9 +285,13 @@ var natIRefusals = []struct {
 		want: "string concatenation inside a loop is not supported on the native target",
 	},
 	{
-		name: "push_in_loop",
-		src:  "func main() {\n    let a = [1, 2]\n    for (let i = 0; i < 3; i = i + 1) {\n        let b = push(a, 3)\n        print(b[0])\n    }\n}\n",
-		want: "push() inside a loop is not supported on the native target",
+		// push() inside a loop is now supported with a compile-time arena
+		// bound and a loud allocator trap on exhaustion. The refusal that
+		// used to live here is replaced by another still-refused allocator:
+		// string concatenation in a C-style for body.
+		name: "concat_in_for_body",
+		src:  "func main() {\n    for (let j = 0; j < 3; j = j + 1) {\n        print(\"a\" + \"b\")\n    }\n}\n",
+		want: "string concatenation inside a loop is not supported on the native target",
 	},
 	{
 		// A loop whose condition is not a comparison. The oracle's condition
@@ -612,6 +624,22 @@ func TestPhaseNATLoop_LinuxELFIsByteIdenticalToTheOracle(t *testing.T) {
 				t.Fatalf("kcc emitted an ELF the ORACLE's Parse rejects: %v", err)
 			}
 
+			// BOUNDARY: the Go native backend has no push() builtin, so a
+			// byte-identity comparison is impossible for this case. Assert the
+			// boundary by NAME instead of skipping it: kcc emits a valid ELF,
+			// the oracle refuses with its own diagnostic.
+			if c.name == "push_in_loop_bounded" {
+				goRes := nativeBuildWithEngine(t, karkain, c.src, NativeLinuxTarget, "go", c.name+"-go.elf")
+				if goRes.ExitCode == 0 || goRes.WroteImage {
+					t.Fatalf("expected the Go oracle to refuse push(), got exit %d and image %v:\n%s",
+						goRes.ExitCode, goRes.WroteImage, goRes.Output)
+				}
+				if !strings.Contains(goRes.Output, "undefined function 'push'") {
+					t.Fatalf("the Go refusal does not name push():\n%s", goRes.Output)
+				}
+				return
+			}
+
 			goRes := nativeBuildWithEngine(t, karkain, c.src, NativeLinuxTarget, "go", c.name+"-go.elf")
 			if goRes.ExitCode != 0 || !goRes.WroteImage {
 				t.Fatalf("the Go oracle produced no ELF (exit %d):\n%s", goRes.ExitCode, goRes.Output)
@@ -816,7 +844,10 @@ func TestPhaseNATLoop_TheNativePathInvokesNeitherCNorGo(t *testing.T) {
 	// shims must fire there. If they do not, the empty log above is not
 	// evidence of anything.
 	ctlDir, ctlLog := natQualShimDir(t)
-	ctl := natQualRunBuild(t, karkain, src, "", ctlDir)
+	// An EMPTY target is no longer the legacy path: the native-first build
+	// tries native first and may never reach gcc. Force the C23 backend for
+	// the positive control, exactly as the toolchain honesty gates do.
+	ctl := natQualRunBuild(t, karkain, src, "c23", ctlDir)
 	_ = ctl // the control build is EXPECTED to fail: the gcc shim fails the link
 	if log := natQualLogBytes(t, ctlLog); log == "" {
 		t.Errorf("the positive control did not fire.\n"+

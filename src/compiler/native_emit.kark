@@ -977,6 +977,178 @@ func natToHex(code) {
 }
 
 // ============================================================
+// natKOBJObject: serialise an emitter state as a KOBJ v1 object.
+//
+// A KOBJ is RELOCATABLE. Every rel32 fixup is emitted as a PCREL32
+// relocation rather than baked in -- including calls to functions defined in
+// this same object. The linker resolves all of them against one global table,
+// which is the only place the final addresses are known. Baking some of them
+// here (the first draft did that for objects with `main`) made a module that
+// called a function defined in a different object fail with "undefined label"
+// at BUILD time, which is exactly what separate compilation must defer.
+//
+// Absolute-address patches (rodata, arena, IAT) are no longer refused: their
+// bytes and patch lists travel in natKOBJObjectMeta's trailing section, and
+// the linker hands them to the container writer. Refusing them made every
+// module that so much as emitted print_int's "-" and "\n" fail to build.
+//
+// `checkRefs` is kept for call-site compatibility; both kinds of object use
+// the same relocation discipline. The only difference between a program and a
+// library module is whether the emitter marked `_start` and produced rodata.
+//
+// Symbols: [name, section(0=text), offset, binding(1=global), type(1=func)]
+// Relocs: [offset, type(1=ADDR64,2=PCREL32), symIdx, addend]
+// Entry: index of "_start" in the symbol table, or 0 when absent.
+func natKOBJObject(s, checkRefs) {
+    string dup = natFindDupLabel(s)
+    if (dup != "") {
+        return ["error[K117]: native encoder: duplicate label '" + dup + "'", []]
+    }
+    // Collect local labels and build external entries for unresolved targets.
+    //   [0 .. nLocals-1]  defined labels (user functions global, helpers local)
+    //   [nLocals ..]      undefined external references (binding=0, type=2)
+    int nLocals = len(natStLabelName(s))
+    Value localNames = natStLabelName(s)
+    Value extNames = []
+    int i = 0
+    while (i < len(natStPatchOff(s))) {
+        string lbl = natStPatchLabel(s)[i]
+        int found = 0
+        int j = 0
+        while (j < nLocals) {
+            if (localNames[j] == lbl) { found = 1 }
+            j = j + 1
+        }
+        if (found == 0) {
+            int already = 0
+            j = 0
+            while (j < len(extNames)) {
+                if (extNames[j] == lbl) { already = 1 }
+                j = j + 1
+            }
+            if (already == 0) { extNames = appendArray(extNames, lbl) }
+        }
+        i = i + 1
+    }
+    // Build relocation records pointing at the correct symbol index. A found
+    // flag is used instead of symIdx!=0: index 0 is a perfectly valid local.
+    Value relocs = []
+    i = 0
+    while (i < len(natStPatchOff(s))) {
+        int off = natStPatchOff(s)[i]
+        string lbl = natStPatchLabel(s)[i]
+        int symIdx = 0
+        int found = 0
+        int j = 0
+        while (j < nLocals) {
+            if (localNames[j] == lbl) {
+                symIdx = j
+                found = 1
+            }
+            j = j + 1
+        }
+        if (found == 0) {
+            j = 0
+            while (j < len(extNames)) {
+                if (extNames[j] == lbl) { symIdx = nLocals + j }
+                j = j + 1
+            }
+        }
+        relocs = appendArray(relocs, [off, 2, symIdx, 0])
+        i = i + 1
+    }
+    int nSyms = nLocals + len(extNames)
+    Value syms = []
+    i = 0
+    while (i < nLocals) {
+        string nm = localNames[i]
+        // USER functions are global so another object's relocation can name
+        // them. Runtime helpers (print_int, the PEB bootstrap, fresh labels)
+        // are LOCAL: every module emits its own copy, and making them global
+        // made a two-module link fail with "duplicate global symbol
+        // 'print_int'" before it ever reached a user symbol.
+        int binding = 0
+        int typ = 3
+        if (nm == "_start" || nm == "karkain_main" || hasPrefix(nm, "fn_")) {
+            binding = 1
+            typ = 1
+        }
+        // type=3 marks a DEFINED local helper. The v1.2.41 corpus uses
+        // binding=0/type=0|1 symbols as references to be resolved GLOBALLY, so
+        // the linker must not confuse those with these per-object helpers.
+        syms = appendArray(syms, [nm, 0, natStLabelOff(s)[i], binding, typ])
+        i = i + 1
+    }
+    i = 0
+    while (i < len(extNames)) {
+        // type=2 marks an UNDEFINED external reference.
+        syms = appendArray(syms, [extNames[i], 0, 0, 0, 2])
+        i = i + 1
+    }
+    int entry = 0
+    i = 0
+    while (i < nSyms) {
+        if (syms[i][0] == "_start") { entry = i }
+        i = i + 1
+    }
+    return ["", natObjBegin(natStCode(s), syms, relocs, entry)]
+}
+
+// natKOBJObjectMeta appends a trailing link-metadata section to a KOBJ v1
+// object produced by natKOBJObject. The object header, text, symbol table and
+// relocation table are UNCHANGED, so every existing KOBJ v1 decoder (including
+// the v1.2.41/v1.2.42 gates) keeps working; the extra bytes sit after the last
+// relocation and are ignored by readers that do not know about them.
+//
+// Separate compilation cannot bake absolute addresses: a rodata byte's address
+// depends on how much code the linker places before it, and the IAT slot
+// addresses depend on the final .idata layout. Without this section a linked
+// PE has zeroed pointers into unmapped memory (measured: a structurally valid
+// 2560-byte image whose print silently wrote zero bytes). The linker reads the
+// section and hands the lists to the SAME container linkers the direct program
+// path uses, so a linked image gets DIR64 relocations and real rodata.
+//
+// Trailing layout, all u32 little-endian:
+//   rodataLen, rodata bytes, heapLen, heap bytes,
+//   rpCount, rp..., ipCount, ip..., apCount, ap..., hpCount, hp...
+// where each list is a FLAT array of ints (two per pair), exactly the shape
+// natPELink already takes.
+func natKOBJObjectMeta(s, checkRefs, meta) {
+    Value base = natKOBJObject(s, checkRefs)
+    if (base[0] != "") { return base }
+    Value out = [[]]
+    int i = 0
+    while (i < len(base[1])) {
+        out[0] = appendArray(out[0], base[1][i])
+        i = i + 1
+    }
+    out = natU32(out, len(meta[0]))
+    i = 0
+    while (i < len(meta[0])) {
+        out[0] = appendArray(out[0], meta[0][i])
+        i = i + 1
+    }
+    out = natU32(out, len(meta[1]))
+    i = 0
+    while (i < len(meta[1])) {
+        out[0] = appendArray(out[0], meta[1][i])
+        i = i + 1
+    }
+    int k = 2
+    while (k < 6) {
+        Value lst = meta[k]
+        out = natU32(out, len(lst))
+        i = 0
+        while (i < len(lst)) {
+            out = natU32(out, lst[i])
+            i = i + 1
+        }
+        k = k + 1
+    }
+    return [base[0], out[0]]
+}
+
+// ============================================================
 // Reference sequences (increment 151B)
 //
 // These are the encoder's MEASUREMENT SURFACE. The gate runs every one of

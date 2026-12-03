@@ -23,48 +23,23 @@ type VerifyResult struct {
 	Error   string
 }
 
-// AuditDependencies scans cached packages for known vulnerabilities.
+// AuditDependencies reports known vulnerabilities. No advisory database is
+// configured yet, so a nil result is the explicit "not implemented" signal.
+// An empty non-nil result would let the CLI claim "No known vulnerabilities
+// found" from an empty database, which is exactly the false assurance KPM-005
+// forbids. The result therefore does not depend on whether a cache directory
+// happens to exist.
 func AuditDependencies(projectDir string) []VulnReport {
-	var vulns []VulnReport
-
-	cacheDir := filepath.Join(projectDir, CacheModules)
-	entries, err := os.ReadDir(cacheDir)
-	if err != nil {
-		return vulns
-	}
-
-	// TODO: integrate real vulnerability database
-	// For now, check for obviously old/unsafe versions
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		name, ver := parseCacheEntryName(entry.Name())
-		if name == "" {
-			continue
-		}
-		_ = ver
-		// Placeholder: flag packages with known issues
-	}
-
-	return vulns
+	_ = projectDir
+	return nil
 }
 
-// CheckLicenses checks license compatibility across dependencies.
+// CheckLicenses reports license-compatibility warnings. License analysis is
+// not implemented; nil is the explicit "not implemented" signal, so the CLI
+// must not print "All licenses compatible" from an empty slice.
 func CheckLicenses(projectDir string) []string {
-	var warnings []string
-
-	cacheDir := filepath.Join(projectDir, CacheModules)
-	entries, err := os.ReadDir(cacheDir)
-	if err != nil {
-		return warnings
-	}
-
-	// TODO: read LICENSE files from cached packages and check compatibility
-	// Known incompatible combos: GPL-3.0 + MIT-only, AGPL + proprietary
-	_ = entries
-
-	return warnings
+	_ = projectDir
+	return nil
 }
 
 // VerifyIntegrity verifies checksums of all cached dependencies.
