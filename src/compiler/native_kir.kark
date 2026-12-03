@@ -483,7 +483,11 @@ func nkParseExpr(toks, pos, line) {
         if (q >= len(toks)) { return [makeIntLit("0", line), q, "unterminated struct literal"] }
         return [makeStructLit(typeName, fields, line), q + 1, ""]
     }
-    if (nkIsBinaryOp(op) == 0 && op != "-") {
+    // Unary `-` and logical `!` are both legal KIR expression operators.
+    // `!` is emitted by the real stdlib (collections.array_unique), so a
+    // decoder that accepts only `-` rejects an entire assembled program that
+    // the AST path lowered successfully -- a production regression.
+    if (nkIsBinaryOp(op) == 0 && op != "-" && op != "!") {
         return [makeIntLit("0", line), p, "unsupported expression operator '" + op + "'"]
     }
     Value args2 = []
