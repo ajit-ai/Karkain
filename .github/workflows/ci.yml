@@ -325,6 +325,11 @@ jobs:
           go build -o karkain ./cmd/karkain
           ./karkain test conformance/
 
+      # Static guard for the dynamic build matrix: a bare JSON sequence under
+      # strategy.matrix silently removes every Build job and reddens the run.
+      - name: Run CI dynamic build-matrix gate
+        run: go test ./pkg/cli/ -run 'TestCIMatrix_' -count=1 -timeout 10m
+
   test:
     name: Full Regression
     if: github.event_name != 'pull_request'
@@ -1583,6 +1588,11 @@ jobs:
             ./karkain fmt --check "$f" || { echo "needs format: $f"; exit 1; }
           done
 
+      # Same static guard as the PR fast gate, so a CI-config regression cannot
+      # hide behind a green test run on main.
+      - name: Run CI dynamic build-matrix gate
+        run: go test ./pkg/cli/ -run 'TestCIMatrix_' -count=1 -timeout 10m
+
   kcc-whole-tree:
     # Phase 122 lives here on its own, for a measured reason.
     #
@@ -2011,8 +2021,16 @@ jobs:
       # deliberately NO matrix.* reference in build.if: job-level if is
       # evaluated BEFORE matrix expansion. PRs get the two host-relevant
       # archives; all 13 targets remain on main/schedule/dispatch/tags.
+      #
+      # `build_matrix` is a JSON ARRAY of objects, and strategy.matrix expects
+      # a MAPPING. A bare array fails evaluation ("A sequence was not expected",
+      # ci.yml:2015) so the build job never materialised and every run since
+      # 2026-11-29 concluded failure with zero failed checks. `include:` is the
+      # canonical mapping key for an array of matrix entries; it preserves
+      # matrix.goos/goarch/ext/format in the name and steps.
       fail-fast: false
-      matrix: ${{ fromJSON(needs.changes.outputs.build_matrix) }}
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.build_matrix) }}
     steps:
       - uses: actions/checkout@v4
 
