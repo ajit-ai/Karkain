@@ -801,3 +801,42 @@ helpers so a zero divisor still reports a runtime diagnostic.
      - Stable
      - Go
      - ``TestPhaseV1243Const_DivisionStillChecked``
+
+
+let mut / var alias contract (v1.2.43 B2)
+=========================================
+
+The four binding forms are accepted by both engines with identical observable
+behaviour. `var` is a deprecated alias for `let mut`; plain `let` stays mutable
+this release (D-3). Deprecation warnings and plain-`let` immutability
+enforcement are deliberately deferred, and D-5/D-6 bound the surface to
+binding-level mutability with no mutable public exports.
+
+.. list-table:: Mutable binding matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - ``let mut`` binding with reassignment
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1243B2_AcceptedFormsBothEngines``
+   * - ``var`` as deprecated alias for ``let mut``
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1243B2_VarIsAnAliasForLetMut``
+   * - Plain ``let`` remains mutable (D-3)
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1243B2_AcceptedFormsBothEngines``
+   * - ``const`` reassignment refused
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1243B2_ConstContrast``
+   * - Deprecation warning for ``var`` / plain ``let``
+     - Deferred
+     - -
+     - Documented boundary in ``docs/source/language/mutability.rst``
