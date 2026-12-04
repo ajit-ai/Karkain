@@ -36,16 +36,64 @@ func inferType(node) {
     return "unknown"
 }
 
+// v1.2.43 D4: structured type values. A type is [kind, canonical name,
+// element type] instead of a bare spelling. Kind 0 is a named/unknown type,
+// 1=int, 2=float, 3=string, 4=bool, 5=array. This is the self-hosted
+// counterpart of Go's sema.Type; primitiveTag below is now DERIVED from it so
+// the canonical spelling "float64" and its aliases cannot drift apart again.
+func makeTypeValue(kind, name, elem) { return [kind, name, elem] }
+func typeValueKind(tv) { return tv[0] }
+func typeValueName(tv) { return tv[1] }
+func typeValueElem(tv) { return tv[2] }
+
+func typeValueFromSpelling(spelling) {
+    string s = trim(spelling)
+    if (s == "int" || s == "i64" || s == "u64" || s == "i32" || s == "byte") { return makeTypeValue(1, "int", []) }
+    if (s == "float64" || s == "float" || s == "double" || s == "f64" || s == "f32") { return makeTypeValue(2, "float", []) }
+    if (s == "string" || s == "str") { return makeTypeValue(3, "string", []) }
+    if (s == "bool") { return makeTypeValue(4, "bool", []) }
+    int sl = len(s)
+    if (sl > 2 && substr(s, sl - 2, 2) == "[]") {
+        return makeTypeValue(5, "array", typeValueFromSpelling(substr(s, 0, sl - 2)))
+    }
+    return makeTypeValue(0, s, [])
+}
+
+func typeValueFromNode(node) {
+    string t = inferType(node)
+    if (t == "int") { return makeTypeValue(1, "int", []) }
+    if (t == "float") { return makeTypeValue(2, "float", []) }
+    if (t == "string") { return makeTypeValue(3, "string", []) }
+    if (t == "bool") { return makeTypeValue(4, "bool", []) }
+    if (t == "array") { return makeTypeValue(5, "array", []) }
+    return makeTypeValue(0, t, [])
+}
+
+func typeValuesEqual(a, b) {
+    if (typeValueKind(a) != typeValueKind(b)) { return 0 }
+    if (typeValueName(a) != typeValueName(b)) { return 0 }
+    return 1
+}
+
+func isTypeValuePrimitive(kind) {
+    if (kind == 1) { return 1 }
+    if (kind == 2) { return 1 }
+    if (kind == 3) { return 1 }
+    if (kind == 4) { return 1 }
+    return 0
+}
+
 // primitiveTag maps a declared type annotation to a primitive
 // static tag, or "" when the annotation is not a simple primitive
 // (empty annotations and container/struct names produce "" so the
-// checker never flags them).
+// checker never flags them). Derived from the structured type value.
 func primitiveTag(anno) {
-    string t = trim(anno)
-    if (t == "int" || t == "i64" || t == "u64" || t == "i32" || t == "byte") { return "int" }
-    if (t == "float" || t == "double" || t == "f64" || t == "f32") { return "float" }
-    if (t == "string" || t == "str") { return "string" }
-    if (t == "bool") { return "bool" }
+    Value tv = typeValueFromSpelling(anno)
+    int kind = typeValueKind(tv)
+    if (kind == 1) { return "int" }
+    if (kind == 2) { return "float" }
+    if (kind == 3) { return "string" }
+    if (kind == 4) { return "bool" }
     return ""
 }
 
@@ -78,11 +126,12 @@ func typeDescription(tag) {
 // primitive static type. Non-literal initializers and non-primitive
 // annotations never mismatch (conservative).
 func annotationMismatch(anno, value) {
-    string want = primitiveTag(anno)
-    if (want == "") { return 0 }
-    string got = inferType(value)
-    if (got == "unknown") { return 0 }
-    if (isPrimitiveTag(got) == 0) { return 0 }
-    if (want == got) { return 0 }
+    Value want = typeValueFromSpelling(anno)
+    int wk = typeValueKind(want)
+    if (isTypeValuePrimitive(wk) == 0) { return 0 }
+    Value got = typeValueFromNode(value)
+    int gk = typeValueKind(got)
+    if (isTypeValuePrimitive(gk) == 0) { return 0 }
+    if (typeValuesEqual(want, got) == 1) { return 0 }
     return 1
 }
