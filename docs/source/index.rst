@@ -40,6 +40,7 @@ Quick tour
   :doc:`project layout </getting-started/project-layout>`.
 * **Language** — :doc:`fundamentals </language/fundamentals>`,
   :doc:`types </language/types>`, :doc:`constants </language/constants>`,
+  :doc:`mutability </language/mutability>`,
   :doc:`functions </language/functions>`,
   :doc:`control flow </language/control-flow>`,
   :doc:`structs </language/structs>`, :doc:`modules </language/modules>`,
