@@ -10,6 +10,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -124,11 +125,35 @@ func TestPhaseV1241Inc_ChangedUnitRebuildAndReuse(t *testing.T) {
 	}
 
 	// 4. A corrupt cached object is invalidated, not trusted.
+	// The cache also retains the ORPHANED object from ma's pre-edit identity:
+	// step 3 compiled a new object but does not delete the old one. Corrupting
+	// that orphan is a no-op, and picking by walk position (objs[0]) is not
+	// portable — directory names are hash-derived, so the compiler SHA decides
+	// which object sorts first, and on Linux CI that put the orphan first.
+	// Select by the recorded source SHA instead: the current ma source is the
+	// unit step 3 recompiled, so its object is live and must be invalidated.
 	objs := v1241IncObjects(t, cache)
 	if len(objs) == 0 {
 		t.Fatal("no cached objects found")
 	}
-	if err := os.WriteFile(objs[0], []byte("not a kobj"), 0o644); err != nil {
+	wantSHA := sha256Hex([]byte("func answer() int {\n return 50\n}\n"))
+	var corrupt string
+	for _, p := range objs {
+		raw, rerr := os.ReadFile(filepath.Join(filepath.Dir(p), "meta.json"))
+		if rerr != nil {
+			continue
+		}
+		var m kccObjectMeta
+		if json.Unmarshal(raw, &m) != nil || m.SourceSHA != wantSHA {
+			continue
+		}
+		corrupt = p
+		break
+	}
+	if corrupt == "" {
+		t.Fatalf("no cached object for the current ma source (sha %s)", wantSHA)
+	}
+	if err := os.WriteFile(corrupt, []byte("not a kobj"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	out, code = v1241IncRun(t, cli, env, v1241IncBuildArgs(root, exe, cache)...)
