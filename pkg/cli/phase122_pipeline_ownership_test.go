@@ -471,8 +471,12 @@ func TestPhase122_PipelineOwnership(t *testing.T) {
 		// (62b4d85) merged onto develop: 22899 -> 22918 (+19), measured on the
 		// develop CI push (run 47358887574, Phase 122 job) (text=22918
 		// verify=22918), never predicted locally. Historical chain kept.
-		if got := phase121Count(t, out, "[ok] kir text: "); got != 22918 {
-			t.Errorf("whole-tree kir text = %d lines, want 22918:\n%s", got, out)
+		// RE-PINNED after the v1.2.44 slice-4 aliasing change (d149302)
+		// merged onto develop: 22918 -> 22996 (+78), measured on the develop
+		// CI push (run 47370571383, Phase 122 job) (text=22996 verify=22996),
+		// never predicted locally. Historical chain kept.
+		if got := phase121Count(t, out, "[ok] kir text: "); got != 22996 {
+			t.Errorf("whole-tree kir text = %d lines, want 22996:\n%s", got, out)
 		}
 		if tc, vc := phase121Count(t, out, "[ok] kir text: "), phase121Count(t, out, "[ok] kir verify: "); tc != vc {
 			t.Errorf("kir.kark count mismatch: %d vs %d\n%s", tc, vc, out)
