@@ -1,4 +1,4 @@
-Generics v1 — Feature Matrix
+Generics v1 â€” Feature Matrix
 ============================
 
 Authoritative per-feature ledger for the Phase 146 generics track
@@ -65,13 +65,13 @@ claim more than its gate demonstrates.
      - ``TestPhase146_ExplainK115``
    * - WASM generics lowering
      - Planned
-     - —
+     - â€”
      - ``TestPhase146_WasmBoundaryStays`` (K108 rejection pinned)
    * - Inference, generic methods, const generics, checked constraints,
        traits dispatch, associated types
      - Planned
-     - —
-     - 146 non-goals (see ``docs/audit/PHASE-146-BASELINE.md`` §6);
+     - â€”
+     - 146 non-goals (see ``docs/audit/PHASE-146-BASELINE.md`` Â§6);
        no gate exists by design
 
 Close-out consolidation: ``TestPhase146D_Closeout`` asserts every Stable
@@ -555,7 +555,7 @@ difference is deliberate and is not claimed as parity.
      - ``TestPhaseForScope_AcceptedProgramsKeepTheirMeaning/n_valid_all`` and
        four further exact-byte goldens
 
-A1 — kcc owns native build/run (unnamed v1.2.x slice)
+A1 â€” kcc owns native build/run (unnamed v1.2.x slice)
 ======================================================
 
 The self-hosted compiler writes and executes a C-free native image directly.
@@ -588,7 +588,7 @@ path rather than removing the old one.
      - PATH-shim log assertion plus a non-empty legacy positive control in
        both ``TestPhaseA1_`` tests
 
-v1.2.42 — multi-module KOBJ link
+v1.2.42 â€” multi-module KOBJ link
 ================================
 
 Separate compilation of native programs: each ``.kark`` file compiles to a
@@ -640,7 +640,7 @@ C23 or Go backend is involved in the link.
      - ``TestPhaseV1241Inc_ChangedUnitRebuildAndReuse``,
        ``TestPhaseV1241Inc_NoGCCGoDuringNativeIncrementalBuild``
 
-v1.2.35 slice 1 — build profiles (unnamed follow-up)
+v1.2.35 slice 1 â€” build profiles (unnamed follow-up)
 =====================================================
 
 ``--profile`` selects the C23 optimization flag on both engines. The default
@@ -680,9 +680,9 @@ and SSA pass selection are explicitly deferred to their own slices.
    * - SSA pass selection
      - Deferred
      - -
-     - ``docs/audit/V1.2.35-NATIVE-DEFAULT-BASELINE.md`` §6
+     - ``docs/audit/V1.2.35-NATIVE-DEFAULT-BASELINE.md`` Â§6
 
-v1.2.34 — portable OS/process control (takeover)
+v1.2.34 â€” portable OS/process control (takeover)
 =================================================
 
 ``std.env`` / ``std.filesystem`` / ``std.process`` wrappers are backed by
@@ -772,3 +772,31 @@ success, so no source is assembled twice and no diagnostic is printed twice.
      - Stable
      - kcc
      - PATH-shim log assertions in all four ``TestPhaseV1238_`` tests
+Compile-time const evaluation (v1.2.43 B1)
+==========================================
+
+Integer ``const`` expressions fold at compile time on both engines. A const
+identifier emits ``make_int(N)`` directly at its use site; top-level folded
+consts become C constant initializers. Division/modulo stay with the checked
+helpers so a zero divisor still reports a runtime diagnostic.
+
+.. list-table:: Compile-time const matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - Integer const expression folding (literals, refs, ``+``/``-``/``*``, unary ``-``)
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1243Const_FoldedValuesMatchBothEngines``
+   * - Const identifier substituted with ``make_int(N)``
+     - Stable
+     - kcc (C23)
+     - ``TestPhaseV1243Const_KCCEmitsFoldedConstants``
+   * - Division/modulo by a zero const remains checked
+     - Stable
+     - Go
+     - ``TestPhaseV1243Const_DivisionStillChecked``
