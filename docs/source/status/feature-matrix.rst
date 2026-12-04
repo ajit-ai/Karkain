@@ -875,3 +875,33 @@ kcc) is closed.
      - Deferred
      - -
      - Separate increments; not claimed here
+
+
+Explicit move(x) (v1.2.44 slice 1)
+==================================
+
+`move(x)` is a compile-time ownership annotation lowered to its operand. Both
+engines now produce the same result for valid uses; kcc previously emitted
+invalid C and failed at link time. kcc still has no move-ownership enforcement,
+so negative-case parity is explicitly not claimed.
+
+.. list-table:: Move matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - `move(x)` in binding, print, expression and call positions
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244_ValidShapesBothEngines``
+   * - kcc generated C is well-formed for `move(x)`
+     - Stable
+     - kcc
+     - ``TestPhaseV1244_KCCGeneratedCIsWellFormed``
+   * - Use-after-move / double-move rejected
+     - Only Go (known gap in kcc)
+     - Go
+     - ``TestPhaseV1244_NegativeGapIsPinned``

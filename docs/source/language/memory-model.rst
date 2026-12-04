@@ -83,3 +83,27 @@ Each function call pushes a frame onto the C call stack.  The maximum
 depth is ``KARKAIN_MAX_FRAMES`` (128).  ``karkain_frame_enter`` /
 ``karkain_frame_leave`` bookend every function body and power the stack
 trace on runtime errors.
+
+
+Explicit move (v1.2.44)
+=======================
+
+``move(x)`` is a compile-time ownership annotation: it marks a binding as
+consumed and is lowered to the operand expression itself, so it has no runtime
+cost in generated C. Both engines accept it in initializers, print arguments,
+larger expressions and call arguments:
+
+.. code-block:: kark
+
+   let x = 1
+   let y = move(x)      // y == 1
+   print(move(x))       // 1
+   let z = move(x) + 2  // 3
+
+.. warning::
+
+   The Go front end's borrow checker rejects use-after-move and double-move.
+   The self-hosted ``kcc`` engine does **not** yet enforce move ownership, so
+   those negative cases are still accepted there. Parity for negative cases
+   is deliberately deferred; ``TestPhaseV1244_NegativeGapIsPinned`` records
+   the current boundary so a future change to it is explicit.
