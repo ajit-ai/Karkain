@@ -801,7 +801,7 @@ gated by `pkg/cli/phase102_foundation_test.go`.
 | `const` declarations | Y | Phase 112: immutable bindings with K113 reassignment rejection; v1.2.43 B1: integer const expressions (literals, earlier const refs, unary `-`, `+/-/*`) fold at compile time on both engines to `make_int(N)` (SPEC §3.2) |
 | `let mut` / `var` bindings | Y | v1.2.43 B2: `let mut` accepted on both engines; `var` is a deprecated alias for `let mut`; plain `let` stays mutable this release (D-3). Binding-level mutability only (D-5); no mutable public exports (D-6). Deprecation *warnings* and plain-`let` immutability enforcement are deferred — see `docs/source/language/mutability.rst` |
 | Structured type values | Y | v1.2.43 D4: the Go front end uses `sema.Type` and kcc uses an equivalent `[kind, name, elem]` value; `primitiveTag` derives from it, so canonical `float64` and its aliases are handled identically. Closes a measured gap where kcc accepted `float64 x = "hi"`. Full inference, generics and user-visible `Type` expressions remain deferred |
-| `move(x)` | Y (positive) | v1.2.44 slice 1: accepted on both engines and lowered to its operand with zero runtime cost. **Negative-case parity is not claimed**: Go's borrow checker rejects use-after-move/double-move, kcc still accepts them (pinned boundary, later slice) |
+| `move(x)` | Y | v1.2.44 slices 1–2: accepted on both engines and lowered to its operand with zero runtime cost; use-after-move (`use of moved value: 'x'`) and double-move (`cannot move 'x' — already moved`) are rejected on both engines (K003 on kcc, borrow-check diagnostic on Go) |
 | User `import` | N | deferred; sibling/module assembly only |
 | Visibility rules | N | deferred to module system v2 (Phase 103) |
 

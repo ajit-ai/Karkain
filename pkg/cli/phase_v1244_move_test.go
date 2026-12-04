@@ -4,9 +4,9 @@
 // emitted `Value y = ;x  ;` and every move program failed at the gcc link
 // stage. Go lowers MoveExpr to its operand (a compile-time ownership fact,
 // zero runtime cost). This gate pins the four measured shapes on BOTH engines
-// with exact stdout, inspects kcc's generated C, and records the still-open
-// negative-case gap (kcc has no move/borrow enforcement) rather than claiming
-// parity that does not exist.
+// with exact stdout, inspects kcc's generated C, and (since v1.2.44 slice 2)
+// asserts that the two measured negative cases are rejected on both engines.
+// The exact diagnostics are owned by the slice-2 gate TestPhaseV1244B_.
 package cli
 
 import (
@@ -198,12 +198,13 @@ func TestPhaseV1244_KCCGeneratedCIsWellFormed(t *testing.T) {
 	}
 }
 
-// TestPhaseV1244_NegativeGapIsPinned records the boundary this slice does NOT
-// close: Go's borrow checker rejects use-after-move and double-move, kcc has
-// no such enforcement and still runs them. The kcc side asserts the CURRENT
-// behavior so a later fix is a deliberate, visible edit to this gate — the
-// same known-non-parity discipline used by earlier native slices.
-func TestPhaseV1244_NegativeGapIsPinned(t *testing.T) {
+// TestPhaseV1244_NegativeCasesNowRejectedBothEngines originally pinned the
+// boundary slice 1 did NOT close: Go rejected use-after-move and double-move,
+// kcc accepted and ran them. v1.2.44 slice 2 closed that gap, so this gate was
+// INVERTED rather than deleted — the two cases stay as evidence, now asserting
+// rejection on both engines. The dedicated slice-2 gate (TestPhaseV1244B_)
+// asserts the exact diagnostics; this one guards the frozen baseline record.
+func TestPhaseV1244_NegativeCasesNowRejectedBothEngines(t *testing.T) {
 	cli, kcc := v1244Prepare(t)
 	cases := []struct {
 		name, body string
@@ -215,13 +216,11 @@ func TestPhaseV1244_NegativeGapIsPinned(t *testing.T) {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			path := v1244Source(t, tc.name, tc.body)
-			_, _, goCode := v1244Run(t, cli, kcc, "go", path)
-			if goCode == 0 {
-				t.Errorf("Go accepted %s; borrow-check parity premise is wrong", tc.name)
-			}
-			stdout, _, kccCode := v1244Run(t, cli, kcc, "kcc", path)
-			if kccCode != 0 || v1244Norm(stdout) != "1\n" {
-				t.Errorf("kcc's known move-enforcement gap changed: exit %d stdout %q", kccCode, stdout)
+			for _, eng := range []string{"go", "kcc"} {
+				_, _, code := v1244Run(t, cli, kcc, eng, path)
+				if code == 0 {
+					t.Errorf("%s accepted %s after slice 2 closed the move gap", eng, tc.name)
+				}
 			}
 		})
 	}
