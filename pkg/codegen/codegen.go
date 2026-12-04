@@ -66,6 +66,7 @@ type Generator struct {
 	localNames       map[string]bool             // Phase 133: all bound names (let/var/const + params) — locals holding fn cells dispatch indirectly
 	closureHeaders   map[string]bool             // Phase 121: closure env typedef+holder already emitted up-front
 	localFuncs       map[string]bool             // Phase 121: let-bound lambda names (call routing)
+	constVals        map[string]int64            // v1.2.43 B1: folded compile-time int constants
 	lastClosureInit  string                      // Phase 54: env-instance init emitted at binding site
 	quantumRegisters []string                    // Phase 14: declared quantum registers, in declaration order
 	needsHTTP        bool                        // Phase 55b: track if http.get is used (strip stub otherwise)
@@ -113,6 +114,7 @@ func New(cfg Config) *Generator {
 		closureVars: make(map[string]bool), closureHeaders: make(map[string]bool),
 		localNames: make(map[string]bool),
 		localFuncs: make(map[string]bool), userFuncs: make(map[string]bool),
+		constVals: make(map[string]int64),
 		simdVars: make(map[string]string), concFns: make(map[string]*parser.FuncDecl),
 		concSpawned: make(map[string]bool), concHandlers: make(map[string]bool),
 		profFID: make(map[string]int), curProfID: -1,
@@ -407,6 +409,14 @@ func (g *Generator) globalDeclInit(vd *parser.VarDeclStmt) (string, bool) {
 	case *parser.StringLiteral:
 		return fmt.Sprintf("{TYPE_STRING, .strVal = %q}", unescapeKarkain(v.Value)), true
 	}
+	// v1.2.43 B1: a const whose initializer folds to an int emits a static
+	// initializer, so a top-level const reference remains valid even on the SSA
+	// path (which lowers identifiers to raw C before genExpr substitution).
+	if vd.Const {
+		if val, ok := g.foldConstInt(vd.Value); ok {
+			return fmt.Sprintf("{TYPE_INT, .intVal = %d}", val), true
+		}
+	}
 	return "", false
 }
 
@@ -593,6 +603,8 @@ func (g *Generator) GenerateAndCompile(prog *parser.Program, sourceFile string) 
 
 	g.sourceFile = strings.Replace(sourceFile, "\\", "/", -1)
 	g.prescanTables(prog)
+	// v1.2.43 B1: collect top-level compile-time constants in source order.
+	g.collectConstVals(prog)
 	if g.needsHTTP {
 		sb.WriteString("#define KARKAIN_USE_HTTP\n")
 	}
@@ -3805,6 +3817,59 @@ func escapeCString(s string) string {
 	return r
 }
 
+// v1.2.43 B1: foldConstInt evaluates a compile-time integer expression,
+// resolving const identifiers through g.constVals. It mirrors the kcc engine's
+// codegenConstFold exactly: IntLiteral, const Identifier, unary minus, and
+// binary + - *. Division/modulo are deliberately excluded — they remain at the
+// checked helpers so a zero divisor still reports a runtime error at its line.
+func (g *Generator) foldConstInt(node parser.Node) (int64, bool) {
+	switch n := node.(type) {
+	case *parser.IntLiteral:
+		if v, err := strconv.ParseInt(n.Value, 10, 64); err == nil {
+			return v, true
+		}
+	case *parser.Identifier:
+		if v, ok := g.constVals[n.Name]; ok {
+			return v, true
+		}
+	case *parser.UnaryExpr:
+		if n.Operator == "-" {
+			if v, ok := g.foldConstInt(n.Operand); ok {
+				return -v, true
+			}
+		}
+	case *parser.BinaryExpr:
+		if n.Operator == "+" || n.Operator == "-" || n.Operator == "*" {
+			lv, lok := g.foldConstInt(n.Left)
+			rv, rok := g.foldConstInt(n.Right)
+			if lok && rok {
+				switch n.Operator {
+				case "+":
+					return lv + rv, true
+				case "-":
+					return lv - rv, true
+				case "*":
+					return lv * rv, true
+				}
+			}
+		}
+	}
+	return 0, false
+}
+
+// v1.2.43 B1: collectConstVals pre-scans top-level const declarations in source
+// order so later consts can reference earlier ones. Local consts are folded at
+// their declaration site during statement emission (genStatementInner).
+func (g *Generator) collectConstVals(prog *parser.Program) {
+	for _, stmt := range prog.Statements {
+		if vd, ok := stmt.(*parser.VarDeclStmt); ok && vd.Const && vd.Value != nil {
+			if v, ok := g.foldConstInt(vd.Value); ok {
+				g.constVals[vd.Name] = v
+			}
+		}
+	}
+}
+
 func (g *Generator) genExpr(node parser.Node) string {
 	switch n := node.(type) {
 	case *parser.StringLiteral:
@@ -3823,6 +3888,10 @@ func (g *Generator) genExpr(node parser.Node) string {
 		}
 		return "make_int(0)"
 	case *parser.Identifier:
+		// v1.2.43 B1: a folded compile-time constant emits its value directly.
+		if v, ok := g.constVals[n.Name]; ok {
+			return fmt.Sprintf("make_int(%d)", v)
+		}
 		return n.Name
 	case *parser.ArrayLiteral:
 		var sb strings.Builder

@@ -305,6 +305,13 @@ jobs:
         if: needs.changes.outputs.native == 'true'
         run: go test ./pkg/cli/ -run 'TestPhaseV1243_' -count=1 -timeout 30m
 
+      # v1.2.43 B1: compile-time evaluation of const bindings on both engines.
+      # Pattern 'TestPhaseV1243Const_' is distinct from 'TestPhaseV1243_' (the
+      # underscore after Const), so a regression cannot hide in the KOBJ gate.
+      - name: Run v1.2.43 const compile-time evaluation gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseV1243Const_' -count=1 -timeout 30m
+
       - name: Native arithmetic execution check
         if: needs.changes.outputs.native == 'true'
         shell: bash
@@ -756,6 +763,11 @@ jobs:
       # explicitly rather than hidden inside the V1241/V1242 steps.
       - name: Run v1.2.42 multi-module KOBJ link gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1243_' -count=1 -timeout 30m
+
+      # v1.2.43 B1: compile-time const folding on both engines. Distinct
+      # pattern from the V1243 KOBJ gate (underscore after Const).
+      - name: Run v1.2.43 const compile-time evaluation gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1243Const_' -count=1 -timeout 30m
 
       # A1: kcc writes and runs a native image itself. Direct kcc invocation
       # plus PATH shims; the legacy path is the non-empty positive control.
