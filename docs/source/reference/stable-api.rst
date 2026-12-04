@@ -35,9 +35,13 @@ Stable syntax
    * - Surface
      - Items
    * - Declarations
-     - ``let`` / ``var`` variables, ``func`` declarations with recursion,
-       ``public`` module exports, ``struct`` (record) declarations, ``enum``
-       declarations, ``import module`` / ``import std.*``.
+     - ``let`` / ``let mut`` / ``var`` variables (``var`` is a deprecated alias
+       for ``let mut``; plain ``let`` stays mutable this release), ``const``
+       bindings with compile-time integer folding, ``func`` declarations with
+       recursion, ``public`` module exports (immutable), ``struct`` (record)
+       declarations, ``enum`` declarations, ``import module`` / ``import std.*``.
+       Deprecation warnings and plain-``let`` immutability enforcement are
+       deliberately deferred (v1.2.43 B2; see :doc:`/language/mutability`).
    * - Control flow
      - ``if`` / ``else``, ``while (cond)``, C-style ``for``,
        ``for-in`` over arrays, ``break`` / ``continue`` / ``return``,

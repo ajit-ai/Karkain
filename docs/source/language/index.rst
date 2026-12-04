@@ -22,6 +22,7 @@ native code with opt-in concurrency primitives (Phase 107).
    types
    variables
    constants
+   mutability
    control-flow
    functions
    structs

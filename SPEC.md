@@ -799,6 +799,7 @@ gated by `pkg/cli/phase102_foundation_test.go`.
 | `float64()` / `bool()` / `string()` casts | N | not accepted by either engine |
 | Closures / `fn` codegen | Y | `let f = fn(...)` lambdas incl. captures, siblings, nested, optional return type, capture MUTATION (Phase 130); byte-identical on both engines (pinned `examples/01-fundamentals/15_closures.kark` + `examples/closures/`) — first-class fn values / higher-order calls documented post-130 |
 | `const` declarations | Y | Phase 112: immutable bindings with K113 reassignment rejection; v1.2.43 B1: integer const expressions (literals, earlier const refs, unary `-`, `+/-/*`) fold at compile time on both engines to `make_int(N)` (SPEC §3.2) |
+| `let mut` / `var` bindings | Y | v1.2.43 B2: `let mut` accepted on both engines; `var` is a deprecated alias for `let mut`; plain `let` stays mutable this release (D-3). Binding-level mutability only (D-5); no mutable public exports (D-6). Deprecation *warnings* and plain-`let` immutability enforcement are deferred — see `docs/source/language/mutability.rst` |
 | User `import` | N | deferred; sibling/module assembly only |
 | Visibility rules | N | deferred to module system v2 (Phase 103) |
 
