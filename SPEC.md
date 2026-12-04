@@ -398,6 +398,13 @@ Karkain targets **safe by default, unsafe with `@raw`**.
 Values of `linear` types must be consumed exactly once Ã¢â‚¬â€ resource safety
 (file handles, allocations).
 
+v1.2.44 slice 3: both engines enforce exactly-once consumption with the same
+K160 wording, including the type name. A single `move(x)` consumes the binding
+once; reading a moved value afterwards is rejected with K003 and K160 on both
+engines. A linear type used as a function *parameter* type is still rejected by
+kcc (`error[K102]`) while Go accepts it; this separate signature gap is
+recorded in `docs/audit/V1.2.44-MEMORY-SAFETY-BASELINE.md`.
+
 ---
 
 ## 6. Functions & Standard Builtins

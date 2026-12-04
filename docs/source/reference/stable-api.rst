@@ -281,6 +281,9 @@ Stable diagnostic expectations
   ``cannot move '<name>' — already moved``; the Go front end reports the same
   phrases through its borrow checker. Both reject with exit 3. Gate:
   ``TestPhaseV1244B_``.
+* ``K160`` carries ``linear type variable '<name>' of type '<T>'`` on both
+  engines since v1.2.44 slice 3; a single ``move(x)`` consumes a linear binding
+  exactly once and is accepted by both. Gate: ``TestPhaseV1244C_``.
 * ``K116`` is a capability refusal, not a program defect: the self-hosted engine
   (kcc) has no machine-code backend, so a C-free native target
   (``native-x86_64-linux`` / ``-windows`` / ``-macos``) requested under kcc is
