@@ -306,6 +306,7 @@ func createCheckerTab() {
     tab = appendArray(tab, [])        // 13: linear type names (v1.2.23 Phase 1)
     tab = appendArray(tab, [])        // 14: current function linear locals (v1.2.23 Phase 1)
     tab = appendArray(tab, [])        // 15: use counts parallel to 14 (v1.2.23 Phase 1)
+    tab = appendArray(tab, [])        // 16: moved local names (v1.2.44 slice 2)
     return tab
 }
 
@@ -332,6 +333,24 @@ func ckLinearLocalAdd(tab, name) {
     if (name == "") { return }
     tab[14] = appendArray(tab[14], name)
     tab[15] = appendArray(tab[15], 0)
+}
+
+// v1.2.44 slice 2: per-function record of locals consumed by move(x).
+// This mirrors Go's BorrowChecker ownership state. It is a NAME list because
+// kcc's checker tables are parallel arrays; a separate list keeps the linear
+// type bookkeeping in slots 14/15 untouched.
+func ckIsMoved(tab, name) {
+    int i = 0
+    while (i < len(tab[16])) {
+        if (tab[16][i] == name) { return 1 }
+        i = i + 1
+    }
+    return 0
+}
+func ckMarkMoved(tab, name) {
+    if (name == "") { return }
+    if (ckIsMoved(tab, name) == 1) { return }
+    tab[16] = appendArray(tab[16], name)
 }
 func ckLinearLocalIndex(tab, name) {
     int i = 0
@@ -734,7 +753,9 @@ func checkFuncDecl(tab, node, inherit) {
     tab[4] = []
     tab[11] = []
     tab[14] = []
-    tab[15] = []    if (inherit == 1) {
+    tab[15] = []
+    tab[16] = []
+    if (inherit == 1) {
         int si = 0
         while (si < len(saved)) {
             ckLocalAdd(tab, saved[si])
@@ -1248,7 +1269,9 @@ func checkExpr(tab, e, loop) {
         tab[4] = []
     tab[11] = []
     tab[14] = []
-    tab[15] = []        int j = 0
+    tab[15] = []
+    tab[16] = []
+        int j = 0
         while (j < len(outer)) {
             ckLocalAdd(tab, outer[j])
             j = j + 1
@@ -1272,12 +1295,26 @@ func checkExpr(tab, e, loop) {
         return
     }
     if (nt == "Move") {
-        // v1.2.23 Phase 1: a move consumes the linear binding.
         Value mo = borrowOp(e)
         if (getNodeType(mo) == "Ident") {
             string mn = identName(mo)
-            int li = ckLinearLocalIndex(tab, mn)
-            if (li >= 0) { tab[15][li] = tab[15][li] + 1 }
+            if (ckLocalHas(tab, mn) == 1) {
+                // v1.2.44 slice 2: a second move of the same local is rejected,
+                // matching Go's "cannot move 'x' — already moved".
+                if (ckIsMoved(tab, mn) == 1) {
+                    ckAddError(tab, "K003", identLine(mo), "cannot move '" + mn + "' — already moved")
+                    return
+                }
+                // v1.2.23 Phase 1: a move consumes the linear binding.
+                // checkExpr runs BEFORE the mark so the operand read is not
+                // itself reported as use-after-move; the linear count keeps
+                // its historical two increments (move + operand read).
+                int li = ckLinearLocalIndex(tab, mn)
+                if (li >= 0) { tab[15][li] = tab[15][li] + 1 }
+                checkExpr(tab, mo, loop)
+                ckMarkMoved(tab, mn)
+                return
+            }
         }
         checkExpr(tab, mo, loop)
         return
@@ -1320,6 +1357,12 @@ func checkIdent(tab, e) {
     if (name == "true" || name == "false" || name == "nil" || name == "THIS" || name == "self") { return }
 
     if (ckLocalHas(tab, name) == 1) {
+        // v1.2.44 slice 2: reading a local after move(x) consumed it is an
+        // error, matching Go's "use of moved value: 'x'".
+        if (ckIsMoved(tab, name) == 1) {
+            ckAddError(tab, "K003", identLine(e), "use of moved value: '" + name + "'")
+            return
+        }
         // v1.2.23 Phase 1: count uses of linear locals.
         int li = ckLinearLocalIndex(tab, name)
         if (li >= 0) {
@@ -1367,6 +1410,11 @@ func checkCall(tab, e, loop) {
     }
 
     if (ckLocalHas(tab, name) == 1) {
+        // v1.2.44 slice 2: a moved local cannot be invoked as a callee either.
+        if (ckIsMoved(tab, name) == 1) {
+            ckAddError(tab, "K003", callLine(e), "use of moved value: '" + name + "'")
+            return
+        }
         // v1.2.23 Phase 1: count uses of linear locals.
         int li = ckLinearLocalIndex(tab, name)
         if (li >= 0) {

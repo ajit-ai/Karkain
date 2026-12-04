@@ -1239,6 +1239,14 @@ func codegenConstFold(state, node) {
 func emitC11Expr(state, node) {
     string nt = getNodeType(node)
 
+    // v1.2.44 slice 2: move(x) is a compile-time ownership fact. The checker
+    // validates the node; codegen emits only the operand (slice 1's stray
+    // `;x ;` came from dropping it) -- byte-identical to Go's lowering.
+    if (nt == "Move") {
+        emitC11Expr(state, borrowOp(node))
+        return
+    }
+
     if (nt == "IntLiteral") { emit(state, "make_int(" + literalValue(node) + ")") }
     if (nt == "FloatLiteral") { emit(state, "make_float(" + literalValue(node) + ")") }
     if (nt == "StringLiteral") {
@@ -2598,6 +2606,8 @@ func collectPhase133Expr(state, e) {
         collectPhase133Expr(state, binaryRight(e))
     } else if (nt == "UnaryExpr") {
         collectPhase133Expr(state, unaryOperand(e))
+    } else if (nt == "Move") {
+        collectPhase133Expr(state, borrowOp(e))
     } else if (nt == "Index") {
         collectPhase133Expr(state, indexLeft(e))
         collectPhase133Expr(state, indexExpr(e))

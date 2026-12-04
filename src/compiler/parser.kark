@@ -1930,16 +1930,21 @@ func parsePrimary(state) {
         return makeBoolLit("false", line)
     }
 
-    // v1.2.44 slice 1: move(expr) is a compile-time ownership annotation with
-    // no runtime representation. Go lowers MoveExpr to its operand; return the
-    // operand node here so kcc emits the same C and no stray statement.
-    // Enforcement of use-after-move is a separate, later slice.
+    // v1.2.44 slice 1/2: move(expr) is a compile-time ownership annotation
+    // with no runtime representation. Slice 1 lowered it to its operand in the
+    // parser, which made the node invisible to the type checker; slice 2 keeps
+    // the node so use-after-move can be rejected, and codegen lowers it
+    // transparently to the operand exactly as Go's genExpr does.
     if (kind == TK_MOVE()) {
         psAdvance(state) // consume 'move'
+        int mvLine = psLine(state)
         if (psCurKind(state) == TK_LPAREN()) { psAdvance(state) }
         Value inner = parseExpr(state)
         if (psCurKind(state) == TK_RPAREN()) { psAdvance(state) }
-        return inner
+        Value mn = makeNode(NODE_MOVE())
+        mn = appendArray(mn, inner)
+        mn = appendArray(mn, mvLine)
+        return mn
     }
 
     // Parenthesized expression
