@@ -307,6 +307,7 @@ func createCheckerTab() {
     tab = appendArray(tab, [])        // 14: current function linear locals (v1.2.23 Phase 1)
     tab = appendArray(tab, [])        // 15: use counts parallel to 14 (v1.2.23 Phase 1)
     tab = appendArray(tab, [])        // 16: moved local names (v1.2.44 slice 2)
+    tab = appendArray(tab, [])        // 17: linear local type names (v1.2.44 slice 3)
     return tab
 }
 
@@ -333,6 +334,18 @@ func ckLinearLocalAdd(tab, name) {
     if (name == "") { return }
     tab[14] = appendArray(tab[14], name)
     tab[15] = appendArray(tab[15], 0)
+    tab[17] = appendArray(tab[17], "")
+}
+// v1.2.44 slice 3: the type name parallel to slots 14/15, so K160 can carry
+// the same "of type 'T'" detail as the Go borrow checker.
+func ckSetLinearLocalType(tab, name, typeName) {
+    int i = ckLinearLocalIndex(tab, name)
+    if (i >= 0) { tab[17][i] = typeName }
+}
+func ckLinearLocalTypeName(tab, name) {
+    int i = ckLinearLocalIndex(tab, name)
+    if (i >= 0) { return tab[17][i] }
+    return ""
 }
 
 // v1.2.44 slice 2: per-function record of locals consumed by move(x).
@@ -644,6 +657,9 @@ func collectLocals(tab, list) {
             }
             if (lt != "" && ckIsLinearType(tab, lt) == 1) {
                 ckLinearLocalAdd(tab, nm)
+                if (getNodeType(vv) == "StructLiteral") {
+                    ckSetLinearLocalType(tab, nm, structLitName(vv))
+                }
             }
         } else if (nt == "ConstDecl") {
             int nm = constDeclName(s)
@@ -755,6 +771,7 @@ func checkFuncDecl(tab, node, inherit) {
     tab[14] = []
     tab[15] = []
     tab[16] = []
+    tab[17] = []
     if (inherit == 1) {
         int si = 0
         while (si < len(saved)) {
@@ -793,10 +810,15 @@ func checkFuncDecl(tab, node, inherit) {
     while (li < len(ckLinearLocals(tab))) {
         string ln = ckLinearLocals(tab)[li]
         int cnt = ckLinearCounts(tab)[li]
+        // v1.2.44 slice 3: carry the type name so the diagnostic matches the
+        // Go borrow checker's exact K160 phrasing on both engines.
+        string ltn = ckLinearLocalTypeName(tab, ln)
+        string detail = ""
+        if (ltn != "") { detail = " of type '" + ltn + "'" }
         if (cnt == 0) {
-            ckAddError(tab, "K160", 0, "linear type variable '" + ln + "' was never used")
+            ckAddError(tab, "K160", 0, "linear type variable '" + ln + "'" + detail + " was never used")
         } else if (cnt > 1) {
-            ckAddError(tab, "K160", 0, "linear type variable '" + ln + "' was used " + str(cnt) + " times (must be exactly 1)")
+            ckAddError(tab, "K160", 0, "linear type variable '" + ln + "'" + detail + " was used " + str(cnt) + " times (must be exactly 1)")
         }
         li = li + 1
     }
@@ -1271,6 +1293,7 @@ func checkExpr(tab, e, loop) {
     tab[14] = []
     tab[15] = []
     tab[16] = []
+    tab[17] = []
         int j = 0
         while (j < len(outer)) {
             ckLocalAdd(tab, outer[j])
@@ -1305,12 +1328,9 @@ func checkExpr(tab, e, loop) {
                     ckAddError(tab, "K003", identLine(mo), "cannot move '" + mn + "' — already moved")
                     return
                 }
-                // v1.2.23 Phase 1: a move consumes the linear binding.
-                // checkExpr runs BEFORE the mark so the operand read is not
-                // itself reported as use-after-move; the linear count keeps
-                // its historical two increments (move + operand read).
-                int li = ckLinearLocalIndex(tab, mn)
-                if (li >= 0) { tab[15][li] = tab[15][li] + 1 }
+                // v1.2.44 slice 3: checkExpr -> checkIdent counts the ONE
+                // consumption. The old explicit increment here double-counted
+                // a move and rejected a valid linear binding with K160.
                 checkExpr(tab, mo, loop)
                 ckMarkMoved(tab, mn)
                 return
@@ -1361,6 +1381,10 @@ func checkIdent(tab, e) {
         // error, matching Go's "use of moved value: 'x'".
         if (ckIsMoved(tab, name) == 1) {
             ckAddError(tab, "K003", identLine(e), "use of moved value: '" + name + "'")
+            // Go's checkIdentifierUse still calls trackUsage on a moved read,
+            // so the linear count becomes 2 and K160 fires alongside K003.
+            int li = ckLinearLocalIndex(tab, name)
+            if (li >= 0) { tab[15][li] = tab[15][li] + 1 }
             return
         }
         // v1.2.23 Phase 1: count uses of linear locals.

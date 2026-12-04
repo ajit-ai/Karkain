@@ -935,3 +935,37 @@ operand. Exact diagnostic phrases match Go's borrow checker.
      - Stable
      - Go, kcc
      - ``TestPhaseV1244B_PositiveControlIsNotVacuous``
+
+Linear type enforcement (v1.2.44 slice 3)
+=========================================
+
+A ``linear type`` binding must be consumed exactly once. Both engines now emit
+the same K160 wording (including ``of type 'T'``), and a single ``move(x)``
+consumption is accepted on both. A moved value that is read afterwards is
+rejected with K003 and K160 on both engines.
+
+.. list-table:: Linear enforcement matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - Never-used / used-twice K160 with type name
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244C_K160PhrasesMatchOnBothEngines``
+   * - ``move(x)`` consumes exactly once
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244C_MoveConsumesExactlyOnce``
+   * - Moved value read afterwards (K003 + K160)
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244C_MoveThenReadBothEngines``
+
+A linear type used as a **function parameter type** is still rejected by
+kcc with ``error[K102]`` while Go accepts it. This separate signature gap
+predates slice 3 and is recorded in
+``docs/audit/V1.2.44-MEMORY-SAFETY-BASELINE.md``.
