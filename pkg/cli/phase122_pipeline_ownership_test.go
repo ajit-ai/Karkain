@@ -455,8 +455,12 @@ func TestPhase122_PipelineOwnership(t *testing.T) {
 		// onto develop: 22746 -> 22800 (+54), measured on the develop CI push
 		// (run 47274104516, Phase 122 job) (text=22800 verify=22800), never
 		// predicted locally. Historical chain kept.
-		if got := phase121Count(t, out, "[ok] kir text: "); got != 22800 {
-			t.Errorf("whole-tree kir text = %d lines, want 22800:\n%s", got, out)
+		// RE-PINNED after the v1.2.43 D4 structured type-value change (7287791)
+		// merged onto develop: 22800 -> 22852 (+52), measured on the develop CI
+		// push (run 47306686674, Phase 122 job) (text=22852 verify=22852),
+		// never predicted locally. Historical chain kept.
+		if got := phase121Count(t, out, "[ok] kir text: "); got != 22852 {
+			t.Errorf("whole-tree kir text = %d lines, want 22852:\n%s", got, out)
 		}
 		if tc, vc := phase121Count(t, out, "[ok] kir text: "), phase121Count(t, out, "[ok] kir verify: "); tc != vc {
 			t.Errorf("kir.kark count mismatch: %d vs %d\n%s", tc, vc, out)

@@ -840,3 +840,38 @@ binding-level mutability with no mutable public exports.
      - Deferred
      - -
      - Documented boundary in ``docs/source/language/mutability.rst``
+
+
+Structured type values (v1.2.43 D4)
+===================================
+
+Both engines record structured type values instead of relying on annotation
+spellings alone. The self-hosted ``kcc`` checker derives ``primitiveTag`` from
+the value, so the canonical ``float64`` spelling and its aliases are handled
+identically; a measured cross-engine gap (``float64 x = "hi"`` accepted only by
+kcc) is closed.
+
+.. list-table:: Structured type matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - Annotation verdict parity over canonical + alias spellings
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1243D4_BothEngineVerdictParity``
+   * - Canonical ``float64`` mismatch names both types in ``error[K112]``
+     - Stable
+     - kcc
+     - ``TestPhaseV1243D4_KCCNamesCanonicalType``
+   * - Self-hosted compiler still checks its own sources
+     - Stable
+     - kcc
+     - ``TestPhaseV1243D4_CompilerSourceStillChecks``
+   * - Full inference, generics, constraints, user-visible ``Type`` values
+     - Deferred
+     - -
+     - Separate increments; not claimed here
