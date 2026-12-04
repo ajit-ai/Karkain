@@ -83,6 +83,7 @@ var builtinNames = map[string]bool{
 	"system":  true, "openFile": true, "readLine": true, "readLineEOF": true, "listFiles": true,
 	"closeFile": true, "createFile": true, "writeToFile": true, "removeFile": true,
 	"writeBytes": true,
+	"readBytes": true,
 	// v1.2.34: portable OS/process control. The osctl_ prefix keeps these
 	// distinct from the stdlib wrappers that expose them publicly.
 	"osctl_env_get": true, "osctl_env_set": true, "osctl_env_unset": true, "osctl_env_args": true,

@@ -741,6 +741,18 @@ func handlePackageCommand(args []string) int {
 		if containsFlag(rest, "--json") {
 			if containsFlag(rest, "--licenses") {
 				warnings := kpkg.CheckLicenses(projectDir)
+				if warnings == nil {
+					data, jerr := json.MarshalIndent(struct {
+						Status   string   `json:"status"`
+						Licenses []string `json:"license_warnings"`
+					}{Status: "not_implemented", Licenses: []string{}}, "", "  ")
+					if jerr != nil {
+						fmt.Fprintln(os.Stderr, "Error: json encoding failed")
+						return cli.ExitPackage
+					}
+					fmt.Println(string(data))
+					return cli.ExitPackage
+				}
 				data, jerr := json.MarshalIndent(struct {
 					Licenses []string `json:"license_warnings"`
 				}{Licenses: warnings}, "", "  ")
@@ -778,6 +790,10 @@ func handlePackageCommand(args []string) int {
 		if containsFlag(rest, "--licenses") {
 			fmt.Println("Checking license compatibility...")
 			warnings := kpkg.CheckLicenses(projectDir)
+			if warnings == nil {
+				fmt.Println("License compatibility checking is not implemented (no license database configured)")
+				return cli.ExitPackage
+			}
 			if len(warnings) == 0 {
 				fmt.Println("All licenses compatible")
 			} else {
@@ -1557,7 +1573,7 @@ func main() {
 				os.Exit(cli.ExitUsage)
 			}
 			kirVerify = true
-		case "build", "run", "check", "transpile", "test", "bench", "lint", "kir", "native-encode", "native-elf", "native-macho", "native-pe", "native-pe-prog", "native-link", "native-ast", "native-value", "native-value-layout", "native-value-prims", "native-value-int", "native-value-cmp", "native-value-refuse", "native-value-loop", "native-value-loop-labels", "native-value-start", "native-value-win", "native-value-print", "native-value-float", "native-value-floatstmt", "native-value-call", "native-value-floatcall", "native-value-stringcall", "native-value-rodata", "lsp", "language-server", "fmt":
+		case "build", "run", "check", "transpile", "test", "bench", "lint", "kir", "native-encode", "native-elf", "native-macho", "native-pe", "native-pe-prog", "native-link", "native-link-many", "native-ast", "native-value", "native-value-layout", "native-value-prims", "native-value-int", "native-value-cmp", "native-value-refuse", "native-value-loop", "native-value-loop-labels", "native-value-start", "native-value-win", "native-value-print", "native-value-float", "native-value-floatstmt", "native-value-call", "native-value-floatcall", "native-value-stringcall", "native-value-rodata", "lsp", "language-server", "fmt":
 			command = arg
 		case "ide":
 			// ide info: machine-readable LanguageProvider contract for IDEs
@@ -2037,6 +2053,21 @@ func main() {
 		os.Exit(result.ExitCode)
 	}
 
+	// v1.2.41 third slice: N-object KOBJ link. Every positional argument after
+	// the command is a hex-encoded object; the Karkain linker resolves symbols
+	// across the whole list.
+	if command == "native-link-many" {
+		if targetFile == "" || len(extraArgs) < 1 {
+			fmt.Println("Usage: karkain native-link-many <hex-obj-1> <hex-obj-2> [more ...]")
+			os.Exit(cli.ExitUsage)
+		}
+		result := cli.KCCNativeLinkManyCommand(append([]string{targetFile}, extraArgs...))
+		if result.Message != "" {
+			fmt.Println(result.Message)
+		}
+		os.Exit(result.ExitCode)
+	}
+
 	// Phase 151A Step 9c: the whole-program driver over a REAL .kark file. This is
 	// the first native command that takes an input file -- it is what makes the
 	// AST-to-emission connection testable, because the source is not compiled into
@@ -2122,7 +2153,7 @@ func main() {
 				if cacheDir == "" {
 					cacheDir = cli.CacheDirFor(targetFile)
 				}
-				result = cli.BuildCommandIncremental(targetFile, outputPath, cfg, verbose, cacheDir)
+				result = cli.BuildCommandIncrementalKCC(targetFile, outputPath, cfg, verbose, cacheDir)
 			} else if cfg.Target == "native" || cfg.Target == "c23" {
 				result = cli.KCCBuildCommand(nil, targetFile, outputPath, cfg, verbose)
 			} else if cli.IsNativeTarget(cfg.Target) {

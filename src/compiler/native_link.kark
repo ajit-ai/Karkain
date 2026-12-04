@@ -31,11 +31,66 @@ func natLinkChar(v) {
     return "?"
 }
 
-// natLinkParse returns [text, symbols, relocs, error].
+// natLinkMeta reads the trailing link-metadata section of an object produced
+// by natKOBJObjectMeta. Objects written before that helper (the v1.2.41 fixed
+// corpus) have no trailing bytes, in which case all six lists are empty -- the
+// flat-link gates keep their exact behaviour.
+//
+// Returns [rodata, heap, rp, ip, ap, hp]. Malformed metadata is treated as
+// ABSENT rather than fatal: it lives after the counted fields, so a reader
+// that does not understand it has always been allowed to ignore it, and the
+// linker's own relocation checks still guard the bytes it does consume.
+func natLinkMeta(data, start) {
+    Value empty = [[], [], [], [], [], []]
+    if (start + 4 > len(data)) { return empty }
+    int roLen = natLinkU32(data, start)
+    int p = start + 4
+    if (p + roLen > len(data)) { return empty }
+    Value ro = []
+    int i = 0
+    while (i < roLen) {
+        ro = appendArray(ro, data[p + i])
+        i = i + 1
+    }
+    p = p + roLen
+    if (p + 4 > len(data)) { return empty }
+    int heapLen = natLinkU32(data, p)
+    p = p + 4
+    if (p + heapLen > len(data)) { return empty }
+    Value heap = []
+    i = 0
+    while (i < heapLen) {
+        heap = appendArray(heap, data[p + i])
+        i = i + 1
+    }
+    p = p + heapLen
+    Value lists = []
+    int k = 0
+    while (k < 4) {
+        if (p + 4 > len(data)) { return empty }
+        int cnt = natLinkU32(data, p)
+        p = p + 4
+        if (p + cnt * 4 > len(data)) { return empty }
+        Value lst = []
+        i = 0
+        while (i < cnt) {
+            lst = appendArray(lst, natLinkU32(data, p))
+            p = p + 4
+            i = i + 1
+        }
+        lists = appendArray(lists, lst)
+        k = k + 1
+    }
+    return [ro, heap, lists[0], lists[1], lists[2], lists[3]]
+}
+
+// natLinkParse returns [text, symbols, relocs, error, meta].
 // Symbols are [name, section, offset, binding, type].
 // Relocations are [offset, type, symbolName, addend].
+// meta is [rodata, heap, rp, ip, ap, hp] from the trailing section.
 func natLinkParse(data) {
-    if (len(data) < 24) { return [[], [], [], "error[K142]: short KOBJ object"] }
+    Value empty = [[], [], [], [], [], []]
+    if (len(data) < 24) { return [[], [], [], "error[K142]: short KOBJ object", empty] }
     // Magic and version are validated by natLinkValidate before this runs.
     int p = 8
     int textLen = natLinkU32(data, p)
@@ -45,7 +100,7 @@ func natLinkParse(data) {
     int relCount = natLinkU32(data, p)
     p = p + 4
     p = p + 4 // entry symbol index (unused by the flat link)
-    if (p + textLen > len(data)) { return [[], [], [], "error[K142]: text extends past object"] }
+    if (p + textLen > len(data)) { return [[], [], [], "error[K142]: text extends past object", empty] }
     Value text = []
     int i = 0
     while (i < textLen) {
@@ -56,10 +111,10 @@ func natLinkParse(data) {
     Value syms = []
     i = 0
     while (i < symCount) {
-        if (p + 4 > len(data)) { return [[], [], [], "error[K142]: truncated symbol"] }
+        if (p + 4 > len(data)) { return [[], [], [], "error[K142]: truncated symbol", empty] }
         int nameLen = natLinkU32(data, p)
         p = p + 4
-        if (p + nameLen + 16 > len(data)) { return [[], [], [], "error[K142]: truncated symbol"] }
+        if (p + nameLen + 16 > len(data)) { return [[], [], [], "error[K142]: truncated symbol", empty] }
         string name = ""
         int j = 0
         while (j < nameLen) {
@@ -78,7 +133,7 @@ func natLinkParse(data) {
     Value relocs = []
     i = 0
     while (i < relCount) {
-        if (p + 20 > len(data)) { return [[], [], [], "error[K142]: truncated relocation"] }
+        if (p + 20 > len(data)) { return [[], [], [], "error[K142]: truncated relocation", empty] }
         int roff = natLinkU32(data, p)
         int rtyp = natLinkU32(data, p + 4)
         int rsym = natLinkU32(data, p + 8)
@@ -87,7 +142,7 @@ func natLinkParse(data) {
         // The addend is i64. Reject anything that is not a clean sign
         // extension of the low word rather than silently truncating it.
         if (addHi != 0 && addHi != 4294967295) {
-            return [[], [], [], "error[K142]: relocation addend out of range"]
+            return [[], [], [], "error[K142]: relocation addend out of range", empty]
         }
         int addend = addLow
         if (addHi == 4294967295) { addend = addLow - 4294967296 }
@@ -96,11 +151,13 @@ func natLinkParse(data) {
         if (rsym < len(syms)) { rname = syms[rsym][0] }
         int need = 4
         if (rtyp == 1) { need = 8 }
-        if (roff + need > textLen) { return [[], [], [], "error[K142]: relocation offset past text"] }
+        if (roff + need > textLen) { return [[], [], [], "error[K142]: relocation offset past text", empty] }
         relocs = appendArray(relocs, [roff, rtyp, rname, addend])
         i = i + 1
     }
-    return [text, syms, relocs, ""]
+    // p now points just past the last relocation: the start of the optional
+    // trailing metadata section.
+    return [text, syms, relocs, "", natLinkMeta(data, p)]
 }
 
 // natLinkValidate checks the fixed header before the parser reads anything.
@@ -140,40 +197,117 @@ func natLinkFind(table, name) {
     return -1
 }
 
-// natLinkObjects concatenates two objects' text, builds the global symbol
-// table, then applies every relocation. Returns [error, linkedText].
-func natLinkObjects(a, b) {
-    string va = natLinkValidate(a)
-    if (va != "") { return [va, []] }
-    string vb = natLinkValidate(b)
-    if (vb != "") { return [vb, []] }
-    Value pa = natLinkParse(a)
-    if (pa[3] != "") { return [pa[3], []] }
-    Value pb = natLinkParse(b)
-    if (pb[3] != "") { return [pb[3], []] }
+// natLinkManyImage is the general N-object link with the full link context.
+// Every object is validated and parsed BEFORE any text is concatenated, so a
+// malformed later object fails without producing a partial image. Bases are
+// the prefix sums of text lengths in argument order, which is what makes a
+// relocation in the LAST object able to name a symbol defined in the FIRST.
+//
+// Returns [error, linkedText, entryOffset, rodata, heap, rp, ip, ap, hp].
+// entryOffset is the offset of _start within the linked text, or 0 if absent.
+// The four flat patch lists are translated into the concatenated layout: a
+// patch in object k sits at textBase[k] + pos, a rodata/arena offset becomes
+// rodataBase[k] + off / heapBase[k] + off, and IAT indices are global.
+func natLinkManyImage(objs) {
+    Value none = ["", [], 0, [], [], [], [], [], []]
+    int n = len(objs)
+    if (n < 1) { none[0] = "error[K142]: link needs at least one object"; return none }
 
-    Value bases = [0]
-    int secondBase = len(pa[0])
-    bases = appendArray(bases, secondBase)
+    // Validate and parse all objects first.
+    Value parsed = []
+    int oi = 0
+    while (oi < n) {
+        string verr = natLinkValidate(objs[oi])
+        if (verr != "") { none[0] = verr; return none }
+        Value p = natLinkParse(objs[oi])
+        if (p[3] != "") { none[0] = p[3]; return none }
+        parsed = appendArray(parsed, p)
+        oi = oi + 1
+    }
+
+    // Bases in argument order, and the concatenated output sections.
+    Value bases = []
+    Value roBases = []
+    Value heapBases = []
+    int base = 0
+    int roBase = 0
+    int heapBase = 0
+    oi = 0
+    while (oi < n) {
+        bases = appendArray(bases, base)
+        roBases = appendArray(roBases, roBase)
+        heapBases = appendArray(heapBases, heapBase)
+        base = base + len(parsed[oi][0])
+        roBase = roBase + len(parsed[oi][4][0])
+        heapBase = heapBase + len(parsed[oi][4][1])
+        oi = oi + 1
+    }
     Value out = []
-    int i = 0
-    while (i < len(pa[0])) { out = appendArray(out, pa[0][i]); i = i + 1 }
-    i = 0
-    while (i < len(pb[0])) { out = appendArray(out, pb[0][i]); i = i + 1 }
+    Value roOut = []
+    Value heapOut = []
+    oi = 0
+    while (oi < n) {
+        int i = 0
+        while (i < len(parsed[oi][0])) {
+            out = appendArray(out, parsed[oi][0][i])
+            i = i + 1
+        }
+        Value m = parsed[oi][4]
+        i = 0
+        while (i < len(m[0])) {
+            roOut = appendArray(roOut, m[0][i])
+            i = i + 1
+        }
+        i = 0
+        while (i < len(m[1])) {
+            heapOut = appendArray(heapOut, m[1][i])
+            i = i + 1
+        }
+        oi = oi + 1
+    }
     Value s = [out]
 
-    // Global symbol table: [name, absolute address].
+    // Translate each object's flat patch lists into the concatenated layout.
+    Value allRP = []
+    Value allIP = []
+    Value allAP = []
+    Value allHP = []
+    oi = 0
+    while (oi < n) {
+        Value m = parsed[oi][4]
+        int k = 2
+        while (k < 6) {
+            Value lst = m[k]
+            int i = 0
+            while (i + 1 < len(lst)) {
+                int pos = bases[oi] + lst[i]
+                int sec = lst[i + 1]
+                if (k == 2) { sec = roBases[oi] + sec }
+                if (k == 5) { sec = heapBases[oi] + sec }
+                if (k == 2) { allRP = appendArray(allRP, pos); allRP = appendArray(allRP, sec) }
+                if (k == 3) { allIP = appendArray(allIP, pos); allIP = appendArray(allIP, sec) }
+                if (k == 4) { allAP = appendArray(allAP, pos); allAP = appendArray(allAP, sec) }
+                if (k == 5) { allHP = appendArray(allHP, pos); allHP = appendArray(allHP, sec) }
+                i = i + 2
+            }
+            k = k + 1
+        }
+        oi = oi + 1
+    }
+
+    // Global symbol table: [name, text-relative address]. Duplicate detection
+    // is order-independent: the second definition anywhere in the list fails.
     Value table = []
-    Value objs = [pa, pb]
-    int oi = 0
-    while (oi < len(objs)) {
-        Value syms = objs[oi][1]
+    oi = 0
+    while (oi < n) {
+        Value syms = parsed[oi][1]
         int si = 0
         while (si < len(syms)) {
             Value sym = syms[si]
             if (sym[3] == 1) {
                 if (natLinkFind(table, sym[0]) >= 0) {
-                    return ["error[K142]: duplicate global symbol '" + sym[0] + "'", []]
+                    none[0] = "error[K142]: duplicate global symbol '" + sym[0] + "'"
+                    return none
                 }
                 table = appendArray(table, [sym[0], bases[oi] + sym[2]])
             }
@@ -184,23 +318,40 @@ func natLinkObjects(a, b) {
 
     // Apply every relocation against the resolved table.
     oi = 0
-    while (oi < len(objs)) {
-        Value relocs = objs[oi][2]
+    while (oi < n) {
+        Value relocs = parsed[oi][2]
         int ri = 0
         while (ri < len(relocs)) {
             Value rel = relocs[ri]
+            // A defined LOCAL in this object wins: runtime helpers such as
+            // print_int are emitted once per module and are deliberately not
+            // globals, so a global-only lookup would either call a duplicate
+            // or report a false undefined symbol.
+            int symAddr = 0
+            int found = 0
+            Value symsHere = parsed[oi][1]
+            int si = 0
+            while (si < len(symsHere)) {
+                Value ls = symsHere[si]
+                if (ls[0] == rel[2] && ls[3] == 0 && ls[4] == 3) {
+                    symAddr = bases[oi] + ls[2] + rel[3]
+                    found = 1
+                }
+                si = si + 1
+            }
             int ti = natLinkFind(table, rel[2])
-            if (ti < 0) {
-                return ["error[K142]: undefined symbol '" + rel[2] + "'", []]
+            if (found == 0) {
+                if (ti < 0) {
+                    none[0] = "error[K142]: undefined symbol '" + rel[2] + "'"
+                    return none
+                }
+                symAddr = table[ti][1] + rel[3]
             }
             int dest = bases[oi] + rel[0]
-            // `addr` is a reserved word in this language, so the resolved
-            // address is named symAddr rather than addr.
-            int symAddr = table[ti][1] + rel[3]
             if (rel[1] == 1) {
                 s = natLinkPut64(s, dest, symAddr)
             } else {
-                if (rel[1] != 2) { return ["error[K142]: unknown relocation type", []] }
+                if (rel[1] != 2) { none[0] = "error[K142]: unknown relocation type"; return none }
                 int val = symAddr - (dest + 4)
                 s = natLinkPut32(s, dest, val)
             }
@@ -208,7 +359,61 @@ func natLinkObjects(a, b) {
         }
         oi = oi + 1
     }
-    return ["", s[0]]
+
+    // Compute entry offset: find _start in the symbol table.
+    int entryOff = 0
+    int ti = natLinkFind(table, "_start")
+    if (ti >= 0) { entryOff = table[ti][1] }
+
+    return ["", s[0], entryOff, roOut, heapOut, allRP, allIP, allAP, allHP]
+}
+
+// natLinkMany keeps the flat-link contract used by native-link, native-link-many
+// and their gates. It is a wrapper over the SAME general implementation, so a
+// multi-object image and the flat bytes the gates pin cannot disagree about a
+// symbol table or a relocation formula.
+func natLinkMany(objs) {
+    Value r = natLinkManyImage(objs)
+    return [r[0], r[1], r[2]]
+}
+
+// natLinkBakeELF writes the absolute rodata and arena addresses into a linked
+// text for the non-PIE ELF container. The PE container resolves the same lists
+// inside natPELink (and adds DIR64 entries); ELF stores the values in place
+// because its base is fixed and it needs no relocation table.
+func natLinkBakeELF(text, rp, hp, textOff, roLen, heapLen) {
+    int n = 0
+    int i = 0
+    string roAddr = natBaseAddr() + textOff + len(text)
+    while (i + 1 < len(rp)) {
+        string av = roAddr + rp[i + 1]
+        n = 0
+        while (n < 8) {
+            text[rp[i] + n] = (av >> (n * 8)) & 255
+            n = n + 1
+        }
+        i = i + 2
+    }
+    string bodyEnd = textOff + len(text) + roLen
+    string heapAddr = natBaseAddr() + natAlignUp(bodyEnd, natPage())
+    i = 0
+    while (i + 1 < len(hp)) {
+        string av = heapAddr + hp[i + 1]
+        n = 0
+        while (n < 8) {
+            text[hp[i] + n] = (av >> (n * 8)) & 255
+            n = n + 1
+        }
+        i = i + 2
+    }
+    return text
+}
+
+// natLinkObjects is the two-object entry point kept for the object-writer and
+// linker gates. It delegates to the SAME general implementation, so the two
+// paths cannot disagree about a symbol table or a relocation formula.
+func natLinkObjects(a, b) {
+    return natLinkMany([a, b])
 }
 
 // natLinkHex decodes two hex-encoded KOBJ objects, links them, and returns
@@ -216,6 +421,21 @@ func natLinkObjects(a, b) {
 // objects in the test so the linker cannot recognise a fixed corpus.
 func natLinkHex(hexA, hexB) {
     Value rr = natLinkObjects(natHexDecode(hexA), natHexDecode(hexB))
+    if (rr[0] != "") { return [rr[0], ""] }
+    return ["", natToHex(rr[1])]
+}
+
+// natLinkHexMany decodes N hex-encoded objects and links them. The caller
+// supplies the list, so the gate can link three, four or more independently
+// built translation units and place a relocation in any one of them.
+func natLinkHexMany(hexes) {
+    Value objs = []
+    int i = 0
+    while (i < len(hexes)) {
+        objs = appendArray(objs, natHexDecode(hexes[i]))
+        i = i + 1
+    }
+    Value rr = natLinkMany(objs)
     if (rr[0] != "") { return [rr[0], ""] }
     return ["", natToHex(rr[1])]
 }

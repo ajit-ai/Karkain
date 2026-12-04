@@ -45,6 +45,28 @@ func v1239Corpus() []v1239Case {
 		{"string_len", "func main() {\n let s = \"abc\"\n print(len(s))\n}\n", "3\n"},
 		{"string_concat", "func main() {\n print(\"a\" + \"b\")\n}\n", "ab\n"},
 		{"string_equality", "func main() {\n if (\"a\" == \"a\") { print(1) } else { print(2) }\n}\n", "1\n"},
+		// v1.2.42: the decoder now reconstructs the native driver's value
+		// model from KIR text. Each new case must match the AST-driven image
+		// byte for byte, so a decoder that builds the wrong node shape fails.
+		{"forin_array", "func main() {\n let a = [1, 2, 3]\n for x in a { print(x) }\n}\n", "1\n2\n3\n"},
+		{"record_field", "type P struct { x int; y int }\nfunc main() {\n let p = P { x: 3, y: 4 }\n print(p.x)\n print(p.y)\n}\n", "3\n4\n"},
+		{"string_slice", "func main() {\n let s = \"hello\"\n print(s[1:3])\n}\n", "el\n"},
+		{"len_array", "func main() {\n let a = [1, 2, 3]\n print(len(a))\n}\n", "3\n"},
+		{"push_main", "func main() {\n let a = [1, 2]\n let b = push(a, 3)\n print(b[2])\n}\n", "3\n"},
+		// The rest of the native feature matrix's value-model surface: a
+		// decoder that handled only the easy shapes would make production
+		// routing a silent regression, so each is pinned here first.
+		{"string_index", "func main() {\n let s = \"abc\"\n print(s[1])\n}\n", "b\n"},
+		{"record_write", "type P struct { x int }\nfunc main() {\n let p = P { x: 1 }\n p.x = 7\n print(p.x)\n}\n", "7\n"},
+		{"push_loop", "func main() {\n int[] a = []\n int i = 0\n while (i < 5) {\n  push(a, i)\n  i = i + 1\n }\n print(len(a))\n print(a[0])\n print(a[4])\n}\n", "5\n0\n4\n"},
+		{"sha256", "func main() { print(sha256_hex(\"abc\")) }\n", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n"},
+		{"base64_encode", "func main() { print(base64_encode_bytes(\"foo\")) }\n", "Zm9v\n"},
+		{"hex_decode", "func main() { print(hex_decode_bytes(\"6869\")) }\n", "hi\n"},
+		{"nested_forin", "func main() {\n let a = [1, 2]\n let b = [3, 4]\n for x in a {\n  for y in b { print(x * 10 + y) }\n }\n}\n", "13\n14\n23\n24\n"},
+		{"call_in_loop", "func twice(x int) int { return x * 2 }\nfunc main() {\n let i = 0\n while (i < 3) { print(twice(i)); i = i + 1 }\n}\n", "0\n2\n4\n"},
+		{"forin_break", "func main() {\n let a = [1, 2, 3]\n for x in a {\n  if (x == 2) { break }\n  print(x)\n }\n}\n", "1\n"},
+		{"string_slice_open", "func main() {\n let s = \"hello\"\n print(s[2:])\n}\n", "llo\n"},
+		{"else_if", "func main() {\n let x = 2\n if (x == 1) { print(1) } else if (x == 2) { print(2) } else { print(3) }\n}\n", "2\n"},
 	}
 }
 
@@ -146,8 +168,13 @@ func TestPhaseV1239_UnsupportedRefusedByName(t *testing.T) {
 	cases := []struct {
 		name, src, want string
 	}{
-		{"forin", "func main() {\n let a = [1, 2, 3]\n for x in a { print(x) }\n}\n", "unsupported statement 'forin'"},
-		{"struct", "type P struct { x int }\nfunc main() { print(1) }\n", "unsupported statement 'struct'"},
+		// v1.2.42: for-in and records are now DECODED, so the rows that
+		// pinned their refusal were REPLACED (never deleted) with two
+		// constructs the decoder still refuses by name.
+		// The parser stores an inline `fn` as a FuncDecl, so kirEmit renders
+		// it as a "closure" expression; the refusal names the KIR form.
+		{"lambda", "func main() {\n let f = fn(x int) int { return x }\n print(f(1))\n}\n", "unsupported expression operator 'closure'"},
+		{"enum", "enum Color { Red, Blue }\nfunc main() { print(1) }\n", "unsupported statement 'enum'"},
 		{"withdrawn_sysinfo", "func main() { print(os_total_mem_mb()) }\n", "sysinfo RAM/uptime-ms lowering is withdrawn"},
 	}
 	for _, tc := range cases {

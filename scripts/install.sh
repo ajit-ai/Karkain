@@ -47,6 +47,16 @@ echo "Building karkain from source..."
 (cd "$PROJECT_ROOT" && go build -o "$EXE" ./cmd/karkain)
 echo "Built: $EXE"
 
+# ---- install standard library next to the binary ----
+# Module resolution uses KARKAIN_STDLIB, ancestors of the entry file, then a
+# stdlib tree beside the executable. Installing that tree here lets projects
+# outside the repository import std.* without extra configuration.
+if [ -d "$PROJECT_ROOT/stdlib" ]; then
+    mkdir -p "$BIN_DIR/stdlib"
+    cp -R "$PROJECT_ROOT/stdlib/." "$BIN_DIR/stdlib/"
+    echo "Installed standard library: $BIN_DIR/stdlib"
+fi
+
 # ---- write version fingerprint ----
 REPO_VERSION="$(head -n 1 "$PROJECT_ROOT/VERSION" 2>/dev/null || echo "1.1.0")"
 printf 'Karkain Compiler %s (source build)\n' "$REPO_VERSION" > "$PREFIX/VERSION"

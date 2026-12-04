@@ -676,16 +676,19 @@ type natERefusal struct {
 // diagnostic (the construct, the offending name, or the fix).
 var natERefusals = []natERefusal{
 	{
-		// A callee may not bind a string: its literals are never interned, so
-		// the rodata list main builds does not contain them.
-		name: "callee_binds_string",
-		src:  "func f(n int) int {\n    let s = \"hi\"\n    return n\n}\nfunc main() { print(f(1)) }\n",
-		code: "error[K145]", want: "`StringLiteral` is not an integer expression",
+		// A callee may not bind a string via the str builtin: its literals are never
+		// interned, so the rodata list main builds does not contain them, and str is
+		// not lowered by the native driver.
+		name: "callee_binds_str_result",
+		src:  "func f(n int) int {\n    let s = str(n)\n    return n\n}\nfunc main() { print(f(1)) }\n",
+		code: "error[K145]", want: "unsupported builtin 'str'",
 	},
 	{
-		name: "callee_binds_array",
-		src:  "func f(n int) int {\n    let a = [1, 2]\n    return n\n}\nfunc main() { print(f(1)) }\n",
-		code: "error[K145]", want: "`ArrayLiteral` is not an integer expression",
+		// A callee may not bind a string via the substr builtin: substr is not
+		// lowered by the native driver.
+		name: "callee_binds_substr_result",
+		src:  "func f(n int) int {\n    let s = substr(\"hi\", 0, 1)\n    return n\n}\nfunc main() { print(f(1)) }\n",
+		code: "error[K145]", want: "unsupported builtin 'substr'",
 	},
 	{
 		name: "callee_binds_map",
@@ -844,10 +847,10 @@ var natERefusals = []natERefusal{
 		code: "error[K145]", want: "argument 2 of the call to `f` contains another call",
 	},
 	{
-		// A builtin is not a user function, so `abs` has no label to call.
+		// A builtin is not a user function, so `sqrt` has no label to call.
 		name: "builtin_in_callee",
-		src:  "func f(n int) int { return abs(n) }\nfunc main() { print(f(1)) }\n",
-		code: "error[K145]", want: "call to builtin `abs` is not lowered by the native driver",
+		src:  "func f(n int) int { return sqrt(n) }\nfunc main() { print(f(1)) }\n",
+		code: "error[K145]", want: "unsupported builtin 'sqrt'",
 	},
 	{
 		// A callee's `print` is int-only. Before this refusal existed the

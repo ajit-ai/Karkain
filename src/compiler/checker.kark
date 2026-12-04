@@ -43,6 +43,7 @@ func isCheckerBuiltin(name) {
     if (name == "createFile") { return 1 }
     if (name == "writeToFile") { return 1 }
     if (name == "writeBytes") { return 1 }
+    if (name == "readBytes") { return 1 }
     // v1.2.34 portable OS/process control builtins (internal osctl_ names).
     if (name == "osctl_env_get" || name == "osctl_env_set" || name == "osctl_env_unset" || name == "osctl_env_args") { return 1 }
     if (name == "osctl_fs_exists" || name == "osctl_fs_is_dir" || name == "osctl_fs_stat_size") { return 1 }
@@ -159,7 +160,7 @@ func isCheckerBuiltin(name) {
     if (name == "assert_eq") { return 1 }
     if (name == "assert_ne") { return 1 }
     // Phase 137: concurrency builtins (existence-only, like the Go
-    // resolver ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â arity surfaces at C compile time on both engines).
+    // resolver ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â arity surfaces at C compile time on both engines).
     if (name == "channel") { return 1 }
     if (name == "chanSend") { return 1 }
     if (name == "chanClose") { return 1 }
@@ -191,6 +192,7 @@ func checkerBuiltinArity(name) {
     if (name == "createFile") { return 1 }
     if (name == "writeToFile") { return 2 }
     if (name == "writeBytes") { return 2 }
+    if (name == "readBytes") { return 1 }
     // v1.2.34 arities: env_args takes none, env_set takes two, rest one.
     if (name == "osctl_env_args") { return 0 }
     if (name == "osctl_env_set") { return 2 }
@@ -720,7 +722,7 @@ func checkTypeFirstAnno(tab, anno, val, line) {
 
 func checkFuncDecl(tab, node, inherit) {
     // Phase 133 UAF fix: `saved` aliases the caller's locals array, and
-    // appendArray may REALLOCATE on append ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â so the caller's buffer must
+    // appendArray may REALLOCATE on append ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â so the caller's buffer must
     // never be appended to while `saved` is live. Always reset to a fresh
     // array first; with inherit == 1 the outer names are COPIED in (reads
     // only), which is use-after-free safe. Skipping the reset (the first
@@ -1086,7 +1088,7 @@ func checkExpr(tab, e, loop) {
         return
     }
 
-    // Phase 133: a computed callee has no static name to resolve ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â arity is
+    // Phase 133: a computed callee has no static name to resolve ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â arity is
     // enforced at runtime by the dispatch wrapper. Resolve the callee
     // expression and the arguments for undefined names.
     if (nt == "IndirectCall") {
@@ -1102,7 +1104,7 @@ func checkExpr(tab, e, loop) {
 
     // Phase 133: these arms were dead ("Binary"/"Unary" never equal the
     // getNodeType spellings "BinaryExpr"/"UnaryExpr"), so binary operands
-    // were never name-checked ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â diverging from the Go resolver. Fixed.
+    // were never name-checked ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â diverging from the Go resolver. Fixed.
     if (nt == "BinaryExpr") {
         checkExpr(tab, binaryLeft(e), loop)
         checkExpr(tab, binaryRight(e), loop)
@@ -1228,8 +1230,8 @@ func checkExpr(tab, e, loop) {
             Value f = fields[i]
             // Phase 133: the tag test must read "BinaryExpr" (getNodeType
             // spelling). The old "Binary" never matched, so fields fell
-            // into the else below and ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â once checkExpr learned BinaryExpr
-            // ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â their key identifiers were misread as value reads (K102
+            // into the else below and ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â once checkExpr learned BinaryExpr
+            // ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â their key identifiers were misread as value reads (K102
             // on every struct field). Values only, like the Go resolver.
             if (getNodeType(f) == "BinaryExpr" && binaryOp(f) == "=") {
                 checkExpr(tab, binaryRight(f), loop)
@@ -1288,7 +1290,7 @@ func checkExpr(tab, e, loop) {
         return
     }
 
-    // Phase 137: spawn(fn, args...) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the target is a name reference, not
+    // Phase 137: spawn(fn, args...) ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â the target is a name reference, not
     // a value read (mirrors the Go resolver, which never K102s it);
     // argument expressions resolve normally.
     if (nt == "Spawn") {
@@ -1301,7 +1303,7 @@ func checkExpr(tab, e, loop) {
         return
     }
 
-    // Phase 137: receive(ch) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the channel operand resolves normally.
+    // Phase 137: receive(ch) ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â the channel operand resolves normally.
     if (nt == "Receive") {
         checkExpr(tab, chRecvChannel(e), loop)
         return
@@ -1488,7 +1490,7 @@ func ckValueCaptures(e, tainted) {
         return ckValueCaptures(dotLeft(e), tainted)
     }
     // NOTE: getNodeType spells these "BinaryExpr"/"UnaryExpr" (not
-    // "Binary"/"Unary" ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the latter would be a dead branch (this file's
+    // "Binary"/"Unary" ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â the latter would be a dead branch (this file's
     // StructLiteral arm and checkExpr's arms had exactly that defect;
     // both fixed in Phase 133).
     if (nt == "BinaryExpr") {
@@ -1755,7 +1757,7 @@ func monoSubstTarg(t, gps, targs) {
 // concrete type arguments (targs). Mirrors the Go substituteNode: every
 // type-carrying position goes through monoSubstTypeStr; call/struct-literal
 // TypeArgs are conjugated (f[T] -> f[int]) so the fixpoint instantiates
-// nested generics. Unhandled node kinds share the original (read-only ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â
+// nested generics. Unhandled node kinds share the original (read-only ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â
 // never mutated by the rewriter afterward), exactly like Go's default.
 func monoSubstNode(node, gps, targs) {
     string nt = getNodeType(node)
@@ -2219,7 +2221,7 @@ func monoRewriteStructLit(ctx, node) {
 // any K115 diagnostics. Specializations are appended during the walk so the
 // fixpoint continues into them (nested generic calls instantiate). The final
 // write-back `ast[1] = stmts` keeps the program's statements slot pointing at
-// the (possibly reallocated) array ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â mirroring Go's prog.Statements growth.
+// the (possibly reallocated) array ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â mirroring Go's prog.Statements growth.
 func monomorphizeProgram(ast) {
     int ctx = monoCreateCtx()
     Value stmts = programStatements(ast)

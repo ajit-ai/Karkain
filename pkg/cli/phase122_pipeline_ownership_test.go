@@ -441,12 +441,18 @@ func TestPhase122_PipelineOwnership(t *testing.T) {
 		// RE-PINNED after adding the KOBJ v1 static linker in .kark:
 		// 22005 -> 22178 (+173), measured on the PR #97 CI check (Phase 122 job,
 		// 2026-12-01) (text=22178 verify=22178), never predicted. Historical chain kept.
-		// RE-PINNED after the else/else-if decoder fix (0a019eb, cherry-picked onto
-		// develop) and the fn_g undefined-label corrective (f6e553e): 22178 -> 22215
-		// (+37), measured on CI (Phase 122 job) (text=22215 verify=22215), never
-		// predicted locally.
-		if got := phase121Count(t, out, "[ok] kir text: "); got != 22215 {
-			t.Errorf("whole-tree kir text = %d lines, want 22215:\n%s", got, out)
+		// RE-PINNED after generalising the KOBJ linker to N objects:
+		// 22178 -> 22194 (+16), measured on the PR #98 CI check (Phase 122 job,
+		// 2026-12-01) (text=22194 verify=22194), never predicted. Historical chain kept.
+		// RE-PINNED after the v1.2.x KIR backend WIP landed: 22194 -> 22709
+		// (+515), measured on the PR #101 CI check (Phase 122 job,
+		// 2026-12-03) (text=22709 verify=22709), never predicted locally.
+		// RE-PINNED after the else/else-if decoder fix (0a019eb) and the fn_g
+		// undefined-label corrective (f6e553e) merged onto main: 22709 -> 22746
+		// (+37), measured on the PR #103 CI check (Phase 122 job) (text=22746
+		// verify=22746), never predicted locally.
+		if got := phase121Count(t, out, "[ok] kir text: "); got != 22746 {
+			t.Errorf("whole-tree kir text = %d lines, want 22746:\n%s", got, out)
 		}
 		if tc, vc := phase121Count(t, out, "[ok] kir text: "), phase121Count(t, out, "[ok] kir verify: "); tc != vc {
 			t.Errorf("kir.kark count mismatch: %d vs %d\n%s", tc, vc, out)

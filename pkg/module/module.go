@@ -36,6 +36,7 @@ import (
 	"karkain/pkg/lexer"
 	"karkain/pkg/parser"
 	"karkain/pkg/pm"
+	"karkain/pkg/stdlibpath"
 )
 
 // ErrCycle is returned (as a *DiagramError with kind ErrKindCycle) when an
@@ -261,7 +262,7 @@ func (v *resolver) walk(file, moduleName string) error {
 func (v *resolver) resolveImport(name, fromModule, fromDir string) (string, error) {
 	// stdlib namespace: resolve to the stdlib/ directory at the project root.
 	if strings.HasPrefix(name, "std.") {
-		stdlibDir := v.findStdlibDir()
+		stdlibDir := v.findStdlibDir(strings.TrimPrefix(name, "std."))
 		if stdlibDir == "" {
 			return "", &DiagramError{
 				Kind:   ErrKindNotFound,
@@ -318,11 +319,11 @@ func (v *resolver) resolveImport(name, fromModule, fromDir string) (string, erro
 func (v *resolver) moduleSources(target, fromDir string) []string {
 	// stdlib modules: resolve from the stdlib/ directory
 	if strings.HasPrefix(target, "std.") {
-		stdlibDir := v.findStdlibDir()
+		sub := strings.TrimPrefix(target, "std.")
+		stdlibDir := v.findStdlibDir(sub)
 		if stdlibDir == "" {
 			return nil
 		}
-		sub := strings.TrimPrefix(target, "std.")
 		candidate := filepath.Join(stdlibDir, sub)
 		if fi, err := os.Stat(candidate); err == nil && fi.IsDir() {
 			if f := karkFiles(candidate); len(f) > 0 {
@@ -361,30 +362,12 @@ func (v *resolver) moduleSources(target, fromDir string) []string {
 	return nil
 }
 
-// findStdlibDir locates the stdlib/ directory by checking the project root
-// and walking up from the root file's directory.
-func (v *resolver) findStdlibDir() string {
-	// 1. Check project directory (karkain.toml location)
-	if v.projectDir != "" {
-		candidate := filepath.Join(v.projectDir, "stdlib")
-		if dirExists(candidate) {
-			return candidate
-		}
-	}
-	// 2. Walk up from the root file's directory looking for stdlib/
-	dir := filepath.Dir(v.g.RootFile)
-	for i := 0; i < 10; i++ {
-		candidate := filepath.Join(dir, "stdlib")
-		if dirExists(candidate) {
-			return candidate
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			break
-		}
-		dir = parent
-	}
-	return ""
+// findStdlibDir locates the stdlib/ directory through the shared marker-gated
+// policy. Passing the root file's directory is intentional: Find canonicalises
+// it before walking, so a relative entry path from a subdirectory resolves the
+// same standard library as an absolute path or an invocation from the root.
+func (v *resolver) findStdlibDir(sub string) string {
+	return stdlibpath.FindFor(filepath.Dir(v.g.RootFile), sub)
 }
 
 // finish computes the deterministic topological compile order and reports

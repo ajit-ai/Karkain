@@ -588,6 +588,58 @@ path rather than removing the old one.
      - PATH-shim log assertion plus a non-empty legacy positive control in
        both ``TestPhaseA1_`` tests
 
+v1.2.42 — multi-module KOBJ link
+================================
+
+Separate compilation of native programs: each ``.kark`` file compiles to a
+relocatable KOBJ object, and N objects link into one native executable. No gcc,
+C23 or Go backend is involved in the link.
+
+.. list-table:: Multi-module KOBJ link matrix
+   :widths: 42 14 16 28
+   :header-rows: 1
+
+   * - Capability
+     - Status
+     - Engines
+     - Gate
+   * - ``kcc build --kobj`` emits a one-file relocatable object
+     - Stable
+     - kcc
+     - ``TestPhaseV1242_KOBJBuildProducesValidObject``
+   * - A module with no ``main`` compiles and exports functions
+     - Stable
+     - kcc
+     - ``TestPhaseV1243_ExportedSymbolsPresent``
+   * - Cross-module calls resolve through one global symbol table
+     - Stable
+     - kcc
+     - ``TestPhaseV1243_TwoModuleCrossCall``,
+       ``TestPhaseV1243_ThreeModuleChain``
+   * - Duplicate/undefined symbols and bad relocations are refused
+     - Stable
+     - kcc
+     - ``TestPhaseV1243_DuplicateSymbolRejected``,
+       ``TestPhaseV1243_UndefinedSymbolRejected``,
+       ``TestPhaseV1243_InvalidRelocationRejected``
+   * - Linked executable runs with exact stdout bytes
+     - Stable
+     - kcc (host OS must match)
+     - ``TestPhaseV1243_SingleObjectLinkAndRun`` and the multi-module cases
+   * - No gcc/go invoked by the KOBJ build+link path
+     - Stable
+     - kcc
+     - PATH-shim log assertion in ``TestPhaseV1243_NoGCCGoDuringLink``
+   * - Mach-O link (PIE rebase opcodes)
+     - Planned
+     - kcc
+     - Explicit named refusal; no image is written
+   * - ``karkain build --incremental --target native-*`` (per-unit KOBJ cache)
+     - Stable
+     - kcc
+     - ``TestPhaseV1241Inc_ChangedUnitRebuildAndReuse``,
+       ``TestPhaseV1241Inc_NoGCCGoDuringNativeIncrementalBuild``
+
 v1.2.35 slice 1 — build profiles (unnamed follow-up)
 =====================================================
 

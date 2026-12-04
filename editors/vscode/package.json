@@ -2,7 +2,7 @@
   "name": "karkain",
   "displayName": "Karkain Language Support",
   "description": "Language support for the Karkain programming language: syntax highlighting, format-on-save, and compile/run/check wiring for the karkain toolchain",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "karkain",
   "license": "MIT",
   "engines": {
@@ -39,6 +39,18 @@
         "language": "karkain",
         "scopeName": "source.karkain",
         "path": "./syntaxes/karkain.tmLanguage.json"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "karkain-file-icons-dark",
+        "label": "Karkain File Icons (Dark)",
+        "path": "./icons/karkain-file-icons-dark.json"
+      },
+      {
+        "id": "karkain-file-icons-light",
+        "label": "Karkain File Icons (Light)",
+        "path": "./icons/karkain-file-icons-light.json"
       }
     ],
     "commands": [
