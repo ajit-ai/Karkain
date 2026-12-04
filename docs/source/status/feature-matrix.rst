@@ -881,9 +881,10 @@ Explicit move(x) (v1.2.44 slice 1)
 ==================================
 
 `move(x)` is a compile-time ownership annotation lowered to its operand. Both
-engines now produce the same result for valid uses; kcc previously emitted
-invalid C and failed at link time. kcc still has no move-ownership enforcement,
-so negative-case parity is explicitly not claimed.
+engines produce the same result for valid uses; kcc previously emitted invalid
+C and failed at link time. Since v1.2.44 slice 2 the kcc type checker also
+rejects use-after-move and double-move, so negative-case parity is claimed on
+both engines.
 
 .. list-table:: Move matrix
    :widths: 30 12 12 46
@@ -902,6 +903,35 @@ so negative-case parity is explicitly not claimed.
      - kcc
      - ``TestPhaseV1244_KCCGeneratedCIsWellFormed``
    * - Use-after-move / double-move rejected
-     - Only Go (known gap in kcc)
-     - Go
-     - ``TestPhaseV1244_NegativeGapIsPinned``
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244B_NegativesRejectedOnBothEngines``
+
+Use-after-move / double-move (v1.2.44 slice 2)
+==============================================
+
+The kcc parser now preserves the ``Move`` AST node instead of erasing it, the
+type checker rejects a second move of the same local and any read of a moved
+local (``error[K003]``), and C23 codegen lowers the node transparently to its
+operand. Exact diagnostic phrases match Go's borrow checker.
+
+.. list-table:: Move-negative matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - ``use of moved value: 'x'`` after ``move(x)``
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244B_NegativesRejectedOnBothEngines/use_after_move``
+   * - ``cannot move 'x' — already moved`` on a second move
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244B_NegativesRejectedOnBothEngines/double_move``
+   * - Valid moves still compile and print the same value
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244B_PositiveControlIsNotVacuous``
