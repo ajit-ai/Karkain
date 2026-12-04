@@ -1146,8 +1146,12 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 	// (df7ac38) merged onto develop: 22860 -> 22899 (+39), measured on the
 	// develop CI push (run 47346414009, Phase 122 job) (text=22899
 	// verify=22899), never predicted locally. Historical chain kept.
-	if text != 22899 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 22899; see the comment above for the measured chain. output follows: %s", text, out)
+	// RE-PINNED after the v1.2.44 slice-3 linear K160 parity change
+	// (62b4d85) merged onto develop: 22899 -> 22918 (+19), measured on the
+	// develop CI push (run 47358887574, Phase 122 job) (text=22918
+	// verify=22918), never predicted locally. Historical chain kept.
+	if text != 22918 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 22918; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }
