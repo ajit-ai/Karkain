@@ -324,6 +324,11 @@ jobs:
         if: needs.changes.outputs.native == 'true'
         run: go test ./pkg/cli/ -run 'TestPhaseV1243D4_' -count=1 -timeout 30m
 
+      # v1.2.44 slice 1: move(x) in the kcc C23 path. Distinct pattern.
+      - name: Run v1.2.44 move(x) gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseV1244_' -count=1 -timeout 30m
+
       - name: Native arithmetic execution check
         if: needs.changes.outputs.native == 'true'
         shell: bash
@@ -788,6 +793,10 @@ jobs:
       # v1.2.43 D4: structured type values in kcc (distinct pattern).
       - name: Run v1.2.43 D4 structured type values gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1243D4_' -count=1 -timeout 30m
+
+      # v1.2.44 slice 1: move(x) in the kcc C23 path (distinct pattern).
+      - name: Run v1.2.44 move(x) gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1244_' -count=1 -timeout 30m
 
       # A1: kcc writes and runs a native image itself. Direct kcc invocation
       # plus PATH shims; the legacy path is the non-empty positive control.
