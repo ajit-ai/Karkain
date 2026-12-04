@@ -109,3 +109,29 @@ The byte position in the pre-fix diagnostic drifted across runs/fixtures
 unclassified kcc instability class. The final repro round was deterministic
 (byte 639 twice), so the defect is treated as deterministic for the minimal
 shape while the instability class remains open.
+
+## Owner acceptance of the pre-existing CI failure (2026-12-04)
+
+After this corrective landed on `develop` (commits `de98a78`, `f6e553e`,
+`eac23bf`), CI still reports one failing gate: `TestPhaseNATCall_RefusalsAreByName`
+(four subtests — `callee_binds_string`, `callee_binds_array`,
+`callee_string_binding`, `builtin_in_callee` — emit a 3584-byte image with
+exit 0 instead of a K145 refusal). This is **pre-existing on develop**, not a
+regression from this corrective:
+
+- CI run `46579904768` (2026-12-01, develop at `0729396`, before any of these
+  commits) already failed on the same `callee_binds_string` and
+  `callee_binds_array` subtests.
+- A kcc binary built from a clean worktree at `0729396` (before all three
+  commits) emits the same 3584-byte image with exit 0 for both fixtures.
+
+The cause is the native driver's callee scanner (`natNativeScanFor` with
+`isMain=0`) not rejecting a callee's string/array binding or builtin call —
+a gap in the frozen `NAT-CALL` baseline, unrelated to this KIR decoder fix.
+
+The owner (Ajit Kumar) has **accepted this pre-existing failure as a known
+baseline defect** and authorized merging PR #103 with the fn_g fix and the
+CI-measured KIR pin re-pin (22178 → 22215). No fix for the pre-existing
+`NAT-CALL` refusal gap is included here: per AGENTS.md governance, a later
+defect does not automatically reopen a completed increment; it requires its
+own authorized corrective slice with its own baseline, gate, and record.
