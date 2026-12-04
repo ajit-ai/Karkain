@@ -360,3 +360,30 @@ belong to a parser increment: a call expression in a C-style `for`'s post is
 mis-parsed by both engines, and the two engines disagree about a `for` init's
 scope. Neither blocks array indexing — the index path needs neither — and the
 NAT-IDX corpus works around both.
+
+## Corrective change - positive-control target (2026-12-04)
+
+**Owning layer:** the gate, `pkg/cli/phase151j_array_index_test.go`; no compiler
+or runtime change.
+
+**Demonstrated failure:** the develop push that landed v1.2.43 (run
+`47281549475`) failed `TestPhaseNATIdx_TheNativePathInvokesNeitherCNorGo` with
+`the positive control did not fire`, its control output showing
+`[kcc] native request native-x86_64-linux (os=linux): prog.kark`.
+
+**Cause:** the positive control passed an EMPTY target to `natQualRunBuild`.
+That was the legacy C23 path when the gate was written, but since v1.2.35 slice
+2 an empty target selects the host's native default under kcc — which correctly
+invokes neither gcc nor go, so a shim that was never supposed to fire could not
+fire. The empty native log for the traced build was therefore proved for the
+wrong reason, and the control designed to catch exactly that was dead. NAT-QUAL
+had already received this same correction; NAT-IDX had not.
+
+**Correction:** the control now passes an explicit `c23` target, with a comment
+pointing at the identical NAT-QUAL fix. All other assertions unchanged: the
+traced native build's shim log must still be empty.
+
+**Evidence:** **mutation-verified** — restoring the empty target reproduces the
+exact failure locally (`[kcc] native request native-x86_64-windows`, `positive
+control did not fire`), and the corrected gate PASSES (10.69 s). No compiler,
+`.kark`, KIR or public-surface change.
