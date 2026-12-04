@@ -681,14 +681,14 @@ var natERefusals = []natERefusal{
 		// not lowered by the native driver.
 		name: "callee_binds_str_result",
 		src:  "func f(n int) int {\n    let s = str(n)\n    return n\n}\nfunc main() { print(f(1)) }\n",
-		code: "error[K145]", want: "unsupported builtin 'str'",
+		code: "error[K145]", want: "call to builtin `str` is not lowered",
 	},
 	{
 		// A callee may not bind a string via the substr builtin: substr is not
 		// lowered by the native driver.
 		name: "callee_binds_substr_result",
 		src:  "func f(n int) int {\n    let s = substr(\"hi\", 0, 1)\n    return n\n}\nfunc main() { print(f(1)) }\n",
-		code: "error[K145]", want: "unsupported builtin 'substr'",
+		code: "error[K145]", want: "call to builtin `substr` is not lowered",
 	},
 	{
 		name: "callee_binds_map",
@@ -765,15 +765,18 @@ var natERefusals = []natERefusal{
 		// writes no image", and a table that quietly shrinks stops being
 		// evidence for it.
 		//
-		// The replacement is the CALLEE subset's int-only rule: a callee may
-		// not bind a string, because the rodata cursor is threaded per
-		// statement list in this driver and a callee's literals are never
-		// interned.
-		name: "callee_string_binding",
-		src: "func f(n int) int {\n    let s = \"hi\"\n    return n\n}\n" +
+		// REPLACED, not deleted: the old callee_string_binding row pinned
+		// `let s = "hi"` as refused because a callee's literals were never
+		// interned. v1.2.40 interns string literals PROGRAM-wide, so a callee
+		// can now bind one, and v1.2.5a added callee concatenation too. The
+		// row's intent -- a string binding this driver cannot lower is refused
+		// by name -- is preserved with slicing, which is still main-only and
+		// is rejected before emission by the shared integer-expression scan.
+		name: "callee_string_slice_binding",
+		src: "func f(n int) int {\n    let s = \"hi\"[0:1]\n    return n\n}\n" +
 			"func main() { print(f(1)) }\n",
 		code: "error[K145]",
-		want: "is not an integer expression",
+		want: "`Slice` is not an integer expression",
 	},
 	{
 		// The literal-iterator boundary is the same in main and in a callee:
@@ -850,7 +853,7 @@ var natERefusals = []natERefusal{
 		// A builtin is not a user function, so `sqrt` has no label to call.
 		name: "builtin_in_callee",
 		src:  "func f(n int) int { return sqrt(n) }\nfunc main() { print(f(1)) }\n",
-		code: "error[K145]", want: "unsupported builtin 'sqrt'",
+		code: "error[K145]", want: "call to builtin `sqrt` is not lowered",
 	},
 	{
 		// A callee's `print` is int-only. Before this refusal existed the

@@ -1,6 +1,6 @@
 # Unified Type & Declaration Design
 
-**Status: PROPOSED — awaiting owner sign-off on D-1..D-6.**  
+**Status: APPROVED — owner sign-off on D-1..D-6 recorded 2026-12-04 (see §7).**  
 This document defines the unified type/declaration model for Karkain v1.2.x. It is an architecture target specification, not implementation authority. No implementation may begin until every decision below has an explicit owner resolution recorded here.
 
 ---
@@ -133,11 +133,11 @@ Once D-1..D-6 are resolved here, the implementation proceeds as:
 
 | Decision | Resolution | Date | Recorded by |
 |---|---|---|---|
-| D-1 | | | |
-| D-2 | | | |
-| D-3 | | | |
-| D-4 | | | |
-| D-5 | | | |
-| D-6 | | | |
+| D-1 | **Option A** — Adopt `let mut`; plain `let` immutable, `let mut` mutable | 2026-12-04 | Ajit Kumar (owner) |
+| D-2 | **Option A** — Keep `var` as deprecated alias (maps to `let mut` under D-1) | 2026-12-04 | Ajit Kumar (owner) |
+| D-3 | **Option B** — Deferred / phased: `let` stays mutable this release, flagged deprecated; immutability enforced at a later boundary | 2026-12-04 | Ajit Kumar (owner) |
+| D-4 | **Option A** — Replace string annotations with real first-class `Type` values | 2026-12-04 | Ajit Kumar (owner) |
+| D-5 | **Option B** — Binding-level mutability only; no per-field or parameter `mut` | 2026-12-04 | Ajit Kumar (owner) |
+| D-6 | **Option A** — `public` bindings are immutable; no `public let mut` / `public var` exports | 2026-12-04 | Ajit Kumar (owner) |
 
-A resolution is not considered effective until it is recorded in this table with a date. Until then, v1.2.43 remains `proposed` and no implementation may begin.
+All six decisions are recorded with a date, so this design is **APPROVED** and v1.2.43 implementation is authorized. D-3 Option B means frozen corpus `T9` is unaffected (no `let mut` rewrite required this release). D-1 Option A with D-3 Option B means `let mut` is accepted as syntax but plain `let` remains mutable with a deprecation flag — the immutability enforcement is deferred. D-4 Option A establishes real `Type` values as the foundation for generics v2.

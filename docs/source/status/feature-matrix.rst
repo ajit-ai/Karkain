@@ -772,3 +772,32 @@ success, so no source is assembled twice and no diagnostic is printed twice.
      - Stable
      - kcc
      - PATH-shim log assertions in all four ``TestPhaseV1238_`` tests
+
+Compile-time const evaluation (v1.2.43 B1)
+==========================================
+
+Integer ``const`` expressions fold at compile time on both engines. A const
+identifier emits ``make_int(N)`` directly at its use site; top-level folded
+consts become C constant initializers. Division/modulo stay with the checked
+helpers so a zero divisor still reports a runtime diagnostic.
+
+.. list-table:: Compile-time const matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - Integer const expression folding (literals, refs, ``+``/``-``/``*``, unary ``-``)
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1243Const_FoldedValuesMatchBothEngines``
+   * - Const identifier substituted with ``make_int(N)``
+     - Stable
+     - kcc (C23)
+     - ``TestPhaseV1243Const_KCCEmitsFoldedConstants``
+   * - Division/modulo by a zero const remains checked
+     - Stable
+     - Go
+     - ``TestPhaseV1243Const_DivisionStillChecked``

@@ -508,3 +508,39 @@ diagnostic match was relaxed without the measured output above.
   exact commands and results are recorded in the final evidence report.
 * No compiler source, KIR, KOBJ, incremental-compilation or linker behaviour
   was changed. No `.kark` file was created, modified or deleted.
+
+## 10. Second corrective - stale expectations on the develop gate (2026-12-04)
+
+**State discrepancy, recorded rather than silently reconciled:** section 9 above
+records an equivalent corrective from a different branch state (fixtures
+`callee_binds_string` / `callee_binds_array`, `origin/main` `b4ca745`). The gate
+actually carried on `develop` still had the ORIGINAL stale rows: the three
+builtin cases expected the retired phrase ``unsupported builtin 'X'`` and
+`callee_string_binding` still pinned `let s = "hi"` as refused. Section 9's
+replacements were never applied to this gate. This section records the fresh
+corrective against the gate that is actually in `develop`.
+
+**Owning layer:** the gate, `pkg/cli/phase151e_call_test.go`. No compiler source,
+`.kark` file, KIR, KOBJ or linker behaviour changed.
+
+**Measured cause, four subtests:**
+
+| Subtest | CI result | Cause |
+|---|---|---|
+| `callee_binds_str_result` | K145 fired, but message text mismatched | driver now says ``call to builtin `str` is not lowered by the native driver...`` (`native_value.kark:4825`); gate expected ``unsupported builtin 'str'`` |
+| `callee_binds_substr_result` | same | same, for `substr` |
+| `builtin_in_callee` | same | same, for `sqrt` |
+| `callee_string_binding` | exit 0, **wrote a 3584-byte image** | v1.2.40 interns string literals PROGRAM-wide so a callee may bind one (`native_value.kark:4478`); the row's premise was retired |
+
+**Correction:** the three `want` strings now quote the driver's current precise
+diagnostic, each still naming the exact builtin. `callee_string_binding` was
+**REPLACED, never deleted**, by `callee_string_slice_binding` (`let s = "hi"[0:1]`
+in a callee), which is still refused before emission with
+`` `Slice` is not an integer expression ``. Measured locally: a callee concat
+(`"hi" + "x"`) is now accepted too, so slice was chosen as a genuine remaining
+negative. All five gate properties (exit 3, no image, `error[K145]`, named
+construct, kcc provenance) remain asserted unchanged.
+
+**Evidence:** `TestPhaseNATCall_RefusalsAreByName` 25/25 PASS (8.685 s) with
+MinGW on PATH (locally, without it kcc dies `0xC0000135` = DLL-not-found; CI is
+Linux and unaffected). No compiler or public-surface change; KIR pin unchanged.

@@ -525,7 +525,13 @@ func TestPhaseNATIdx_TheNativePathInvokesNeitherCNorGo(t *testing.T) {
 	}
 
 	ctlDir, ctlLog := natQualShimDir(t)
-	ctl := natQualRunBuild(t, karkain, src, "", ctlDir)
+	// An EMPTY target was the legacy C23 path when this gate was written, but
+	// since v1.2.35 slice 2 it selects the host's native default under kcc -
+	// which correctly invokes neither gcc nor go, so the control could never
+	// fire. An explicit c23 target keeps the positive control on the legacy
+	// path, which is the one that IS supposed to reach gcc (see the identical
+	// correction in phase151h_qualification_test.go).
+	ctl := natQualRunBuild(t, karkain, src, "c23", ctlDir)
 	_ = ctl
 	if log := natQualLogBytes(t, ctlLog); log == "" {
 		t.Errorf("the positive control did not fire.\n  control output:\n%s", ctl.Output)
