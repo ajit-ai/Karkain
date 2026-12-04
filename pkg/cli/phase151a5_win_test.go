@@ -1130,8 +1130,12 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 	// undefined-label corrective (f6e553e) merged onto main: 22709 -> 22746
 	// (+37), measured on the PR #103 CI check (Phase 122 job) (text=22746
 	// verify=22746), never predicted locally.
-	if text != 22746 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 22746; see the comment above for the measured chain. output follows: %s", text, out)
+	// RE-PINNED after the v1.2.43 B1 const-folding change (ac2072f) merged
+	// onto develop: 22746 -> 22800 (+54), measured on the develop CI push
+	// (run 47274104516, Phase 122 job) (text=22800 verify=22800), never
+	// predicted locally. Historical chain kept.
+	if text != 22800 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 22800; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }
