@@ -965,7 +965,7 @@ rejected with K003 and K160 on both engines.
      - Go, kcc
      - ``TestPhaseV1244C_MoveThenReadBothEngines``
 
-   A linear type used as a **function parameter type** is still rejected by
-   kcc with ``error[K102]`` while Go accepts it. This separate signature gap
-   predates slice 3 and is recorded in
-   ``docs/audit/V1.2.44-MEMORY-SAFETY-BASELINE.md``.
+A linear type used as a **function parameter type** is still rejected by
+kcc with ``error[K102]`` while Go accepts it. This separate signature gap
+predates slice 3 and is recorded in
+``docs/audit/V1.2.44-MEMORY-SAFETY-BASELINE.md``.
