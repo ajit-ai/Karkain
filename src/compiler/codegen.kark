@@ -1246,6 +1246,12 @@ func emitC11Expr(state, node) {
         emitC11Expr(state, borrowOp(node))
         return
     }
+    // v1.2.44 slice 4: &x / &mut x are compile-time borrow annotations; Go's
+    // genExpr lowers them transparently to the operand. Same here.
+    if (nt == "Borrow") {
+        emitC11Expr(state, borrowOp(node))
+        return
+    }
 
     if (nt == "IntLiteral") { emit(state, "make_int(" + literalValue(node) + ")") }
     if (nt == "FloatLiteral") { emit(state, "make_float(" + literalValue(node) + ")") }

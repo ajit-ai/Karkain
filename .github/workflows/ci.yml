@@ -337,6 +337,10 @@ jobs:
       - name: Run v1.2.44 linear parity gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244C_' -count=1 -timeout 30m
 
+      # v1.2.44 slice 4: aliasing rules on both engines.
+      - name: Run v1.2.44 aliasing gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1244D_' -count=1 -timeout 30m
+
       - name: Native arithmetic execution check
         if: needs.changes.outputs.native == 'true'
         shell: bash
@@ -813,6 +817,10 @@ jobs:
       # v1.2.44 slice 3: linear-type K160 parity on both engines.
       - name: Run v1.2.44 linear parity gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244C_' -count=1 -timeout 30m
+
+      # v1.2.44 slice 4: aliasing rules on both engines.
+      - name: Run v1.2.44 aliasing gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1244D_' -count=1 -timeout 30m
 
       # A1: kcc writes and runs a native image itself. Direct kcc invocation
       # plus PATH shims; the legacy path is the non-empty positive control.

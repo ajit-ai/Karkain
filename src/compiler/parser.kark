@@ -1858,6 +1858,18 @@ func parseBinary(state, left, minPrec) {
 }
 
 func parseUnary(state) {
+    // v1.2.44 slice 4: prefix & / &mut are borrow annotations. Before this,
+    // &x fell through to the infix '+' family and codegen emitted
+    // `binary_op(, "&", x)` with an empty left operand. Borrows are transparent
+    // in C (the borrow checker enforces safety), like move(x).
+    if (psCurKind(state) == TK_AMP()) {
+        psAdvance(state)
+        int mutable = 0
+        if (psCurKind(state) == TK_MUT()) { mutable = 1; psAdvance(state) }
+        int bline = psLine(state)
+        Value bop = parseUnary(state)
+        return makeBorrow(bop, mutable, bline)
+    }
     if (psCurKind(state) == TK_MINUS()) {
         psAdvance(state)
         Value operand = parseUnary(state)
