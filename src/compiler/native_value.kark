@@ -4606,6 +4606,9 @@ func natNativeFuncs(stmts) {
     while (i < len(stmts)) {
         Value n = stmts[i]
         if (nodeType(n) == NODE_FUNC_DECL()) {
+            // v1.2.45 package 4: shimmed stdlib wrappers are not emitted as
+            // user functions; their calls are already native builtin calls.
+            if (natStdlibSkip(funcName(n)) == 1) { i = i + 1; continue }
             out = appendArray(out, funcName(n))
             out = appendArray(out, funcParams(n))
             out = appendArray(out, funcBody(n))
@@ -7823,8 +7826,83 @@ func natAstStmtsHasCall(stmts, name) {
     return 0
 }
 
+// v1.2.45 package 4: the encoding/crypto stdlib wrappers are one-line
+// delegations to runtime builtins the native driver already owns. Rewriting
+// the CALL node in place lets those modules build natively without emitting
+// the wrapper's string-returning body (which the driver rejects by design).
+func natStdlibShim(name) {
+    if (name == "hex_decode") { return "hex_decode_bytes" }
+    if (name == "base64_encode") { return "base64_encode_bytes" }
+    if (name == "base64_decode") { return "base64_decode_bytes" }
+    if (name == "sha256") { return "sha256_hex" }
+    return ""
+}
+// Every one-line stdlib wrapper in encoding/crypto is skipped as a user
+// function: its body either delegates to a native builtin (shimmed above) or
+// to a helper the native backend does not have (refused at program entry).
+func natStdlibSkip(name) {
+    if (name == "hex_encode") { return 1 }
+    if (name == "hex_decode") { return 1 }
+    if (name == "base64_encode") { return 1 }
+    if (name == "base64_decode") { return 1 }
+    if (name == "sha256") { return 1 }
+    if (name == "sha512") { return 1 }
+    if (name == "utf8_encode") { return 1 }
+    if (name == "utf8_decode") { return 1 }
+    if (name == "utf8_valid") { return 1 }
+    return 0
+}
+func natStdlibRewriteExpr(e) {
+    if (len(e) < 1) { return }
+    string t = getNodeType(e)
+    if (t == "Call") {
+        string bn = natStdlibShim(callFunc(e))
+        if (bn != "") { e[1] = bn }
+        Value aa = callArgs(e)
+        int ai = 0
+        while (ai < len(aa)) { natStdlibRewriteExpr(aa[ai]); ai = ai + 1 }
+        return
+    }
+    if (t == "BinaryExpr") { natStdlibRewriteExpr(binaryLeft(e)); natStdlibRewriteExpr(binaryRight(e)); return }
+    if (t == "UnaryExpr") { natStdlibRewriteExpr(unaryOperand(e)); return }
+    if (t == "Index") { natStdlibRewriteExpr(indexLeft(e)); natStdlibRewriteExpr(indexExpr(e)); return }
+}
+func natStdlibRewriteStmts(stmts) {
+    int i = 0
+    while (i < len(stmts)) {
+        Value st = stmts[i]
+        string t = getNodeType(st)
+        if (t == "FuncDecl") { natStdlibRewriteStmts(funcBody(st)) }
+        if (t == "LetDecl") { natStdlibRewriteExpr(letDeclValue(st)) }
+        if (t == "VarDecl") { natStdlibRewriteExpr(varDeclValue(st)) }
+        if (t == "ConstDecl") { natStdlibRewriteExpr(constDeclValue(st)) }
+        if (t == "Return") { natStdlibRewriteExpr(retVal(st)) }
+        if (t == "Print") { natStdlibRewriteExpr(printVal(st)) }
+        if (t == "ExprStmt") {
+            natStdlibRewriteExpr(exprStmtExpr(st))
+            if (nodeType(exprStmtExpr(st)) == "BinaryExpr") { natStdlibRewriteExpr(binaryRight(exprStmtExpr(st))) }
+        }
+        if (t == "If") { natStdlibRewriteExpr(ifCond(st)); natStdlibRewriteStmts(ifThen(st)); natStdlibRewriteStmts(ifElse(st)) }
+        if (t == "While") { natStdlibRewriteExpr(whileCond(st)); natStdlibRewriteStmts(whileBody(st)) }
+        if (t == "Block") { natStdlibRewriteStmts(blockStmts(st)) }
+        i = i + 1
+    }
+}
+
 func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMain, wantEntry) {
     Value stmts = ast[1]
+    // v1.2.45 package 4: wrappers with no native helper refuse by name rather
+    // than becoming a call to an unmarked function label.
+    if (natAstStmtsHasCall(stmts, "hex_encode") == 1) {
+        return [natNativeRefuseNoLine("hex_encode has no native helper; use base64_encode, hex_decode or sha256"), []]
+    }
+    if (natAstStmtsHasCall(stmts, "sha512") == 1) {
+        return [natNativeRefuseNoLine("sha512 has no native helper; sha256 is available"), []]
+    }
+    if (natAstStmtsHasCall(stmts, "utf8_valid") == 1) {
+        return [natNativeRefuseNoLine("utf8_valid has no native helper"), []]
+    }
+    natStdlibRewriteStmts(stmts)
     // NAT-SYS: sysinfo is a Linux syscall with a 112-byte struct layout.
     // Refuse elsewhere rather than guess a Darwin sysctl or Windows API.
     if (targetOS != 0 && natAstStmtsHasCall(stmts, "os_random_int") == 1) {

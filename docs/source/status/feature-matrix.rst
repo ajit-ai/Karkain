@@ -1148,3 +1148,34 @@ source presence completion.
    * - ``std.gpu`` / ``std.async``
      - SOURCE ONLY
      - not importable on either engine; no runtime backing
+
+
+Native stdlib shim (v1.2.45 package 4)
+======================================
+
+The native driver lowers four stdlib wrappers through existing native codec
+helpers: ``hex_decode``, ``base64_encode``, ``base64_decode`` and ``sha256``.
+Exact stdout is gated on both the host native target and the C23 path, with
+gcc/go PATH shims proving the native path invokes neither tool. Unsupported
+wrappers refuse by name. Full native ``stdlib_v2`` parity is NOT claimed.
+
+.. list-table:: Native stdlib shim matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - ``hex_decode`` / ``base64_encode`` / ``sha256`` native execution
+     - Stable (bounded)
+     - kcc native, C23
+     - ``TestPhaseV1245D_NativeStdlibShimExecutes``
+   * - No gcc/go in the native path, positive control non-empty
+     - Stable
+     - kcc native
+     - ``TestPhaseV1245D_NativeStdlibShimExecutes``
+   * - ``hex_encode`` / ``sha512`` / ``utf8_valid`` named refusals
+     - Stable
+     - kcc native
+     - ``TestPhaseV1245D_UnsupportedWrappersRefusedByName``
