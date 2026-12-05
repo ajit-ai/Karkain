@@ -1179,3 +1179,29 @@ wrappers refuse by name. Full native ``stdlib_v2`` parity is NOT claimed.
      - Stable
      - kcc native
      - ``TestPhaseV1245D_UnsupportedWrappersRefusedByName``
+
+
+Native stdlib string wrappers (v1.3.0 condition 2)
+==================================================
+
+`str_len` and `str_trim` from `std.string` execute on the C-free native target
+by lowering directly to the native `len` and `trim` builtins. Every other
+`std.string` wrapper refuses by name with `error[K145]`, and the C23 path keeps
+the full module. This is a bounded slice, not full native `stdlib_v2`.
+
+.. list-table:: Native stdlib string matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - ``str_len`` / ``str_trim`` native execution
+     - Stable (bounded)
+     - kcc native, C23
+     - ``TestPhaseV130S_NativeStringWrappers``
+   * - Unsupported ``std.string`` wrappers refused by name
+     - Stable
+     - kcc native
+     - ``TestPhaseV130S_UnsupportedWrappersRefusedByName``

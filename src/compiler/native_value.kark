@@ -7835,6 +7835,10 @@ func natStdlibShim(name) {
     if (name == "base64_encode") { return "base64_encode_bytes" }
     if (name == "base64_decode") { return "base64_decode_bytes" }
     if (name == "sha256") { return "sha256_hex" }
+    // v1.3.0 condition 2 slice 1: std.string wrappers that delegate directly
+    // to native builtins already owned by the driver.
+    if (name == "str_len") { return "len" }
+    if (name == "str_trim") { return "trim" }
     return ""
 }
 // Every one-line stdlib wrapper in encoding/crypto is skipped as a user
@@ -7850,6 +7854,36 @@ func natStdlibSkip(name) {
     if (name == "utf8_encode") { return 1 }
     if (name == "utf8_decode") { return 1 }
     if (name == "utf8_valid") { return 1 }
+    // v1.3.0 condition 2 slice 1: every std.string wrapper is skipped; the
+    // two shimmed above lower to native builtins, the rest refuse by name.
+    if (name == "ascii_lower") { return 1 }
+    if (name == "ascii_upper") { return 1 }
+    if (name == "str_len") { return 1 }
+    if (name == "str_empty") { return 1 }
+    if (name == "str_concat") { return 1 }
+    if (name == "str_repeat") { return 1 }
+    if (name == "str_starts_with") { return 1 }
+    if (name == "str_ends_with") { return 1 }
+    if (name == "str_contains") { return 1 }
+    if (name == "str_index_of") { return 1 }
+    if (name == "str_last_index_of") { return 1 }
+    if (name == "str_sub") { return 1 }
+    if (name == "str_slice") { return 1 }
+    if (name == "str_split") { return 1 }
+    if (name == "str_trim") { return 1 }
+    if (name == "str_to_upper") { return 1 }
+    if (name == "str_to_lower") { return 1 }
+    if (name == "str_replace") { return 1 }
+    if (name == "str_reverse") { return 1 }
+    if (name == "str_char_at") { return 1 }
+    if (name == "str_to_int") { return 1 }
+    if (name == "str_from_int") { return 1 }
+    if (name == "str_from_float") { return 1 }
+    if (name == "str_is_empty") { return 1 }
+    if (name == "str_count") { return 1 }
+    if (name == "str_join") { return 1 }
+    if (name == "str_trim_left") { return 1 }
+    if (name == "str_trim_right") { return 1 }
     return 0
 }
 func natStdlibRewriteExpr(e) {
@@ -7930,8 +7964,85 @@ func natNetCallInStmts(stmts) {
     return 0
 }
 
+func natStdlibUnsupportedNameIn(e) {
+    if (nodeType(e) == NODE_CALL()) {
+        string nm = callFunc(e)
+        if (natStdlibSkip(nm) == 1 && natStdlibShim(nm) == "") { return nm }
+        Value aa = callArgs(e)
+        int i = 0
+        while (i < len(aa)) {
+            string sub = natStdlibUnsupportedNameIn(aa[i])
+            if (sub != "") { return sub }
+            i = i + 1
+        }
+        return ""
+    }
+    if (nodeType(e) == NODE_BINARY()) {
+        string l = natStdlibUnsupportedNameIn(binaryLeft(e))
+        if (l != "") { return l }
+        return natStdlibUnsupportedNameIn(binaryRight(e))
+    }
+    if (nodeType(e) == NODE_UNARY()) { return natStdlibUnsupportedNameIn(unaryOperand(e)) }
+    if (nodeType(e) == NODE_INDEX()) {
+        string l = natStdlibUnsupportedNameIn(indexLeft(e))
+        if (l != "") { return l }
+        return natStdlibUnsupportedNameIn(indexExpr(e))
+    }
+    return ""
+}
+func natStdlibUnsupportedNameInStmts(stmts) {
+    int i = 0
+    while (i < len(stmts)) {
+        Value st = stmts[i]
+        string t = getNodeType(st)
+        if (t == "FuncDecl") {
+            // Skipped stdlib wrappers are never emitted; their bodies must not
+            // trigger the unsupported-wrapper refusal for a user program.
+            if (natStdlibSkip(funcName(st)) == 0) {
+                string sub = natStdlibUnsupportedNameInStmts(natNativeBodyStmts(st))
+                if (sub != "") { return sub }
+            }
+        }
+        if (nodeType(st) == NODE_PRINT()) {
+            string n = natStdlibUnsupportedNameIn(printVal(st))
+            if (n != "") { return n }
+        }
+        if (natNativeIsDecl(st)) {
+            string n = natStdlibUnsupportedNameIn(natNativeDeclValue(st))
+            if (n != "") { return n }
+        }
+        if (nodeType(st) == NODE_RETURN()) {
+            string n = natStdlibUnsupportedNameIn(retVal(st))
+            if (n != "") { return n }
+        }
+        if (nodeType(st) == NODE_EXPR_STMT()) {
+            string n = natStdlibUnsupportedNameIn(exprStmtExpr(st))
+            if (n != "") { return n }
+        }
+        if (t == "If") {
+            string n = natStdlibUnsupportedNameInStmts(ifThen(st))
+            if (n == "") { n = natStdlibUnsupportedNameInStmts(ifElse(st)) }
+            if (n != "") { return n }
+        }
+        if (t == "While") {
+            string n = natStdlibUnsupportedNameInStmts(whileBody(st))
+            if (n != "") { return n }
+        }
+        if (t == "Block") {
+            string n = natStdlibUnsupportedNameInStmts(blockStmts(st))
+            if (n != "") { return n }
+        }
+        i = i + 1
+    }
+    return ""
+}
+
 func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMain, wantEntry) {
     Value stmts = ast[1]
+    string badWrapper = natStdlibUnsupportedNameInStmts(stmts)
+    if (badWrapper != "") {
+        return [natNativeRefuseNoLine("stdlib wrapper '" + badWrapper + "' is not lowered by the native driver; use a shimmed wrapper (str_len, str_trim, hex_decode, base64_encode, base64_decode, sha256) or --target c23"), []]
+    }
     if (natNetCallInStmts(stmts) == 1) {
         return [natNativeRefuseNoLine("networking is not available on the native target: no socket syscalls (only write and exit); build with --target c23 for std.net"), []]
     }
