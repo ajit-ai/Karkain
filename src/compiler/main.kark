@@ -23,6 +23,17 @@ func main() {
         return
     }
 
+    // v1.3.0 condition 4 slice 1: kcc owns dependency LISTING from the
+    // manifest. The Go CLI only routes here when the kcc engine is selected.
+    if (command == "pkg-deps") {
+        if (argc < 3) {
+            print("Usage: karkain pkg-deps <project-dir>")
+            return
+        }
+        pkgDeps(args[2])
+        return
+    }
+
     if (command == "check") {
         if (argc < 3) {
             print("Usage: karkain check <file.kark>")
@@ -1783,6 +1794,43 @@ func manifestDepRecords(text) {
         }
     }
     return out
+}
+
+// v1.3.0 condition 4 slice 1: deterministic dependency listing owned by kcc.
+// Records are [name, source, url, version] * 4 from manifestDepRecords; sorted
+// by name so output is byte-identical across runs and engines.
+func pkgDeps(dir) {
+    string text = readFile(dir + "/karkain.toml")
+    if (len(text) == 0) {
+        print("No dependencies")
+        return
+    }
+    Value recs = manifestDepRecords(text)
+    int n = len(recs) / 4
+    int i = 1
+    while (i < n) {
+        int j = i
+        while (j > 0 && recs[j * 4] < recs[(j - 1) * 4]) {
+            int k = 0
+            while (k < 4) {
+                string tmp = recs[(j - 1) * 4 + k]
+                recs[(j - 1) * 4 + k] = recs[j * 4 + k]
+                recs[j * 4 + k] = tmp
+                k = k + 1
+            }
+            j = j - 1
+        }
+        i = i + 1
+    }
+    if (n == 0) {
+        print("No dependencies")
+        return
+    }
+    i = 0
+    while (i < n) {
+        print(recs[i * 4] + " " + recs[i * 4 + 3] + " " + recs[i * 4 + 1])
+        i = i + 1
+    }
 }
 
 // lockLookup finds the [[package]] block named name: flat [version, rev]
