@@ -100,13 +100,12 @@ larger expressions and call arguments:
    print(move(x))       // 1
    let z = move(x) + 2  // 3
 
-.. warning::
+.. note::
 
-   The Go front end's borrow checker rejects use-after-move and double-move.
-   The self-hosted ``kcc`` engine does **not** yet enforce move ownership, so
-   those negative cases are still accepted there. Parity for negative cases
-   is deliberately deferred; ``TestPhaseV1244_NegativeGapIsPinned`` records
-   the current boundary so a future change to it is explicit.
+   Both engines reject use-after-move and double-move since v1.2.44 slice 2.
+   The Go front end reports borrow-check diagnostics; ``kcc`` reports
+   ``error[K003]`` with the same phrases. Gate: ``TestPhaseV1244B_``.
+
 Explicit allocation and free (v1.2.44 slice 5)
 ==============================================
 
