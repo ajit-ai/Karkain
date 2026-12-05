@@ -539,7 +539,11 @@ engine for these builtins is post-106 (its parser already accepts `@simd_*`).
   is cooperative state the program may observe, and the running body's result
   stands. Implementation: one atomic request flag per task, no scheduler
   redesign.
-- `join_timeout(task, ms)` returns `true` when the task completed within the
+- v1.2.45 package 1: `@atomic_load/store/fetch_add/fetch_sub/exchange/cas`
+  are a C23-only surface on both engines, emitting C11 stdatomic calls with
+  identical memory-order spelling (default `seq_cst`). Native targets refuse
+  with `error[K145]` naming `atomic`; gate `TestPhaseV1245A_`. No
+  executable concurrent litmus program is claimed yet.- `join_timeout(task, ms)` returns `true` when the task completed within the
   budget and `false` on timeout. A timeout **does not cancel** the task, which
   keeps running and stays joinable; `0` is a non-blocking completion check;
   negative timeouts and non-task handles are rejected safely. Timing uses a

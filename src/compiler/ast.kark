@@ -480,6 +480,25 @@ func binaryRight(n) { return n[3] }
 func binaryLine(n)  { return n[4] }
 
 // ============================================================
+// AtomicOp: [NODE_ATOMIC_OP, op, args, order, line]
+// v1.2.45 package 1: @atomic_load(ptr, [order]) and siblings.
+// The trailing ordering string is removed by the parser, like Go's AtomicOp.
+// ============================================================
+
+func makeAtomicOp(op, args, order, line) {
+    Value n = makeNode(NODE_ATOMIC_OP())
+    n = appendArray(n, op)
+    n = appendArray(n, args)
+    n = appendArray(n, order)
+    n = appendArray(n, line)
+    return n
+}
+func atomicOpName(n)  { return n[1] }
+func atomicOpArgs(n)  { return n[2] }
+func atomicOpOrder(n) { return n[3] }
+func atomicOpLine(n)  { return n[4] }
+
+// ============================================================
 // Unary: [NODE_UNARY, op, operand, line]
 // ============================================================
 
