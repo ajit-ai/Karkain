@@ -1,0 +1,7 @@
+// KAMA Slice 1 negative: exclusive borrow over a live shared borrow.
+func main() {
+    let x = 1
+    let a = &x
+    let b = &mut x
+    print(a)
+}

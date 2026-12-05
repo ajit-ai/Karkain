@@ -345,6 +345,13 @@ jobs:
       - name: Run v1.2.44 managed-free gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244E_' -count=1 -timeout 30m
 
+      # KAMA Slice 1: native .kark ownership/borrowing qualification programs
+      # under kama/ are driven through both real engine paths. Positive cases
+      # assert exact stdout; negative cases assert the named diagnostic. Named
+      # as its own step so a KAMA regression cannot hide behind a broader run.
+      - name: Run KAMA Slice 1 ownership gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice1_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -861,6 +868,13 @@ jobs:
       # v1.2.44 slice 5: managed free() contract on both engines.
       - name: Run v1.2.44 managed-free gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244E_' -count=1 -timeout 30m
+
+      # KAMA Slice 1: native .kark ownership/borrowing qualification programs
+      # under kama/ are driven through both real engine paths. Positive cases
+      # assert exact stdout; negative cases assert the named diagnostic. Named
+      # as its own step so a KAMA regression cannot hide behind a broader run.
+      - name: Run KAMA Slice 1 ownership gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice1_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate

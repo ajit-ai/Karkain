@@ -1,0 +1,22 @@
+// KAMA Slice 1 native qualification program.
+// Uses only syntax already proven by the v1.2.44 gates: let, int, move(x),
+// &x / &mut x, print, function declarations and integer return.
+
+func kama_move_ok() int {
+    let x = 1
+    let y = move(x)
+    return y
+}
+
+func kama_shared_borrow_ok() int {
+    let x = 7
+    let a = &x
+    let b = &x
+    print(a)
+    return 7
+}
+
+func main() {
+    print(kama_move_ok())
+    print(kama_shared_borrow_ok())
+}

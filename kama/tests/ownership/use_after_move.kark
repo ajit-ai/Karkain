@@ -1,0 +1,6 @@
+// KAMA Slice 1 negative: reading a moved binding.
+func main() {
+    let x = 1
+    let y = move(x)
+    print(x)
+}

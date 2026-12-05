@@ -1,0 +1,48 @@
+# KAMA specification
+
+## Purpose
+
+KAMA defines the memory-safety and allocation guarantees Karkain enforces at
+compile time and, where the native backend owns the behavior, at runtime.
+This specification records **existing verified behavior plus the bounded
+target**; it does not invent syntax.
+
+## Language-level contract (already shipped)
+
+| Guarantee | Owner | Evidence |
+|---|---|---|
+| `move(x)` is a compile-time ownership fact | `src/compiler/checker.kark` (Go reference: `pkg/sema/borrow_checker.go`) | `TestPhaseV1244_`, `TestPhaseV1244B_` |
+| use-after-move and double-move are rejected | both checkers | `TestPhaseV1244B_` |
+| linear types are consumed exactly once (`error[K160]`) | both checkers | `TestPhaseV1244C_` |
+| shared `&T` / exclusive `&mut T` rules | both checkers | `TestPhaseV1244D_` |
+| exhaustive `match` on `Option`/`Result` | both checkers | `TestPhaseV1244F_` |
+| source-located runtime errors | Go C23 runtime and native reporter | `TestPhase100_*` |
+
+No `unsafe {}` capability, tracing GC, inline asm or new ownership syntax is
+part of this contract.
+
+## Runtime contract (current decision)
+
+- C23 path: tagged `Value`, heap-managed containers, arena helpers; `free(p)`
+  is a deliberate no-op cast (Phase 121 decision, gated by `TestPhaseV1244E_`).
+- Native path: unboxed 8-byte units, frame slots, compile-time-bounded bump
+  arena, checked indexing, named refusals for unsupported constructs.
+- `std.rc` and `std.arena` builtins currently emit C23 runtime from generated
+  strings in `src/compiler/{rc,arena}_runtime.kark`; that is compiler-generated
+  C23, **not** a native `.kark` implementation.
+
+## KAMA target (slices 2–9)
+
+1. complete borrowing and lifetime validation on both engines;
+2. escape analysis integrated with allocation eligibility;
+3. compiler-generated deterministic destruction through verified compiler
+   capabilities only;
+4. native allocator metadata and failure behavior, with the `alloc int[n]`
+   indexing defect reproduced before any change;
+5. native reference counting and weak references, with cycle limits recorded;
+6. native arenas and regions with safe bulk invalidation;
+7. an adaptive allocation planner that selects strategies only when analysis
+   proves them safe and explains decisions in diagnostics;
+8. native parity and safety qualification with Go/C retained only as oracles.
+
+Tracing GC is outside this plan unless separately approved.

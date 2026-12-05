@@ -1,0 +1,7 @@
+// KAMA Slice 1 negative: consuming the same binding twice.
+func main() {
+    let x = 1
+    let y = move(x)
+    let z = move(x)
+    print(y)
+}
