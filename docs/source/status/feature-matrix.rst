@@ -1184,8 +1184,9 @@ wrappers refuse by name. Full native ``stdlib_v2`` parity is NOT claimed.
 Native stdlib string wrappers (v1.3.0 condition 2)
 ==================================================
 
-`str_len` and `str_trim` from `std.string` execute on the C-free native target
-by lowering directly to the native `len` and `trim` builtins. Every other
+`str_len`, `str_trim`, `str_concat`, `str_empty` and `str_is_empty` from
+`std.string` execute on the C-free native target by lowering to native `len`,
+`trim`, `+` and `len(s) == 0`. Every other
 `std.string` wrapper refuses by name with `error[K145]`, and the C23 path keeps
 the full module. This is a bounded slice, not full native `stdlib_v2`.
 
@@ -1197,7 +1198,7 @@ the full module. This is a bounded slice, not full native `stdlib_v2`.
      - Status
      - Engines
      - Gate
-   * - ``str_len`` / ``str_trim`` native execution
+   * - ``str_len`` / ``str_trim`` / ``str_concat`` / ``str_empty`` / ``str_is_empty`` native execution
      - Stable (bounded)
      - kcc native, C23
      - ``TestPhaseV130S_NativeStringWrappers``
