@@ -198,3 +198,13 @@ targets on the self-hosting path. Phase 121 ("Compiler Independence
 Foundation") extends this: one Karkain-owned component from the inventory
 becomes measurably more real, more integrated, and more responsible in
 the actual kcc pipeline, with an evidence report instead of a plan.
+
+Language and Compiler Contract
+------------------------------
+
+The engine-boundary contract (supported surface, guarantees, explicit
+refusals, KIR and backend responsibilities, runtime/ABI, target evidence,
+and v1.3.0 acceptance gates) is recorded in
+``docs/architecture/V1.3-LANGUAGE-AND-COMPILER-CONTRACT.md``. Where that
+document and ``SPEC.md`` disagree, the disagreement is documentation drift,
+not a new capability; the contract's drift section records the items to fix.
