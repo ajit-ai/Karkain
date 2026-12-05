@@ -1055,3 +1055,34 @@ diagnostic, while an exhaustive match still builds.
      - Stable
      - Go, kcc
      - ``TestPhaseV1223_OptionMatchNonExhaustive``
+
+Atomic surface (v1.2.45 package 1)
+==================================
+
+``@atomic_load``, ``@atomic_store``, ``@atomic_fetch_add``,
+``@atomic_fetch_sub``, ``@atomic_exchange`` and ``@atomic_cas`` emit C11
+stdatomic calls on both C23 engines with identical operation and memory-order
+spelling. Native targets refuse by name with ``error[K145]`` (the v1.2.13
+platform decision is preserved). This is an emission-level contract: no
+executable concurrent litmus program is claimed yet.
+
+.. list-table:: Atomic matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - Six operations x five memory orders emitted identically
+     - Stable (C23)
+     - Go, kcc
+     - ``TestPhaseV1245A_C23EmissionMatchesGo``
+   * - ``<stdatomic.h>`` and CAS helper in both preambles
+     - Stable (C23)
+     - Go, kcc
+     - ``TestPhaseV1245A_C23EmissionMatchesGo``
+   * - Native refusal names ``atomic`` and writes no image
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1245A_NativeRefusalBothEngines``

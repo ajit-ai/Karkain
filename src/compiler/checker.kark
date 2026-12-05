@@ -1442,6 +1442,18 @@ func checkExpr(tab, e, loop) {
         return
     }
 
+    // v1.2.45 package 1: atomic operands are ordinary expressions; the C23
+    // backend lowers them to C11 stdatomic calls.
+    if (nt == "AtomicOp") {
+        Value aa = atomicOpArgs(e)
+        int ai = 0
+        while (ai < len(aa)) {
+            checkExpr(tab, aa[ai], loop)
+            ai = ai + 1
+        }
+        return
+    }
+
     if (nt == "Borrow") {
         Value bo = borrowOp(e)
         if (getNodeType(bo) == "Ident") {

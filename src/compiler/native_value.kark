@@ -6335,6 +6335,11 @@ func natNativeLowerAssign(s, stmts, plan, tbl, roffs, sidx, lhs, rhs) {
 
 func natNativeScanValue(expr, stmts, plan, line, tbl, allowStr, fns) {
     string t = nodeType(expr)
+    // v1.2.45 package 1: the native target has no atomic primitives (v1.2.13
+    // platform decision). Refuse by name, never emit a bogus call.
+    if (t == NODE_ATOMIC_OP()) {
+        return natNativeRefuse("@atomic_* is not lowered by the native driver", line)
+    }
     if (t == NODE_INT_LIT()) { return "" }
     if (t == NODE_STRING_LIT()) { return "" }
     if (t == NODE_SLICE()) {
@@ -6501,6 +6506,9 @@ if (nodeType(expr) == NODE_IDENT()) {
 // producer in this slice.
 func natEmitIntExpr(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
     string t = nodeType(e)
+    if (t == NODE_ATOMIC_OP()) {
+        return natNativeRefuse("@atomic_* is not lowered by the native driver", 0)
+    }
     if (t == NODE_INT_LIT()) {
         return natMovRegImm64(s, natRegRAX(), int(intLitVal(e)))
     }

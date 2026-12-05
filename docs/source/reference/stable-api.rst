@@ -299,6 +299,11 @@ Stable diagnostic expectations
   Gate: ``TestPhaseForScope_``; see ``docs/audit/FOR-SCOPE-CORRECTIVE.md``.
 * ``karkain check --format=json`` emits the ``karkain-diagnostics-v1`` JSON
   contract.
+* ``@atomic_*`` (``load``, ``store``, ``fetch_add``, ``fetch_sub``,
+  ``exchange``, ``cas``) is a C23-only surface on both engines since v1.2.45
+  package 1. The trailing ordering string is optional (default ``seq_cst``).
+  Native targets refuse with ``error[K145]`` naming ``atomic``; gate
+  ``TestPhaseV1245A_``. Audit: ``docs/audit/V1.2.45-ATOMIC-QUALIFICATION.md``.
 * Runtime failure model: ``runtime error: <kind> at <file>:<line>`` with a
   ``stack:`` trace, byte-identical on both engines.
 * Exit codes above always map to the documented contract, never ad-hoc

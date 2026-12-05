@@ -1887,9 +1887,54 @@ func parseUnary(state) {
 // Parse primary expressions
 // ============================================================
 
+// v1.2.45 package 1: @atomic_<op>(args..., [order]). The trailing string
+// literal is the memory order and is removed from the argument list, matching
+// Go's AtomicOp node exactly. The native driver refuses this node by name.
+func parseAtomicExpr(state, op, line) {
+    psAdvance(state) // consume the atomic_<op> identifier
+    Value args = []
+    if (psCurKind(state) == TK_LPAREN()) { psAdvance(state) }
+    int guard = 0
+    while (psCurKind(state) != TK_RPAREN() && psCurKind(state) != TK_EOF() && guard < 8) {
+        int before = psPos(state)
+        Value arg = parseExpr(state)
+        if (arg != []) { args = appendArray(args, arg) }
+        if (psPos(state) <= before) { guard = guard + 1 }
+        if (psCurKind(state) == TK_COMMA()) { psAdvance(state) }
+    }
+    if (psCurKind(state) == TK_RPAREN()) { psAdvance(state) }
+    string order = "seq_cst"
+    if (len(args) > 1 && getNodeType(args[len(args) - 1]) == "StringLiteral") {
+        string o = literalValue(args[len(args) - 1])
+        if (o == "relaxed" || o == "acquire" || o == "release" || o == "acq_rel" || o == "seq_cst") {
+            order = o
+            Value kept = []
+            int i = 0
+            while (i < len(args) - 1) {
+                kept = appendArray(kept, args[i])
+                i = i + 1
+            }
+            args = kept
+        }
+    }
+    return makeAtomicOp(op, args, order, line)
+}
+
 func parsePrimary(state) {
     int kind = psCurKind(state)
     int line = psLine(state)
+
+    if (kind == TK_AT()) {
+        psAdvance(state) // consume '@'
+        if (psCurKind(state) == TK_IDENT()) {
+            string an = psCurLiteral(state)
+            if (substr(an, 0, 7) == "atomic_") {
+                string op = substr(an, 7, len(an) - 7)
+                return parseAtomicExpr(state, op, line)
+            }
+        }
+        psAddError(state, "unexpected '@' annotation in expression")
+    }
 
     // Character literal -> integer code point.
     if (kind == TK_CHAR_LIT()) {

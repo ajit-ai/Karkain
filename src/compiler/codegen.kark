@@ -800,10 +800,14 @@ func emitC11Preamble(state) {
     emitLine(state, "#include <math.h>")
     emitLine(state, "#include <stdarg.h>")
     emitLine(state, "#include <dirent.h>")
+    // v1.2.45 package 1: C11 atomics mirror the Go front end's preamble.
+    emitLine(state, "#include <stdatomic.h>")
     // v1.2.34 signal control: the generated runtime has its own includes
     // stripped, so signal()/raise() must be declared by the preamble.
     emitLine(state, "#include <signal.h>")
     emitNewline(state)
+    // v1.2.45 package 1: CAS helper, byte-for-byte the same body as Go's.
+    emitLine(state, "int karkain_atomic_cas(volatile _Atomic(int)* p, int expected, int desired, memory_order o) { return atomic_compare_exchange_strong_explicit(p, &expected, desired, o, memory_order_relaxed); }")
     emitLine(state, "static int _karkain_gargc = 0;")
     emitLine(state, "static char** _karkain_gargv = 0;")
     emitNewline(state)
@@ -1236,8 +1240,56 @@ func codegenConstFold(state, node) {
     return [0, 0]
 }
 
+// v1.2.45 package 1: C11 memory-order spelling must match the Go oracle's
+// memoryOrderC exactly, including the seq_cst default.
+func codegenAtomicOrder(order) {
+    if (order == "relaxed") { return "memory_order_relaxed" }
+    if (order == "acquire") { return "memory_order_acquire" }
+    if (order == "release") { return "memory_order_release" }
+    if (order == "acq_rel") { return "memory_order_acq_rel" }
+    return "memory_order_seq_cst"
+}
+
+func emitC11Atomic(state, node) {
+    string op = atomicOpName(node)
+    Value args = atomicOpArgs(node)
+    string ord = codegenAtomicOrder(atomicOpOrder(node))
+    string open = "atomic_" + op + "_explicit((volatile _Atomic(int)*("
+    if (op == "cas") { open = "karkain_atomic_cas((volatile _Atomic(int)*(" }
+    if (op != "load" && op != "store" && op != "fetch_add" &&
+        op != "fetch_sub" && op != "exchange" && op != "cas") {
+        emit(state, "0")
+        return
+    }
+    if (len(args) < 1) { emit(state, "0"); return }
+    emit(state, open)
+    emitC11Expr(state, args[0])
+    emit(state, "))")
+    if (op == "load") {
+        emit(state, ", " + ord + ")")
+        return
+    }
+    if (len(args) < 2) { emit(state, ", " + ord + ")"); return }
+    if (op == "cas") {
+        emit(state, ", (int)(")
+        emitC11Expr(state, args[1])
+        emit(state, "), (int)(")
+        if (len(args) > 2) { emitC11Expr(state, args[2]) }
+        emit(state, "), " + ord + ")")
+        return
+    }
+    emit(state, ", (int)(")
+    emitC11Expr(state, args[1])
+    emit(state, "), " + ord + ")")
+}
+
 func emitC11Expr(state, node) {
     string nt = getNodeType(node)
+
+    if (nt == "AtomicOp") {
+        emitC11Atomic(state, node)
+        return
+    }
 
     // v1.2.44 slice 2: move(x) is a compile-time ownership fact. The checker
     // validates the node; codegen emits only the operand (slice 1's stray

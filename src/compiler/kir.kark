@@ -198,6 +198,19 @@ func kirExpr(node) {
     if (t == "FloatLiteral") { return literalValue(node) }
     if (t == "BoolLiteral") { return literalValue(node) }
     if (t == "StringLiteral") { return "\"" + literalValue(node) + "\"" }
+    if (t == "AtomicOp") {
+        // v1.2.45 package 1: render by name so a native request refuses with
+        // "unsupported expression operator 'atomic-<op>'" rather than the
+        // anonymous "expr" fallback. The C23 path does not use this text.
+        string s = "(atomic-" + atomicOpName(node)
+        Value aa = atomicOpArgs(node)
+        int ai = 0
+        while (ai < len(aa)) {
+            s = s + " " + kirExpr(aa[ai])
+            ai = ai + 1
+        }
+        return s + ")"
+    }
     if (t == "BinaryExpr") {
         return "(" + binaryOp(node) + " " + kirExpr(binaryLeft(node)) + " " + kirExpr(binaryRight(node)) + ")"
     }
