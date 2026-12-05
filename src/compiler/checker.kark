@@ -308,6 +308,8 @@ func createCheckerTab() {
     tab = appendArray(tab, [])        // 15: use counts parallel to 14 (v1.2.23 Phase 1)
     tab = appendArray(tab, [])        // 16: moved local names (v1.2.44 slice 2)
     tab = appendArray(tab, [])        // 17: linear local type names (v1.2.44 slice 3)
+    tab = appendArray(tab, [])        // 18: borrowed local names (v1.2.44 slice 4)
+    tab = appendArray(tab, [])        // 19: 1 = exclusive borrow, 0 = shared (slice 4)
     return tab
 }
 
@@ -372,6 +374,32 @@ func ckLinearLocalIndex(tab, name) {
         i = i + 1
     }
     return -1
+}
+
+// v1.2.44 slice 4: per-function borrow state, mirroring Go's ownership
+// entries (Borrowed / BorrowedMut). Slots 18/19 are parallel arrays.
+func ckFindBorrow(tab, name) {
+    int i = 0
+    while (i < len(tab[18])) {
+        if (tab[18][i] == name) { return i }
+        i = i + 1
+    }
+    return -1
+}
+func ckIsMutBorrowed(tab, name) {
+    int i = ckFindBorrow(tab, name)
+    if (i >= 0) { return tab[19][i] }
+    return 0
+}
+func ckIsBorrowed(tab, name) {
+    if (ckFindBorrow(tab, name) >= 0) { return 1 }
+    return 0
+}
+func ckAddBorrow(tab, name, mutable) {
+    if (name == "") { return }
+    if (ckFindBorrow(tab, name) >= 0) { return }
+    tab[18] = appendArray(tab[18], name)
+    tab[19] = appendArray(tab[19], mutable)
 }
 func ckParamAdd(tab, name) {
     if (name == "") { return }
@@ -772,6 +800,8 @@ func checkFuncDecl(tab, node, inherit) {
     tab[15] = []
     tab[16] = []
     tab[17] = []
+    tab[18] = []
+    tab[19] = []
     if (inherit == 1) {
         int si = 0
         while (si < len(saved)) {
@@ -1078,7 +1108,29 @@ func checkStmt(tab, s, loop) {
     }
 
     if (nt == "Block") {
+        // v1.2.44 slice 4: borrows introduced inside a block end with it;
+        // outer borrows remain visible inside. Snapshot, inherit by copy,
+        // then restore -- the same discipline the Go borrow checker uses at
+        // popScope.
+        Value savedB = []
+        Value savedM = []
+        int si = 0
+        while (si < len(tab[18])) {
+            savedB = appendArray(savedB, tab[18][si])
+            savedM = appendArray(savedM, tab[19][si])
+            si = si + 1
+        }
+        tab[18] = []
+        tab[19] = []
+        int ri = 0
+        while (ri < len(savedB)) {
+            tab[18] = appendArray(tab[18], savedB[ri])
+            tab[19] = appendArray(tab[19], savedM[ri])
+            ri = ri + 1
+        }
         checkStmts(tab, blockStmts(s), loop)
+        tab[18] = savedB
+        tab[19] = savedM
         return
     }
 
@@ -1294,6 +1346,8 @@ func checkExpr(tab, e, loop) {
     tab[15] = []
     tab[16] = []
     tab[17] = []
+    tab[18] = []
+    tab[19] = []
         int j = 0
         while (j < len(outer)) {
             ckLocalAdd(tab, outer[j])
@@ -1314,7 +1368,33 @@ func checkExpr(tab, e, loop) {
     }
 
     if (nt == "Borrow") {
-        checkExpr(tab, borrowOp(e), loop)
+        Value bo = borrowOp(e)
+        if (getNodeType(bo) == "Ident") {
+            string bn = identName(bo)
+            if (ckLocalHas(tab, bn) == 1) {
+                if (ckIsMoved(tab, bn) == 1) {
+                    ckAddError(tab, "K003", borrowLine(e), "cannot borrow moved value: '" + bn + "'")
+                    return
+                }
+                if (borrowMut(e) == 1) {
+                    if (ckIsBorrowed(tab, bn) == 1) {
+                        ckAddError(tab, "K003", borrowLine(e), "cannot mutably borrow '" + bn + "' — already borrowed")
+                    } else {
+                        ckAddBorrow(tab, bn, 1)
+                    }
+                } else {
+                    if (ckIsMutBorrowed(tab, bn) == 1) {
+                        ckAddError(tab, "K003", borrowLine(e), "cannot borrow '" + bn + "' — mutably borrowed")
+                    } else {
+                        ckAddBorrow(tab, bn, 0)
+                    }
+                }
+            }
+            // Like Go's checkBorrow, an identifier target is resolved here and
+            // is NOT descended into: the borrow itself is not a value read.
+            return
+        }
+        checkExpr(tab, bo, loop)
         return
     }
     if (nt == "Move") {
@@ -1385,6 +1465,11 @@ func checkIdent(tab, e) {
             // so the linear count becomes 2 and K160 fires alongside K003.
             int li = ckLinearLocalIndex(tab, name)
             if (li >= 0) { tab[15][li] = tab[15][li] + 1 }
+            return
+        }
+        // v1.2.44 slice 4: reading a value while it is exclusively borrowed.
+        if (ckIsMutBorrowed(tab, name) == 1) {
+            ckAddError(tab, "K003", identLine(e), "cannot use '" + name + "' while mutably borrowed")
             return
         }
         // v1.2.23 Phase 1: count uses of linear locals.

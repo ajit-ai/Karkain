@@ -388,6 +388,12 @@ Karkain targets **safe by default, unsafe with `@raw`**.
 - The borrow checker (`pkg/sema/borrow_checker.go`, Phase 51) enforces lexical
   scoping of borrows.
 
+v1.2.44 slice 4: the self-hosted engine lowers `&x` / `&mut x` transparently
+like the Go front end and enforces the same aliasing rules with `error[K003]`
+and identical phrases (exclusive-over-shared, two exclusive, read while
+exclusively borrowed, borrow of a moved local). Borrows introduced in a block
+end with the block. Gate: `TestPhaseV1244D_`.
+
 ### 5.3 Raw memory
 - `@raw(addr)` read, `@raw(addr, val)` write Ã¢â‚¬â€ escapes safety checks, target of
   hardware/FFI access.

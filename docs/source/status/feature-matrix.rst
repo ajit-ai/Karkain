@@ -969,3 +969,36 @@ A linear type used as a **function parameter type** is still rejected by
 kcc with ``error[K102]`` while Go accepts it. This separate signature gap
 predates slice 3 and is recorded in
 ``docs/audit/V1.2.44-MEMORY-SAFETY-BASELINE.md``.
+
+Aliasing rules (v1.2.44 slice 4)
+================================
+
+``&x`` and ``&mut x`` are borrow annotations with no runtime representation.
+Both engines accept multiple shared borrows and reject an exclusive borrow
+over a live borrow, a second exclusive borrow, a read while exclusively
+borrowed, and a borrow of a moved local, with identical K003 phrases.
+
+.. list-table:: Aliasing matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - Multiple shared borrows accepted
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244D_AliasingBothEngines/shared_borrows_allowed``
+   * - Exclusive-over-shared / two exclusive rejected
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244D_AliasingBothEngines/mut_after_shared``
+   * - Read while exclusively borrowed rejected
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244D_AliasingBothEngines/read_while_exclusive``
+   * - Borrow of a moved local rejected
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244D_AliasingBothEngines/borrow_after_move``
