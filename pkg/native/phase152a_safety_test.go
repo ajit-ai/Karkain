@@ -131,15 +131,21 @@ func TestNativeOrdinaryUndefinedFunctionStillGeneric(t *testing.T) {
 }
 
 // TestNativeNonSocketBuiltinsUnaffected proves the capability table is scoped:
-// it must name ONLY the seven socket builtins, so an unrelated name is not
-// swept into the boundary.
+// it names the seven original socket builtins plus the nine UDP/WebSocket
+// builtins added in v1.2.21 (v1.2.45 package 5 closed the missing-map gap),
+// and no unrelated name may be swept into the boundary.
 func TestNativeNonSocketBuiltinsUnaffected(t *testing.T) {
-	if len(nativeSocketBuiltins) != 7 {
-		t.Errorf("nativeSocketBuiltins has %d entries, want exactly the 7 socket builtins", len(nativeSocketBuiltins))
+	if len(nativeSocketBuiltins) != 16 {
+		t.Errorf("nativeSocketBuiltins has %d entries, want exactly 16 (7 socket + 9 UDP/WS)", len(nativeSocketBuiltins))
 	}
 	for _, name := range []string{"trim", "split", "sha256_hex", "len", "push", "print", "base64_encode_bytes"} {
 		if nativeSocketBuiltins[name] {
 			t.Errorf("%s is wrongly inside the socket capability boundary", name)
+		}
+	}
+	for _, name := range []string{"udp_send", "udp_send_on", "udp_bind", "udp_recv", "udp_last_error", "ws_accept", "ws_send_text", "ws_recv_text", "ws_last_error"} {
+		if !nativeSocketBuiltins[name] {
+			t.Errorf("%s is missing from the socket capability boundary", name)
 		}
 	}
 	for name := range nativeSocketBuiltins {
