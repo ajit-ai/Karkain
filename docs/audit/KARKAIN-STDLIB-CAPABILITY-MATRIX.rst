@@ -214,3 +214,26 @@ image: the native driver has no stdlib import support, and the Go backend has
 no socket emitter. These are v1.2.0 closure conditions 2 and 3, carried to
 v1.3.0 as UNMET by owner-authorized amendment. See
 ``KARKAIN-FOUNDATION-STATUS.rst`` §4.
+
+
+Current reconciliation (v1.2.45 package 3)
+==========================================
+
+The tables above are the dated audit at commit ``b554370`` and are kept for
+history. The current, machine-checked verdicts live in
+``docs/inventory/stdlib-api-verdicts.json`` and are gated by
+``TestPhaseV1245C_``. Measured changes since the dated audit:
+
+* ``std.env``, ``std.process`` and ``std.config`` gained executing both-engine
+  gates (``TestPhaseV1234_``, ``TestPhaseV1234S_``, ``TestPhaseP0_``).
+* ``std.core`` and ``std.math`` are now VERIFIED by exact stdout witnesses
+  (``identity(7)`` -> ``7``, ``math_gcd(12,18)`` -> ``6``) on both engines.
+* ``std.filesystem`` is PARTIAL: it executes with ``std.env`` imported, but
+  importing it alone fails on both engines with undefined ``env_get_or``.
+* ``std.time``, ``std.random``, ``std.log`` and ``std.system`` remain
+  UNVERIFIED for the reasons in the registry.
+* ``std.gpu`` and ``std.async`` remain SOURCE ONLY and are refused on both
+  engines. The language-level ``async``/``await`` lowering (v1.2.31) is a
+  separate surface from ``std.async``.
+
+Source presence is never upgraded to a capability verdict by this document.

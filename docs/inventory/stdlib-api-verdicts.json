@@ -1,0 +1,84 @@
+{
+  "schema": "karkain-stdlib-api-verdicts-v1",
+  "baseline": "main 39d03a5, VERSION 1.2.0",
+  "statuses": {
+    "VERIFIED": "A located, CI-wired gate executes a program importing the module and checks output on both engines.",
+    "PARTIAL": "Executable evidence exists, but a documented API or import path is incomplete; the gap must be named.",
+    "UNVERIFIED": "Source exists and import resolves, but no executing gate checks the documented APIs.",
+    "SOURCE_ONLY": "Source exists but the module is not importable on either engine; redesign or runtime backing is required."
+  },
+  "modules": [
+    {
+      "module": "std.env",
+      "status": "VERIFIED",
+      "gate_file": "pkg/cli/phase_v1234_osctl_test.go",
+      "gate_pattern": "TestPhaseV1234_OsctlBothEngines",
+      "note": "env_set/env_get/env_has on both engines; osctl_* builtins owned by kcc."
+    },
+    {
+      "module": "std.process",
+      "status": "VERIFIED",
+      "gate_file": "pkg/cli/phase_v1234s_signals_test.go",
+      "gate_pattern": "TestPhaseV1234S_SignalControlBothEngines",
+      "note": "process control and signal ignore/default/raise on both engines."
+    },
+    {
+      "module": "std.config",
+      "status": "VERIFIED",
+      "gate_file": "pkg/cli/phase_p0_module_resolution_test.go",
+      "gate_pattern": "TestPhaseP0_ModuleResolutionReliability",
+      "note": "config_has witness and transitive config->env assembly on both engines."
+    },
+    {
+      "module": "std.filesystem",
+      "status": "PARTIAL",
+      "gate_file": "pkg/cli/phase_v1234_osctl_test.go",
+      "gate_pattern": "TestPhaseV1234_OsctlBothEngines",
+      "note": "fs_* executed on both engines when std.env is imported. Known gap: importing std.filesystem ALONE fails on both engines with undefined 'env_get_or' (missing transitive import)."
+    },
+    {
+      "module": "std.core",
+      "status": "VERIFIED",
+      "gate_file": "pkg/cli/phase_v1245c_stdlib_api_test.go",
+      "gate_pattern": "TestPhaseV1245C_CoreAndMathWitnesses",
+      "note": "identity(7) prints 7 on both engines."
+    },
+    {
+      "module": "std.math",
+      "status": "VERIFIED",
+      "gate_file": "pkg/cli/phase_v1245c_stdlib_api_test.go",
+      "gate_pattern": "TestPhaseV1245C_CoreAndMathWitnesses",
+      "note": "math_gcd(12,18) prints 6 on both engines."
+    },
+    {
+      "module": "std.time",
+      "status": "UNVERIFIED",
+      "note": "Import resolves on both engines, but functions shell out to PowerShell and are nondeterministic; no executing gate checks the documented surface."
+    },
+    {
+      "module": "std.random",
+      "status": "UNVERIFIED",
+      "note": "Import resolves, but random_shuffle returns its input unchanged and random_seed ignores its argument (functional no-ops in source); no executing gate."
+    },
+    {
+      "module": "std.log",
+      "status": "UNVERIFIED",
+      "note": "Import resolves, but the module depends on shell-backed std.time; no executing gate."
+    },
+    {
+      "module": "std.system",
+      "status": "UNVERIFIED",
+      "note": "Import resolves, but the module declares import \"libc\" and no executing gate checks its documented APIs."
+    },
+    {
+      "module": "std.gpu",
+      "status": "SOURCE_ONLY",
+      "note": "Not importable on either engine: import \"libc\" with GPU typed annotations and no runtime backing."
+    },
+    {
+      "module": "std.async",
+      "status": "SOURCE_ONLY",
+      "note": "Not importable on either engine: actor.kark uses libc/tuple surfaces with no runtime backing and fails at parse/check time with generic diagnostics (no named libc error); the language-level async/await lowering (v1.2.31) is a separate surface."
+    }
+  ]
+}

@@ -1116,3 +1116,35 @@ atomics by name.
      - Stable
      - both
      - ``TestPhaseV1245B_RaceModelIsDocumented``
+
+Stdlib API audit (v1.2.45 package 3)
+====================================
+
+Module verdicts are recorded in ``docs/inventory/stdlib-api-verdicts.json`` and
+mirrored in ``stable-api.rst``. A VERIFIED or PARTIAL row must name a gate file
+and test; an UNVERIFIED or SOURCE ONLY row must state a reason and claim no
+gate. The audit deliberately keeps the known gaps visible rather than calling
+source presence completion.
+
+.. list-table:: Stdlib audit matrix
+   :widths: 26 14 60
+   :header-rows: 1
+
+   * - Module
+     - Status
+     - Gate / reason
+   * - ``std.env`` / ``std.process`` / ``std.config``
+     - VERIFIED
+     - ``TestPhaseV1234_`` / ``TestPhaseV1234S_`` / ``TestPhaseP0_``
+   * - ``std.core`` / ``std.math``
+     - VERIFIED
+     - ``TestPhaseV1245C_CoreAndMathWitnesses``
+   * - ``std.filesystem``
+     - PARTIAL
+     - gated with ``std.env``; alone it fails on ``env_get_or``
+   * - ``std.time`` / ``std.random`` / ``std.log`` / ``std.system``
+     - UNVERIFIED
+     - nondeterministic, functional no-ops, or ungated surfaces
+   * - ``std.gpu`` / ``std.async``
+     - SOURCE ONLY
+     - not importable on either engine; no runtime backing
