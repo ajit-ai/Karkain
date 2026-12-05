@@ -284,13 +284,15 @@ Stable diagnostic expectations
 * ``K160`` carries ``linear type variable '<name>' of type '<T>'`` on both
   engines since v1.2.44 slice 3; a single ``move(x)`` consumes a linear binding
   exactly once and is accepted by both. Gate: ``TestPhaseV1244C_``.
-* ``K116`` is a capability refusal, not a program defect: the self-hosted engine
-  (kcc) has no machine-code backend, so a C-free native target
-  (``native-x86_64-linux`` / ``-windows`` / ``-macos``) requested under kcc is
-  refused loudly instead of being silently built by the Go engine. The three
-  native targets are Go-owned; kcc owns C23. See
-  :doc:`/development/roadmap` (increment 151A) and
-  ``docs/audit/PHASE-151-BASELINE.md``.
+* ``K116`` was the engine-capability refusal used when a native target was
+  requested under an engine that did not own it. It remains a registered
+  diagnostic code for tooling compatibility, but **no current target refuses
+  with K116**: kcc owns all three C-free x86-64 targets
+  (``native-x86_64-linux`` / ``-windows`` / ``-macos``) through the same
+  KIR-driven native driver, and the Go engine is the reference oracle. The
+  earlier statement that kcc owns only C23 is obsolete (Phase 151D, A1 and
+  Phase B). See ``docs/audit/A1-NATIVE-BUILD-RUN-BASELINE.md`` and
+  ``docs/architecture/V1.3-LANGUAGE-AND-COMPILER-CONTRACT.md``.
 * A C-style ``for`` binding read after the loop is a name-resolution error on
   both engines: ``error[K002]`` (Go) / ``error[K102]`` (kcc). ``for-in``,
   ``while``, ``if`` and ``Block`` declarations remain visible afterwards.

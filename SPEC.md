@@ -1,6 +1,6 @@
 # Karkain Language Specification
 
-**Version:** 1.1.0
+**Version:** 1.2.0
 **Status:** Production — extracted from the reference compiler (`pkg/lexer`, `pkg/parser`, `pkg/sema`, `pkg/codegen`, `pkg/ir/ssa`)
 **Date:** 2026-09-23
 
