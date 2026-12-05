@@ -364,3 +364,60 @@ Snapshot maintenance
    :doc:`/status/beta` — the Beta 1 capability assessment.
    :doc:`/status/rc-checklist` — the readiness checklist that consumes this
    snapshot.
+
+Stdlib API verdicts (v1.2.45 package 3)
+=======================================
+
+The machine-readable ledger is
+``docs/inventory/stdlib-api-verdicts.json``; gate ``TestPhaseV1245C_`` checks
+that every VERIFIED/PARTIAL row names a gate file that exists and contains the
+named test. Statuses are **VERIFIED**, **PARTIAL**, **UNVERIFIED** or
+**SOURCE ONLY**; an UNVERIFIED or SOURCE ONLY row must carry a reason and must
+not claim a gate.
+
+.. list-table:: Stdlib verdict ledger
+   :widths: 18 14 68
+   :header-rows: 1
+
+   * - Module
+     - Status
+     - Evidence or reason
+   * - ``std.env``
+     - VERIFIED
+     - ``TestPhaseV1234_OsctlBothEngines``
+   * - ``std.process``
+     - VERIFIED
+     - ``TestPhaseV1234S_SignalControlBothEngines``
+   * - ``std.config``
+     - VERIFIED
+     - ``TestPhaseP0_ModuleResolutionReliability``
+   * - ``std.core``
+     - VERIFIED
+     - ``TestPhaseV1245C_CoreAndMathWitnesses`` (``identity(7)`` -> ``7``)
+   * - ``std.math``
+     - VERIFIED
+     - ``TestPhaseV1245C_CoreAndMathWitnesses`` (``math_gcd(12,18)`` -> ``6``)
+   * - ``std.filesystem``
+     - PARTIAL
+     - ``TestPhaseV1234_OsctlBothEngines``; importing it **alone** fails on
+       both engines because ``env_get_or`` needs ``std.env`` first
+   * - ``std.time``
+     - UNVERIFIED
+     - PowerShell-backed and nondeterministic; no executing gate
+   * - ``std.random``
+     - UNVERIFIED
+     - ``random_shuffle`` is a no-op and ``random_seed`` ignores its argument
+   * - ``std.log``
+     - UNVERIFIED
+     - depends on shell-backed ``std.time``; no executing gate
+   * - ``std.system``
+     - UNVERIFIED
+     - import resolves, but APIs are not gated and the source declares
+       ``import "libc"``
+   * - ``std.gpu``
+     - SOURCE ONLY
+     - not importable on either engine; no runtime backing
+   * - ``std.async``
+     - SOURCE ONLY
+     - not importable on either engine; language-level ``async``/``await`` is
+       a separate surface
