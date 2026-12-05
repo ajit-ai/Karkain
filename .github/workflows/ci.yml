@@ -353,6 +353,10 @@ jobs:
       - name: Run v1.2.45 atomic qualification gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1245A_' -count=1 -timeout 30m
 
+      # v1.2.45 package 2: concurrency happens-before and race boundary.
+      - name: Run v1.2.45 race model gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1245B_' -count=1 -timeout 30m
+
       - name: Native arithmetic execution check
         if: needs.changes.outputs.native == 'true'
         shell: bash
@@ -845,6 +849,10 @@ jobs:
       # v1.2.45 package 1: atomic C23 emission parity + native refusal.
       - name: Run v1.2.45 atomic qualification gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1245A_' -count=1 -timeout 30m
+
+      # v1.2.45 package 2: concurrency happens-before and race boundary.
+      - name: Run v1.2.45 race model gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1245B_' -count=1 -timeout 30m
 
       # A1: kcc writes and runs a native image itself. Direct kcc invocation
       # plus PATH shims; the legacy path is the non-empty positive control.

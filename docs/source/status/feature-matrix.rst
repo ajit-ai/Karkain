@@ -1086,3 +1086,32 @@ executable concurrent litmus program is claimed yet.
      - Stable
      - Go, kcc
      - ``TestPhaseV1245A_NativeRefusalBothEngines``
+Race model (v1.2.45 package 2)
+==============================
+
+The documented happens-before edges are ``join(task)``, channel ``send`` to
+``receive``, ``wait_all()`` and serialized actor delivery. Tasks are otherwise
+unordered and unsynchronized shared mutable state is an undefined data race.
+Neither engine provides race detection; native targets refuse concurrency and
+atomics by name.
+
+.. list-table:: Race model matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - ``join`` / channel / ``wait_all`` determinism, repeated runs
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1245B_HappensBeforeDeterminism``
+   * - Native concurrency refusal names ``spawn``
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1245B_NativeConcurrencyRefusedBothEngines``
+   * - Race-model section exists in the language docs
+     - Stable
+     - both
+     - ``TestPhaseV1245B_RaceModelIsDocumented``

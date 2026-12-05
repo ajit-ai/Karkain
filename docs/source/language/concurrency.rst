@@ -162,3 +162,51 @@ Scheduler internals
 * Cancellation is a single atomic request flag. A queued task checks it
   before running and skips its body; a finished task ignores it. Nothing is
   killed mid-execution.
+
+Race model
+==========
+
+The scheduler gives a small, explicit set of ordering guarantees. Everything
+outside them is the programmer's responsibility; there is **no race detection**
+in either engine.
+
+Happens-before edges
+--------------------
+
+* ``join(task)`` returns only after the task body has finished. Everything the
+  task wrote before returning is visible to the joining task afterwards.
+* A channel ``send`` of a value happens before the ``receive`` that takes that
+  value. Channel close drains deterministically: a receive after close and
+  after the buffer is empty returns the close value.
+* ``wait_all()`` returns only after every spawned task has completed, so reads
+  after ``wait_all`` observe all completed task writes.
+* An actor's mailbox is serialized: handler invocations for one actor are
+  ordered by delivery, and ``actorState`` after those deliveries observes the
+  last state adoption.
+
+There is **no** ordering between two tasks merely because both were spawned,
+and no ordering between an actor's state and a task that did not send it a
+message. Unsynchronized shared mutable state is a data race: the language does
+not define its result and the runtime does not detect it. Synchronize with a
+channel, ``join``/``wait_all``, an actor message, or (on the C23 path) the
+``@atomic_*`` operations.
+
+Atomic operations and native targets
+------------------------------------
+
+``@atomic_load``, ``@atomic_store``, ``@atomic_fetch_add``,
+``@atomic_fetch_sub``, ``@atomic_exchange`` and ``@atomic_cas`` are available
+on the C23 path on both engines with explicit C11 memory orders
+(``relaxed``, ``acquire``, ``release``, ``acq_rel``, ``seq_cst``; default
+``seq_cst``). The native target has no atomic primitives or concurrency
+support and refuses both constructs by name with ``error[K145]``. Audit:
+``docs/audit/V1.2.45-ATOMIC-QUALIFICATION.md``.
+
+Evidence
+--------
+
+The guarantees above are pinned by ``TestPhaseV1245B_``: each of
+``join`` visibility, channel handoff and ``wait_all`` completion produces
+exact stdout on both engines across repeated fresh processes. This is a
+determinism contract for the supported patterns, not a claim that races are
+detected or that arbitrary shared-state programs are safe.

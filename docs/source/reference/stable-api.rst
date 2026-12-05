@@ -304,6 +304,11 @@ Stable diagnostic expectations
   package 1. The trailing ordering string is optional (default ``seq_cst``).
   Native targets refuse with ``error[K145]`` naming ``atomic``; gate
   ``TestPhaseV1245A_``. Audit: ``docs/audit/V1.2.45-ATOMIC-QUALIFICATION.md``.
+* Concurrency race model (v1.2.45 package 2): ``join(task)``, channel
+  ``send``→``receive``, ``wait_all()`` and actor delivery establish ordering;
+  two tasks are unordered merely by being spawned, and unsynchronized shared
+  mutable state is an undefined data race. **No race detection** on either
+  engine. See :doc:`/language/concurrency` and gate ``TestPhaseV1245B_``.
 * Runtime failure model: ``runtime error: <kind> at <file>:<line>`` with a
   ``stack:`` trace, byte-identical on both engines.
 * Exit codes above always map to the documented contract, never ad-hoc
