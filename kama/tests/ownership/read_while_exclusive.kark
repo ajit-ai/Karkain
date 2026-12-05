@@ -1,0 +1,6 @@
+// KAMA Slice 1 negative: reading a value while it is exclusively borrowed.
+func main() {
+    let x = 1
+    let a = &mut x
+    print(x)
+}

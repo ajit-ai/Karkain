@@ -20,6 +20,14 @@ document is **not** v1.3.0. The NAT-CALL closure is partial per §4.1's
 carried-over conditions 2–3; the remaining "no-C `stdlib_v2`" and "native
 calls build+execute" halves are v1.3.0 work, not completed. Evidence:
 `NAT-CALL-BASELINE.md`, `v1.3.0-CHECKLIST.md`, control-system changelog 2026-11-23.
+**KAMA amendment (2026-12-06, owner-authorized):** the v1.2.46 line also
+carries the Karkain Adaptive Memory Architecture workstream. It is implemented
+entirely in native `.kark` under `kama/`, one gated slice at a time, with Go/C
+retained only as temporary reference oracles. Final qualification is v1.3.0 GA;
+**no v1.4.x language-development series is created**. Control record:
+`docs/audit/KARKAIN-IMPLEMENTATION-CONTROL.md` §4.4 / §8; slice-1 baseline:
+`docs/audit/V1.2.46-KAMA-SLICE1-BASELINE.md`.
+
 **Companion documents** (this file does not replace them):
 
 | Document | Role |
