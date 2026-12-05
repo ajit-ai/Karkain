@@ -270,6 +270,16 @@ registry is a simulation only. ``import "C"`` syntax is accepted, but a typed
 C call is not proven to link. Decision and gate:
 ``docs/audit/V1.2.34-DYNLIB-BOUNDARY.md``, ``TestPhaseV1234D_``.
 
+kcc-owned package manager slice
+===============================
+
+``karkain pkg deps`` routes to the self-hosted engine when
+``KARKAIN_ENGINE=kcc``; ``src/compiler/main.kark`` parses ``karkain.toml`` and
+prints a deterministic ``NAME VERSION SOURCE`` listing or ``No dependencies``.
+The Go engine prints the same lines. ``--tree``, ``--outdated`` and all other
+package commands remain Go-owned. Gate ``TestPhaseV130P_``; audit
+``docs/audit/V1.3.0-KCC-PM-DEPS.md``.
+
 Stable diagnostic expectations
 ==============================
 

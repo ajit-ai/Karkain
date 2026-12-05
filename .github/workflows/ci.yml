@@ -373,6 +373,10 @@ jobs:
       - name: Run v1.3.0 native stdlib string gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130S_' -count=1 -timeout 30m
 
+      # v1.3.0 condition 4 slice 1: kcc-owned pkg deps.
+      - name: Run v1.3.0 kcc package manager gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130P_' -count=1 -timeout 30m
+
       - name: Native arithmetic execution check
         if: needs.changes.outputs.native == 'true'
         shell: bash
@@ -885,6 +889,10 @@ jobs:
       # v1.3.0 condition 2 slice 1: native std.string wrappers.
       - name: Run v1.3.0 native stdlib string gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130S_' -count=1 -timeout 30m
+
+      # v1.3.0 condition 4 slice 1: kcc-owned pkg deps.
+      - name: Run v1.3.0 kcc package manager gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130P_' -count=1 -timeout 30m
 
       # A1: kcc writes and runs a native image itself. Direct kcc invocation
       # plus PATH shims; the legacy path is the non-empty positive control.

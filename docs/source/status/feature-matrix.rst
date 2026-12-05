@@ -1181,6 +1181,26 @@ wrappers refuse by name. Full native ``stdlib_v2`` parity is NOT claimed.
      - ``TestPhaseV1245D_UnsupportedWrappersRefusedByName``
 
 
+kcc-owned `pkg deps` (v1.3.0 condition 4)
+=========================================
+
+``karkain pkg deps`` is owned by ``src/compiler/main.kark`` under the kcc
+engine and produces the same deterministic sorted listing on both engines.
+``--tree``, ``--outdated`` and other PM commands remain Go-owned.
+
+.. list-table:: PM ownership matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - Direct dependency listing
+     - Stable (bounded)
+     - Go, kcc
+     - ``TestPhaseV130P_PkgDepsBothEngines``
+
 Native stdlib string wrappers (v1.3.0 condition 2)
 ==================================================
 

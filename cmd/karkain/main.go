@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 )
 
@@ -483,6 +484,15 @@ func handlePackageCommand(args []string) int {
 			fmt.Fprintln(os.Stderr, "Error: not in a Karkain project")
 			return cli.ExitPackage
 		}
+		// v1.3.0 condition 4 slice 1: kcc owns dependency listing. The Go
+		// implementation below stays the --engine go reference path.
+		if cli.EngineFromEnv() == cli.EngineKCC {
+			result := cli.KCCPkgDepsCommand(os.Stdout, projectDir)
+			if result.Message != "" {
+				fmt.Print(result.Message)
+			}
+			os.Exit(result.ExitCode)
+		}
 		manifest, pErr := kpkg.ParseManifest(filepath.Join(projectDir, kpkg.ManifestFile))
 		if pErr != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", pErr)
@@ -530,9 +540,16 @@ func handlePackageCommand(args []string) int {
 			}
 			return cli.ExitSuccess
 		}
-		fmt.Printf("%-20s %-8s %-10s %s\n", "PACKAGE", "VERSION", "SOURCE", "URL")
-		for name, dep := range manifest.Dependencies {
-			fmt.Printf("%-20s %-8s %-10s %s\n", name, dep.Version, dep.Source, dep.URL)
+		// v1.3.0 condition 4 slice 1: deterministic, engine-identical output.
+		// The old map-ordered table was not byte-stable across runs.
+		names := make([]string, 0, len(manifest.Dependencies))
+		for name := range manifest.Dependencies {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			dep := manifest.Dependencies[name]
+			fmt.Printf("%s %s %s\n", name, dep.Version, dep.Source)
 		}
 
 	// --- LIST (direct + transitive, resolved/versioned) ---
