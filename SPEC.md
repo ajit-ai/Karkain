@@ -400,6 +400,12 @@ end with the block. Gate: `TestPhaseV1244D_`.
 - `alloc<T>(n)` / `free(ptr)` Ã¢â‚¬â€ manual heap management.
 - `addr`, `*T` pointer types for C interop.
 
+v1.2.44 slice 5: memory is runtime-managed. `alloc T[n]` builds a managed
+array; `free(p)` lowers to a no-op cast on both engines, so a second `free` is
+safe and the value remains usable. Real C `free()` is deliberately not emitted
+(it would introduce use-after-free and double-free). The pre-existing `alloc`
+indexing defect is recorded separately. Gate: `TestPhaseV1244E_`.
+
 ### 5.4 Linear types Ã°Å¸Å¸Â¡
 Values of `linear` types must be consumed exactly once Ã¢â‚¬â€ resource safety
 (file handles, allocations).

@@ -107,3 +107,26 @@ larger expressions and call arguments:
    those negative cases are still accepted there. Parity for negative cases
    is deliberately deferred; ``TestPhaseV1244_NegativeGapIsPinned`` records
    the current boundary so a future change to it is explicit.
+Explicit allocation and free (v1.2.44 slice 5)
+==============================================
+
+Memory is runtime-managed. ``alloc T[n]`` builds a managed array of ``n`` zero
+slots, and ``free(p)`` is a **no-op cast** in the generated C on both engines:
+
+.. code-block:: karkain
+
+   let p = alloc int[2]
+   free(p)
+   print(42)   // 42
+
+This is deliberate (Phase 121): introducing real deallocation would create
+use-after-free and double-free hazards in a language whose containers are
+managed by the runtime arena and free list. A second ``free`` is therefore
+safe, and a value remains usable after ``free``. Both engines emit
+``(void)(p)`` and neither calls the C ``free()`` on the managed value; gate
+``TestPhaseV1244E_``.
+
+.. note::
+
+   Indexing the raw ``alloc`` result is a separate, pre-existing defect that
+   fails identically on both engines. It is outside this contract.

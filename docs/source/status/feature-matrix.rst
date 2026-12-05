@@ -1002,3 +1002,28 @@ borrowed, and a borrow of a moved local, with identical K003 phrases.
      - Stable
      - Go, kcc
      - ``TestPhaseV1244D_AliasingBothEngines/borrow_after_move``
+
+Deallocation contract (v1.2.44 slice 5)
+=======================================
+
+Memory is runtime-managed. ``free(p)`` lowers to a no-op cast on both engines;
+a second ``free`` is safe and the value remains usable. Real C ``free()`` is
+deliberately not emitted, since it would create use-after-free and double-free
+hazards. This is a documented contract, not an unimplemented feature.
+
+.. list-table:: Deallocation matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - ``free`` then continue; double ``free``
+     - Stable (managed no-op)
+     - Go, kcc
+     - ``TestPhaseV1244E_ManagedFreeBothEngines``
+   * - Generated C has the cast and no real ``free(p)``
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244E_FreeLowersToNoOpCast``
