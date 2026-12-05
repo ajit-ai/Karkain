@@ -204,6 +204,11 @@ match value {
 Patterns: `Some(binding)`, `None`, `Ok(binding)`, `Err(binding)`, literals,
 and wildcard. Arms are comma-separated (the trailing comma is optional).
 
+v1.2.44 slice 6: a `match` over an `Option` or `Result` must cover both
+variants. Both engines reject a missing `Some`/`None` or `Ok`/`Err` with the
+same `error[K003]` diagnostic; an exhaustive match still builds. Gate:
+`TestPhaseV1244F_`.
+
 Enum variant patterns are `EnumName.Variant` (tag-only — payload variants are
 matched on their tag, with no binding; payload destructuring
 `Shape.Circle(r)` is not part of the language and is rejected by both parsers

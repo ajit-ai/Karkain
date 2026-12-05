@@ -1027,3 +1027,31 @@ hazards. This is a documented contract, not an unimplemented feature.
      - Stable
      - Go, kcc
      - ``TestPhaseV1244E_FreeLowersToNoOpCast``
+
+Exhaustive match (v1.2.44 slice 6)
+==================================
+
+A ``match`` over an ``Option`` or ``Result`` must cover both variants. Both
+engines now reject a missing ``Some``/``None`` or ``Ok``/``Err`` with the same
+diagnostic, while an exhaustive match still builds.
+
+.. list-table:: Exhaustive match matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - Missing ``None`` / ``Err`` / ``Some`` rejected
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244F_NonExhaustiveRejectedBothEngines``
+   * - Exhaustive match still builds
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1244F_ExhaustiveStillBuilds``
+   * - Frozen v1.2.23 gate widened to both engines
+     - Stable
+     - Go, kcc
+     - ``TestPhaseV1223_OptionMatchNonExhaustive``

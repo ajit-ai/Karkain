@@ -310,6 +310,8 @@ func createCheckerTab() {
     tab = appendArray(tab, [])        // 17: linear local type names (v1.2.44 slice 3)
     tab = appendArray(tab, [])        // 18: borrowed local names (v1.2.44 slice 4)
     tab = appendArray(tab, [])        // 19: 1 = exclusive borrow, 0 = shared (slice 4)
+    tab = appendArray(tab, [])        // 20: locals bound to Option (v1.2.44 slice 6)
+    tab = appendArray(tab, [])        // 21: locals bound to Result (v1.2.44 slice 6)
     return tab
 }
 
@@ -374,6 +376,68 @@ func ckLinearLocalIndex(tab, name) {
         i = i + 1
     }
     return -1
+}
+
+// v1.2.44 slice 6: name tables for locals whose initializer is an Option or
+// Result literal. Mirrors Go's inferMatchType on an Identifier binding.
+func ckNameIn(tab, list, name) {
+    int i = 0
+    while (i < len(tab[list])) {
+        if (tab[list][i] == name) { return 1 }
+        i = i + 1
+    }
+    return 0
+}
+func ckAddName(tab, list, name) {
+    if (name == "") { return }
+    if (ckNameIn(tab, list, name) == 1) { return }
+    tab[list] = appendArray(tab[list], name)
+}
+
+// v1.2.44 slice 6: shared by the statement-position and expression-position
+// Match cases. A statement-position match is wrapped in ExprStmt, so only the
+// checkExpr case is reachable for ordinary `match x { ... }` statements --
+// the helper exists so the two paths cannot disagree.
+func ckCheckMatchExhaustive(tab, node) {
+    Value mv = matchValue(node)
+    string mvt = getNodeType(mv)
+    string want = ""
+    if (mvt == "OptionSome" || mvt == "OptionNone") { want = "Option" }
+    if (mvt == "ResultOk" || mvt == "ResultErr") { want = "Result" }
+    if (mvt == "Ident") {
+        string mn = identName(mv)
+        if (ckNameIn(tab, 20, mn) == 1) { want = "Option" }
+        if (ckNameIn(tab, 21, mn) == 1) { want = "Result" }
+    }
+    if (want == "") { return }
+    Value arms = matchArms(node)
+    int hasSome = 0
+    int hasNone = 0
+    int hasOk = 0
+    int hasErr = 0
+    int j = 0
+    while (j < len(arms)) {
+        string pt = armPatternType(arms[j])
+        if (pt == "Some") { hasSome = 1 }
+        if (pt == "None") { hasNone = 1 }
+        if (pt == "Ok") { hasOk = 1 }
+        if (pt == "Err") { hasErr = 1 }
+        j = j + 1
+    }
+    string missing = ""
+    if (want == "Option") {
+        if (hasSome == 0) { missing = missing + "Some " }
+        if (hasNone == 0) { missing = missing + "None" }
+    } else {
+        if (hasOk == 0) { missing = missing + "Ok " }
+        if (hasErr == 0) { missing = missing + "Err" }
+    }
+    while (len(missing) > 0 && substr(missing, len(missing) - 1, 1) == " ") {
+        missing = substr(missing, 0, len(missing) - 1)
+    }
+    if (missing != "") {
+        ckAddError(tab, "K003", matchLine(node), "non-exhaustive match on " + want + ": missing pattern(s): " + missing)
+    }
 }
 
 // v1.2.44 slice 4: per-function borrow state, mirroring Go's ownership
@@ -680,6 +744,11 @@ func collectLocals(tab, list) {
             if (nt == "VarDecl") { lt = varDeclType(s) } else { lt = letDeclType(s) }
             Value vv = varDeclValue(s)
             if (nt == "LetDecl") { vv = letDeclValue(s) }
+            // v1.2.44 slice 6: remember Option/Result bindings so a later
+            // `match` on the name can be checked for exhaustiveness.
+            string vnt = getNodeType(vv)
+            if (vnt == "OptionSome" || vnt == "OptionNone") { ckAddName(tab, 20, nm) }
+            if (vnt == "ResultOk" || vnt == "ResultErr") { ckAddName(tab, 21, nm) }
             if (lt == "" && getNodeType(vv) == "StructLiteral") {
                 lt = structLitName(vv)
             }
@@ -802,6 +871,8 @@ func checkFuncDecl(tab, node, inherit) {
     tab[17] = []
     tab[18] = []
     tab[19] = []
+    tab[20] = []
+    tab[21] = []
     if (inherit == 1) {
         int si = 0
         while (si < len(saved)) {
@@ -1159,6 +1230,7 @@ func checkStmt(tab, s, loop) {
             ckCheckArmBody(tab, arm, loop)
             a = a + 1
         }
+        ckCheckMatchExhaustive(tab, s)
         return
     }
 }
@@ -1241,6 +1313,7 @@ func checkExpr(tab, e, loop) {
             ckCheckArmBody(tab, arm, loop)
             a = a + 1
         }
+        ckCheckMatchExhaustive(tab, e)
         return
     }
 
@@ -1348,6 +1421,8 @@ func checkExpr(tab, e, loop) {
     tab[17] = []
     tab[18] = []
     tab[19] = []
+    tab[20] = []
+    tab[21] = []
         int j = 0
         while (j < len(outer)) {
             ckLocalAdd(tab, outer[j])

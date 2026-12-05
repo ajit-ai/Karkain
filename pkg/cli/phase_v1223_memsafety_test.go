@@ -249,8 +249,11 @@ func TestPhaseV1223_OptionMatchExhaustive(t *testing.T) {
 	}
 }
 
-// TestPhaseV1223_OptionMatchNonExhaustive rejected on the Go engine (kcc
-// does not yet perform exhaustiveness checking).
+// TestPhaseV1223_OptionMatchNonExhaustive is rejected on both engines.
+// It originally ran only the Go side because kcc had no exhaustiveness
+// checking; v1.2.44 slice 6 closed that gap, so the engines list was widened
+// rather than the case being dropped. The exact phrases are owned by
+// TestPhaseV1244F_.
 func TestPhaseV1223_OptionMatchNonExhaustive(t *testing.T) {
 	src := `func main() {
     let o = Some(42)
@@ -260,7 +263,7 @@ func TestPhaseV1223_OptionMatchNonExhaustive(t *testing.T) {
 }
 `
 	path := v1223Source(t, "optnex", src)
-	for _, engine := range []string{"go"} {
+	for _, engine := range []string{"go", "kcc"} {
 		t.Run(engine, func(t *testing.T) {
 			code, stdout, stderr := v1223Build(t, engine, path)
 			if code == 0 {
