@@ -1162,8 +1162,12 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 	// on develop: 23070 -> 23189 (+119), measured on the develop CI push
 	// (run 47484599323, Phase 122 job) (text=23189 verify=23189), never
 	// predicted locally. Historical chain kept.
-	if text != 23189 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 23189; see the comment above for the measured chain. output follows: %s", text, out)
+	// RE-PINNED after the v1.2.45 native stdlib shim (ded7204) landed on
+	// develop: 23189 -> 23285 (+96), measured on the develop CI push
+	// (run 47498903465, Phase 122 job) (text=23285 verify=23285), never
+	// predicted locally. Historical chain kept.
+	if text != 23285 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 23285; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }

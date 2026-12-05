@@ -421,3 +421,16 @@ not claim a gate.
      - SOURCE ONLY
      - not importable on either engine; language-level ``async``/``await`` is
        a separate surface
+
+
+Native stdlib shim (v1.2.45 package 4)
+======================================
+
+Four thin stdlib wrappers are available on the C-free native target:
+``hex_decode``, ``base64_encode``, ``base64_decode`` (``std.encoding``) and
+``sha256`` (``std.crypto``). They lower to the native codec helpers already
+gated in v1.2.5a-c / v1.2.6; the wrapper bodies are skipped. ``hex_encode``,
+``sha512`` and ``utf8_valid`` refuse by name because no native helper exists.
+
+This is a bounded subset, not full native ``stdlib_v2`` support. Gate
+``TestPhaseV1245D_``; audit ``docs/audit/V1.2.45-NATIVE-STDLIB-SHIM.md``.
