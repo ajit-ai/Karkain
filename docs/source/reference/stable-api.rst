@@ -426,6 +426,11 @@ not claim a gate.
 Native stdlib shim (v1.2.45 package 4)
 ======================================
 
+v1.3.0 condition 2 slice 1 adds ``str_len`` and ``str_trim`` from
+``std.string`` to the native shim; every other ``std.string`` wrapper refuses
+by name. Gate ``TestPhaseV130S_``; audit
+``docs/audit/V1.3.0-NATIVE-STDLIB-STRING.md``.
+
 Four thin stdlib wrappers are available on the C-free native target:
 ``hex_decode``, ``base64_encode``, ``base64_decode`` (``std.encoding``) and
 ``sha256`` (``std.crypto``). They lower to the native codec helpers already
