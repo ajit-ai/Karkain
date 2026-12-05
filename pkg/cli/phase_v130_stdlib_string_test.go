@@ -27,6 +27,9 @@ func TestPhaseV130S_NativeStringWrappers(t *testing.T) {
 	}{
 		{"len", "import std.string\nfunc main() { let s = \"abc\"\n print(str_len(s)) }\n", "3\n"},
 		{"trim", "import std.string\nfunc main() { print(str_trim(\"  x  \")) }\n", "x\n"},
+		{"concat", "import std.string\nfunc main() { print(str_concat(\"ab\", \"cd\")) }\n", "abcd\n"},
+		{"empty", "import std.string\nfunc main() { let s = \"\"\n print(str_empty(s)) }\n", "1\n"},
+		{"is_empty", "import std.string\nfunc main() { let s = \"x\"\n print(str_is_empty(s)) }\n", "0\n"},
 	}
 	for _, tc := range cases {
 		tc := tc

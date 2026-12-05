@@ -7830,6 +7830,13 @@ func natAstStmtsHasCall(stmts, name) {
 // delegations to runtime builtins the native driver already owns. Rewriting
 // the CALL node in place lets those modules build natively without emitting
 // the wrapper's string-returning body (which the driver rejects by design).
+// Wrappers lowered to an equivalent AST expression rather than a renamed call.
+func natStdlibRewritten(name) {
+    if (name == "str_concat") { return 1 }
+    if (name == "str_empty") { return 1 }
+    if (name == "str_is_empty") { return 1 }
+    return 0
+}
 func natStdlibShim(name) {
     if (name == "hex_decode") { return "hex_decode_bytes" }
     if (name == "base64_encode") { return "base64_encode_bytes" }
@@ -7890,9 +7897,33 @@ func natStdlibRewriteExpr(e) {
     if (len(e) < 1) { return }
     string t = getNodeType(e)
     if (t == "Call") {
-        string bn = natStdlibShim(callFunc(e))
+        string nm = callFunc(e)
+        int ln = callLine(e)
+        Value aa0 = callArgs(e)
+        if (nm == "str_concat" && len(aa0) >= 2) {
+            e[0] = NODE_BINARY()
+            e[1] = "+"
+            e[2] = aa0[0]
+            e[3] = aa0[1]
+            e[4] = ln
+            return
+        }
+        if ((nm == "str_empty" || nm == "str_is_empty") && len(aa0) >= 1) {
+            Value largs = []
+            largs = appendArray(largs, aa0[0])
+            Value lcall = makeCall("len", largs, ln, 0)
+            Value zero = makeIntLit("0", ln)
+            Value bin = makeBinary("==", lcall, zero, ln)
+            e[0] = bin[0]
+            e[1] = bin[1]
+            e[2] = bin[2]
+            e[3] = bin[3]
+            e[4] = bin[4]
+            return
+        }
+        string bn = natStdlibShim(nm)
         if (bn != "") { e[1] = bn }
-        Value aa = callArgs(e)
+        Value aa = aa0
         int ai = 0
         while (ai < len(aa)) { natStdlibRewriteExpr(aa[ai]); ai = ai + 1 }
         return
@@ -7967,7 +7998,7 @@ func natNetCallInStmts(stmts) {
 func natStdlibUnsupportedNameIn(e) {
     if (nodeType(e) == NODE_CALL()) {
         string nm = callFunc(e)
-        if (natStdlibSkip(nm) == 1 && natStdlibShim(nm) == "") { return nm }
+        if (natStdlibSkip(nm) == 1 && natStdlibShim(nm) == "" && natStdlibRewritten(nm) == 0) { return nm }
         Value aa = callArgs(e)
         int i = 0
         while (i < len(aa)) {
