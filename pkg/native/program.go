@@ -2105,6 +2105,13 @@ var nativeSocketBuiltins = map[string]bool{
 	"net_connect": true, "net_listen": true, "net_accept": true,
 	"net_read": true, "net_write": true, "net_close": true,
 	"net_last_error": true,
+	// v1.2.45 package 5: UDP / WebSocket builtins (v1.2.21) were missing from
+	// this map, so a native UDP program degraded to "undefined function
+	// 'udp_send'" instead of the platform decision. Same capability boundary.
+	"udp_send": true, "udp_send_on": true, "udp_bind": true,
+	"udp_recv": true, "udp_last_error": true,
+	"ws_accept": true, "ws_send_text": true, "ws_recv_text": true,
+	"ws_last_error": true,
 }
 
 // nativeCapabilityRefusal reports why a KNOWN builtin cannot be lowered on the

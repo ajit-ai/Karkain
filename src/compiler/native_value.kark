@@ -7889,8 +7889,52 @@ func natStdlibRewriteStmts(stmts) {
     }
 }
 
+// v1.2.45 package 5: the native runtime has no socket syscalls (only write
+// and exit). Name the capability in the refusal instead of letting a string
+// parameter fail deep in the expression walker.
+func natIsNetCallName(name) {
+    if (len(name) >= 4 && substr(name, 0, 4) == "net_") { return 1 }
+    if (len(name) >= 4 && substr(name, 0, 4) == "udp_") { return 1 }
+    return 0
+}
+func natNetCallIn(e) {
+    if (nodeType(e) == NODE_CALL()) {
+        if (natIsNetCallName(callFunc(e)) == 1) { return 1 }
+        Value aa = callArgs(e)
+        int i = 0
+        while (i < len(aa)) { if (natNetCallIn(aa[i]) == 1) { return 1 }; i = i + 1 }
+        return 0
+    }
+    if (nodeType(e) == NODE_BINARY()) { return natNetCallIn(binaryLeft(e)) + natNetCallIn(binaryRight(e)) }
+    if (nodeType(e) == NODE_UNARY()) { return natNetCallIn(unaryOperand(e)) }
+    if (nodeType(e) == NODE_INDEX()) { return natNetCallIn(indexLeft(e)) + natNetCallIn(indexExpr(e)) }
+    return 0
+}
+func natNetCallInStmts(stmts) {
+    int i = 0
+    while (i < len(stmts)) {
+        Value st = stmts[i]
+        string t = getNodeType(st)
+        // ast[1] is the PROGRAM's top-level statements: function declarations,
+        // not main's body. Without this arm the pre-scan never sees the call.
+        if (t == "FuncDecl") { if (natNetCallInStmts(natNativeBodyStmts(st)) == 1) { return 1 } }
+        if (nodeType(st) == NODE_PRINT()) { if (natNetCallIn(printVal(st)) == 1) { return 1 } }
+        if (natNativeIsDecl(st)) { if (natNetCallIn(natNativeDeclValue(st)) == 1) { return 1 } }
+        if (nodeType(st) == NODE_RETURN()) { if (natNetCallIn(retVal(st)) == 1) { return 1 } }
+        if (nodeType(st) == NODE_EXPR_STMT()) { if (natNetCallIn(exprStmtExpr(st)) == 1) { return 1 } }
+        if (t == "If") { if (natNetCallInStmts(ifThen(st)) == 1 || natNetCallInStmts(ifElse(st)) == 1) { return 1 } }
+        if (t == "While") { if (natNetCallInStmts(whileBody(st)) == 1) { return 1 } }
+        if (t == "Block") { if (natNetCallInStmts(blockStmts(st)) == 1) { return 1 } }
+        i = i + 1
+    }
+    return 0
+}
+
 func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMain, wantEntry) {
     Value stmts = ast[1]
+    if (natNetCallInStmts(stmts) == 1) {
+        return [natNativeRefuseNoLine("networking is not available on the native target: no socket syscalls (only write and exit); build with --target c23 for std.net"), []]
+    }
     // v1.2.45 package 4: wrappers with no native helper refuse by name rather
     // than becoming a call to an unmarked function label.
     if (natAstStmtsHasCall(stmts, "hex_encode") == 1) {
