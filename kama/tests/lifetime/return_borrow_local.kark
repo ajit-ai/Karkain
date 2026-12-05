@@ -1,0 +1,7 @@
+// KAMA Slice 2 negative: returning a reference binding to a local.
+func f() int {
+    let x = 1
+    let r = &x
+    return r
+}
+func main() { print(f()) }

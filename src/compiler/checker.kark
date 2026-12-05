@@ -312,6 +312,9 @@ func createCheckerTab() {
     tab = appendArray(tab, [])        // 19: 1 = exclusive borrow, 0 = shared (slice 4)
     tab = appendArray(tab, [])        // 20: locals bound to Option (v1.2.44 slice 6)
     tab = appendArray(tab, [])        // 21: locals bound to Result (v1.2.44 slice 6)
+    tab = appendArray(tab, [])        // 22: reference-binding names (KAMA Slice 2)
+    tab = appendArray(tab, [])        // 23: owner each reference binding points at
+    tab = appendArray(tab, [])        // 24: names whose scope has ended (KAMA Slice 2)
     return tab
 }
 
@@ -356,6 +359,39 @@ func ckLinearLocalTypeName(tab, name) {
 // This mirrors Go's BorrowChecker ownership state. It is a NAME list because
 // kcc's checker tables are parallel arrays; a separate list keeps the linear
 // type bookkeeping in slots 14/15 untouched.
+// KAMA Slice 2: reference bindings (let r = &x) and the owner they point at,
+// plus the per-function dead-name set used for use-after-scope-end.
+func ckAddRefBinding(tab, name, owner) {
+    if (name == "" || owner == "") { return }
+    tab[22] = appendArray(tab[22], name)
+    tab[23] = appendArray(tab[23], owner)
+}
+func ckRefOwner(tab, name) {
+    int i = 0
+    while (i < len(tab[22])) {
+        if (tab[22][i] == name) { return tab[23][i] }
+        i = i + 1
+    }
+    return ""
+}
+func ckMarkDead(tab, name) {
+    if (name == "") { return }
+    int i = 0
+    while (i < len(tab[24])) {
+        if (tab[24][i] == name) { return }
+        i = i + 1
+    }
+    tab[24] = appendArray(tab[24], name)
+}
+func ckIsDead(tab, name) {
+    int i = 0
+    while (i < len(tab[24])) {
+        if (tab[24][i] == name) { return 1 }
+        i = i + 1
+    }
+    return 0
+}
+
 func ckIsMoved(tab, name) {
     int i = 0
     while (i < len(tab[16])) {
@@ -637,7 +673,21 @@ func ckLocalHas(tab, name) {
     return 0
 }
 
+// KAMA Slice 2: a redeclaration shadows an ended binding, so the dead set
+// (tab[24]) must forget the name again -- Go keeps a live shadow covering it.
+func ckClearDead(tab, name) {
+    Value kept = []
+    int i = 0
+    while (i < len(tab[24])) {
+        if (tab[24][i] != name) { kept = appendArray(kept, tab[24][i]) }
+        i = i + 1
+    }
+    tab[24] = kept
+}
+
 func ckLocalAdd(tab, name) {
+    ckClearDead(tab, name)
+
     if (name == "") { return }
     tab[4] = appendArray(tab[4], name)
 }
@@ -873,6 +923,7 @@ func checkFuncDecl(tab, node, inherit) {
     tab[19] = []
     tab[20] = []
     tab[21] = []
+    tab[22] = []     tab[23] = []     tab[24] = []
     if (inherit == 1) {
         int si = 0
         while (si < len(saved)) {
@@ -928,6 +979,24 @@ func checkFuncDecl(tab, node, inherit) {
 
 func checkKernelDecl(tab, node) {
 checkFuncDecl(tab, node, 0)
+}
+
+// KAMA Slice 2: names introduced since `saved` end with the scope that held
+// them. Go marks them dead at popScope and reports a later use.
+func ckMarkNewDead(tab, saved) {
+    Value cur = ckLocals(tab)
+    int i = 0
+    while (i < len(cur)) {
+        string nm = cur[i]
+        int seen = 0
+        int j = 0
+        while (j < len(saved)) {
+            if (saved[j] == nm) { seen = 1 }
+            j = j + 1
+        }
+        if (seen == 0) { ckMarkDead(tab, nm) }
+        i = i + 1
+    }
 }
 
 func checkStmts(tab, list, loop) {
@@ -1038,6 +1107,9 @@ func checkStmt(tab, s, loop) {
         if (annotationMismatch(anno, val) == 1) {
             ckAddError(tab, "K112", line, "variable '" + nm + "' declared as type '" + primitiveTag(anno) + "' but initialized with a " + typeDescription(inferType(val)))
         }
+        if (getNodeType(val) == "Borrow" && getNodeType(borrowOp(val)) == "Ident") {
+            ckAddRefBinding(tab, nm, identName(borrowOp(val)))
+        }
         checkExpr(tab, val, loop)
         return
     }
@@ -1058,16 +1130,22 @@ func checkStmt(tab, s, loop) {
     }
 
     if (nt == "Return") {
-        checkExpr(tab, retVal(s), loop)
-        // Phase 1.2 (v1.3.0): lifetime analysis.
-        //
-        // The self-hosted parser does not produce a distinct Borrow node for
-        // `&x` (it lexes `&` as bitwise-AND), so borrow/lifetime checks that
-        // the Go borrow checker performs cannot be replicated here at the
-        // same fidelity. The Go side (pkg/sema/borrow_checker.go,
-        // checkReturnLifetime) is the primary authority and rejects dangling
-        // references on return. This checker remains conservative.
-        return
+        // KAMA Slice 2: lifetime escapes, mirroring Go checkReturnLifetime.
+        Value rv = retVal(s)
+        string rt = getNodeType(rv)
+        if (rt == "Borrow" && getNodeType(borrowOp(rv)) == "Ident") {
+            string on = identName(borrowOp(rv))
+            if (ckLocalHas(tab, on) == 1 && ckIsParam(tab, on) == 0) {
+                ckAddError(tab, "K003", retLine(s), "cannot return reference to local variable '" + on + "' — the reference would outlive the data it points at")
+            }
+        }
+        if (rt == "Ident") {
+            string ro = ckRefOwner(tab, identName(rv))
+            if (ro != "" && ckIsParam(tab, ro) == 0) {
+                ckAddError(tab, "K003", retLine(s), "cannot return reference '" + identName(rv) + "' — it points at local variable '" + ro + "' which does not outlive the function")
+            }
+        }
+        checkExpr(tab, rv, loop)
     }
     if (nt == "Print") {
         checkExpr(tab, printVal(s), loop)
@@ -1095,8 +1173,11 @@ func checkStmt(tab, s, loop) {
 
     if (nt == "If") {
         checkExpr(tab, ifCondition(s), loop)
+        Value savedIf = ckLocals(tab)
         checkStmts(tab, ifThen(s), loop)
+        ckMarkNewDead(tab, savedIf)
         checkStmts(tab, ifElse(s), loop)
+        ckMarkNewDead(tab, savedIf)
         return
     }
 
@@ -1199,7 +1280,9 @@ func checkStmt(tab, s, loop) {
             tab[19] = appendArray(tab[19], savedM[ri])
             ri = ri + 1
         }
+        Value savedBlk = ckLocals(tab)
         checkStmts(tab, blockStmts(s), loop)
+        ckMarkNewDead(tab, savedBlk)
         tab[18] = savedB
         tab[19] = savedM
         return
@@ -1423,6 +1506,7 @@ func checkExpr(tab, e, loop) {
     tab[19] = []
     tab[20] = []
     tab[21] = []
+    tab[22] = []     tab[23] = []     tab[24] = []
         int j = 0
         while (j < len(outer)) {
             ckLocalAdd(tab, outer[j])
@@ -1543,6 +1627,10 @@ func checkIdent(tab, e) {
     if (name == "") { return }
     if (name == "true" || name == "false" || name == "nil" || name == "THIS" || name == "self") { return }
 
+        if (ckIsDead(tab, name) == 1) {
+            ckAddError(tab, "K003", identLine(e), "use of value '" + name + "' after its scope has ended")
+            return
+        }
     if (ckLocalHas(tab, name) == 1) {
         // v1.2.44 slice 2: reading a local after move(x) consumed it is an
         // error, matching Go's "use of moved value: 'x'".
