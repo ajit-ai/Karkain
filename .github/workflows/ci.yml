@@ -392,6 +392,11 @@ jobs:
       - name: Run KAMA Slice 9 native parity and safety qualification gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice9_' -count=1 -timeout 30m
 
+      # KAMA Slice 10: final evidence report is machine-checked against the
+      # ten baselines, gates and CI steps; verification only, no .kark change.
+      - name: Run KAMA Slice 10 final qualification gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice10_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -955,6 +960,11 @@ jobs:
       # positive control, KAMA builtins stay C23-only, benchmarks recorded.
       - name: Run KAMA Slice 9 native parity and safety qualification gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice9_' -count=1 -timeout 30m
+
+      # KAMA Slice 10: final evidence report is machine-checked against the
+      # ten baselines, gates and CI steps; verification only, no .kark change.
+      - name: Run KAMA Slice 10 final qualification gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice10_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
