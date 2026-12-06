@@ -1,0 +1,283 @@
+// KAMA Slice 3: escape analysis in the self-hosted compiler.
+//
+// This is a NON-EMITTING eligibility pass. It mirrors the Go oracle
+// (pkg/parser/escape.go) exactly: a local escapes when it is passed as a call
+// argument, returned, captured by a lambda body, or stored into an array/map
+// literal / sent / printed. Plain reads (binary operands, conditions, indices
+// of a load) do NOT escape it. No new syntax, builtin or runtime is involved.
+//
+// The ledger is exposed only through `kcc escape <file.kark>`; check/build/run
+// emission is untouched by this module.
+
+func escAdd(out, name) {
+    if (name == "") { return out }
+    int i = 0
+    while (i < len(out)) {
+        if (out[i] == name) { return out }
+        i = i + 1
+    }
+    return appendArray(out, name)
+}
+
+// escIdents is the Go oracle's collectIdentifiers: every identifier anywhere
+// in expr, used only from positions that genuinely escape.
+func escIdents(expr, out) {
+    if (len(expr) < 1) { return out }
+    string t = getNodeType(expr)
+    if (t == "Ident") { return escAdd(out, identName(expr)) }
+    if (t == "BinaryExpr") {
+        out = escIdents(binaryLeft(expr), out)
+        return escIdents(binaryRight(expr), out)
+    }
+    if (t == "UnaryExpr") { return escIdents(unaryOperand(expr), out) }
+    if (t == "Call") {
+        Value a = callArgs(expr)
+        int i = 0
+        while (i < len(a)) { out = escIdents(a[i], out); i = i + 1 }
+        return out
+    }
+    if (t == "IndirectCall") {
+        out = escIdents(expr[1], out)
+        Value a = expr[2]
+        int i = 0
+        while (i < len(a)) { out = escIdents(a[i], out); i = i + 1 }
+        return out
+    }
+    if (t == "Index") {
+        out = escIdents(indexLeft(expr), out)
+        return escIdents(indexExpr(expr), out)
+    }
+    if (t == "Member") { return escIdents(dotLeft(expr), out) }
+    if (t == "Lambda") {
+        Value b = lambdaBody(expr)
+        int i = 0
+        while (i < len(b)) { out = escIdentsStmt(b[i], out); i = i + 1 }
+        return out
+    }
+    return out
+}
+
+// escIdentsStmt is the Go oracle's collectIdentsInStmt (the statement forms
+// reachable inside a lambda body).
+func escIdentsStmt(s, out) {
+    if (len(s) < 1) { return out }
+    string t = getNodeType(s)
+    if (t == "VarDecl" || t == "LetDecl") {
+        if (t == "VarDecl") { return escIdents(varDeclValue(s), out) }
+        return escIdents(letDeclValue(s), out)
+    }
+    if (t == "ExprStmt") { return escIdents(exprStmtExpr(s), out) }
+    if (t == "Return") { return escIdents(retVal(s), out) }
+    if (t == "Print") { return escIdents(printVal(s), out) }
+    if (t == "Block") {
+        Value b = blockStmts(s)
+        int i = 0
+        while (i < len(b)) { out = escIdentsStmt(b[i], out); i = i + 1 }
+        return out
+    }
+    if (t == "If") {
+        out = escIdents(ifCondition(s), out)
+        Value a = ifThen(s)
+        int i = 0
+        while (i < len(a)) { out = escIdentsStmt(a[i], out); i = i + 1 }
+        a = ifElse(s)
+        i = 0
+        while (i < len(a)) { out = escIdentsStmt(a[i], out); i = i + 1 }
+        return out
+    }
+    if (t == "While") {
+        out = escIdents(whileCondition(s), out)
+        Value b = whileBody(s)
+        int i = 0
+        while (i < len(b)) { out = escIdentsStmt(b[i], out); i = i + 1 }
+        return out
+    }
+    return out
+}
+
+// escScanExpr is the Go oracle's scanExprForEscapes.
+func escScanExpr(expr, out) {
+    if (len(expr) < 1) { return out }
+    string t = getNodeType(expr)
+    if (t == "Call") {
+        Value a = callArgs(expr)
+        int i = 0
+        while (i < len(a)) { out = escIdents(a[i], out); i = i + 1 }
+        return out
+    }
+    if (t == "IndirectCall") {
+        out = escIdents(expr[1], out)
+        Value a = expr[2]
+        int i = 0
+        while (i < len(a)) { out = escIdents(a[i], out); i = i + 1 }
+        return out
+    }
+    // A named closure bound by `let f = fn() ...` is hoisted to a FuncDecl
+    // node used as the initialiser. The Go oracle's MarkVarEscaping does NOT
+    // descend into that hoisted body (it only scans inline LambdaExpr bodies),
+    // so neither do we: this mirrors the authority rather than improving on
+    // it. The hoisted name itself is a stack binding in the ledger.
+    if (t == "Lambda") {
+        Value b = lambdaBody(expr)
+        int i = 0
+        while (i < len(b)) { out = escScanStmt(b[i], out); i = i + 1 }
+        return out
+    }
+    if (t == "BinaryExpr") {
+        out = escScanExpr(binaryLeft(expr), out)
+        return escScanExpr(binaryRight(expr), out)
+    }
+    if (t == "UnaryExpr") { return escScanExpr(unaryOperand(expr), out) }
+    if (t == "Index") {
+        out = escIdents(indexLeft(expr), out)
+        return escScanExpr(indexExpr(expr), out)
+    }
+    if (t == "Member") { return escIdents(dotLeft(expr), out) }
+    if (t == "ArrayLiteral") {
+        Value e = arrayElements(expr)
+        int i = 0
+        while (i < len(e)) { out = escIdents(e[i], out); i = i + 1 }
+        return out
+    }
+    if (t == "MapLiteral") {
+        Value k = mapKeys(expr)
+        int i = 0
+        while (i < len(k)) { out = escIdents(k[i], out); i = i + 1 }
+        Value v = mapValues(expr)
+        i = 0
+        while (i < len(v)) { out = escIdents(v[i], out); i = i + 1 }
+        return out
+    }
+    return out
+}
+
+// escScanStmt is the Go oracle's scanStmtForEscapes.
+func escScanStmt(s, out) {
+    if (len(s) < 1) { return out }
+    string t = getNodeType(s)
+    if (t == "VarDecl" || t == "LetDecl") {
+        if (t == "VarDecl") { return escScanExpr(varDeclValue(s), out) }
+        return escScanExpr(letDeclValue(s), out)
+    }
+    if (t == "ExprStmt") { return escScanExpr(exprStmtExpr(s), out) }
+    if (t == "Return") { return escIdents(retVal(s), out) }
+    if (t == "Print") { return escIdents(printVal(s), out) }
+    if (t == "Block") { return escScanStmts(blockStmts(s), out) }
+    if (t == "Send") { out = escIdents(s[1], out); return escIdents(s[2], out) }
+    if (t == "If") {
+        out = escScanExpr(ifCondition(s), out)
+        Value a = ifThen(s)
+        int i = 0
+        while (i < len(a)) { out = escScanStmt(a[i], out); i = i + 1 }
+        a = ifElse(s)
+        i = 0
+        while (i < len(a)) { out = escScanStmt(a[i], out); i = i + 1 }
+        return out
+    }
+    if (t == "While") {
+        out = escScanExpr(whileCondition(s), out)
+        Value b = whileBody(s)
+        int i = 0
+        while (i < len(b)) { out = escScanStmt(b[i], out); i = i + 1 }
+        return out
+    }
+    if (t == "For") {
+        out = escScanExpr(forInit(s), out)
+        out = escScanExpr(forCondition(s), out)
+        out = escScanExpr(forPost(s), out)
+        Value b = forBody(s)
+        int i = 0
+        while (i < len(b)) { out = escScanStmt(b[i], out); i = i + 1 }
+        return out
+    }
+    if (t == "ForIn") {
+        out = escScanExpr(forInIter(s), out)
+        Value b = forInBody(s)
+        int i = 0
+        while (i < len(b)) { out = escScanStmt(b[i], out); i = i + 1 }
+        return out
+    }
+    if (t == "Match") {
+        out = escScanExpr(matchValue(s), out)
+        Value arms = matchArms(s)
+        int i = 0
+        while (i < len(arms)) {
+            Value b = armBody(arms[i])
+            if (getNodeType(b) == "Block") {
+                Value q = blockStmts(b)
+                int j = 0
+                while (j < len(q)) { out = escScanStmt(q[j], out); j = j + 1 }
+            }
+            i = i + 1
+        }
+        return out
+    }
+    return out
+}
+
+func escScanStmts(list, out) {
+    int i = 0
+    while (i < len(list)) {
+        out = escScanStmt(list[i], out)
+        i = i + 1
+    }
+    return out
+}
+
+// escapeLedger returns two parallel lists: the `var` bindings in declaration
+// order (the Go oracle marks VarDeclStmt, not LetDecl) across every function
+// body, and "stack" / "escaping" for each. MarkVarEscaping is a per-body pass
+// in the Go oracle, so the ledger follows the same units here.
+func escapeLedger(stmts) {
+    Value names = []
+    Value escNames = []
+    int i = 0
+    while (i < len(stmts)) {
+        Value s = stmts[i]
+        string t = getNodeType(s)
+        if (t == "FuncDecl" || t == "KernelDecl") {
+            Value body = funcBody(s)
+            int j = 0
+            while (j < len(body)) {
+                string bt = getNodeType(body[j])
+                if (bt == "VarDecl") { names = appendArray(names, varDeclName(body[j])) }
+                // Go's parser represents a hoisted named closure binding as a
+                // VarDeclStmt, so its `let` spelling still appears in the
+                // oracle ledger. Mirror that instead of inventing a rule.
+                if (bt == "LetDecl") { names = appendArray(names, letDeclName(body[j])) }
+                j = j + 1
+            }
+            escNames = escScanStmts(body, escNames)
+        } else {
+            if (t == "VarDecl") { names = appendArray(names, varDeclName(s)) }
+            escNames = escScanStmt(s, escNames)
+        }
+        i = i + 1
+    }
+    Value kinds = []
+    i = 0
+    while (i < len(names)) {
+        int found = 0
+        int j = 0
+        while (j < len(escNames)) {
+            if (escNames[j] == names[i]) { found = 1 }
+            j = j + 1
+        }
+        if (found == 1) { kinds = appendArray(kinds, "escaping") }
+        else { kinds = appendArray(kinds, "stack") }
+        i = i + 1
+    }
+    return [names, kinds]
+}
+
+func printEscapeLedger(ast, path) {
+    Value led = escapeLedger(programStatements(ast))
+    Value names = led[0]
+    Value kinds = led[1]
+    int i = 0
+    while (i < len(names)) {
+        print("escape " + names[i] + " " + kinds[i])
+        i = i + 1
+    }
+    print("[ok] " + path + " escape ledger: " + str(len(names)) + " bindings")
+}

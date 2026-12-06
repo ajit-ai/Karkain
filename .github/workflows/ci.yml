@@ -357,6 +357,11 @@ jobs:
       - name: Run KAMA Slice 2 lifetime gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice2_' -count=1 -timeout 30m
 
+      # KAMA Slice 3: kcc escape-classification ledger is compared with the
+      # Go oracle (parser.MarkVarEscaping) over native .kark fixtures.
+      - name: Run KAMA Slice 3 escape analysis gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice3_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -885,6 +890,11 @@ jobs:
       # diagnostics as the Go oracle; valid parameter borrows and shadowing pass.
       - name: Run KAMA Slice 2 lifetime gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice2_' -count=1 -timeout 30m
+
+      # KAMA Slice 3: kcc escape-classification ledger is compared with the
+      # Go oracle (parser.MarkVarEscaping) over native .kark fixtures.
+      - name: Run KAMA Slice 3 escape analysis gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice3_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate

@@ -1,0 +1,9 @@
+func take(x int) { }
+func main() {
+    var a = 1
+    var b = 2
+    if (a == 1) {
+        take(b)
+    }
+    print(7)
+}
