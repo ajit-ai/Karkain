@@ -19,6 +19,9 @@ PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 PREFIX="${1:-${PREFIX:-$HOME/.local/karkain}}"
 BIN_DIR="$PREFIX/bin"
 EXE="$BIN_DIR/karkain"
+# v1.3.0 GA Slice 1: `kark` is the canonical public command. S1 installs the
+# same binary under both names; the native-toolchain migration is Slice 2.
+KARK_EXE="$BIN_DIR/kark"
 
 echo "Karkain installer (source build)"
 echo "Project root: $PROJECT_ROOT"
@@ -46,6 +49,8 @@ mkdir -p "$BIN_DIR"
 echo "Building karkain from source..."
 (cd "$PROJECT_ROOT" && go build -o "$EXE" ./cmd/karkain)
 echo "Built: $EXE"
+cp "$EXE" "$KARK_EXE"
+echo "Built public command: $KARK_EXE (temporary adapter; S1)"
 
 # ---- install standard library next to the binary ----
 # Module resolution uses KARKAIN_STDLIB, ancestors of the entry file, then a

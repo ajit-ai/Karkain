@@ -81,6 +81,12 @@ Stable CLI
 
    * - Command
      - Contract
+   * - ``kark`` (public command; S1 temporary adapter)
+     - Canonical public command for ``--version``, ``check``, ``run``,
+       ``build`` and ``test``. In v1.3.0 GA S1 it is the same binary as
+       ``karkain``; native toolchain ownership is NOT claimed here.
+       ``karkain`` and ``kcc`` remain compatibility aliases.
+       Gate: ``TestPhaseV130GA_S1_``.
    * - ``check``
      - Validate syntax + semantics; exit 3 on failure.
    * - ``build``

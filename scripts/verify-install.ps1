@@ -62,6 +62,17 @@ if ($verOut -notmatch "Karkain Compiler v1\.2\.0" -or $verOut -notmatch "Stable 
 }
 Write-Host "OK --version: $verOut" -ForegroundColor Green
 
+# --- canonical public command (S1 temporary adapter) ---
+$KarkExe = Join-Path (Join-Path $Prefix "bin") "kark.exe"
+if (-not (Test-Path -LiteralPath $KarkExe)) {
+    Fail 1 "no kark binary at $KarkExe"
+}
+$karkOut = (& $KarkExe --version 2>&1) -join "`n"
+if ($LASTEXITCODE -ne 0 -or $karkOut -notmatch "Karkain Compiler v1\.2\.0") {
+    Fail 1 "kark --version failed or reported the wrong identity: $karkOut"
+}
+Write-Host "OK kark --version: $karkOut" -ForegroundColor Green
+
 # --- help contract ---
 $helpOut = (& $Exe --help 2>&1) -join "`n"
 if ($LASTEXITCODE -ne 0) {

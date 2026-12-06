@@ -397,6 +397,11 @@ jobs:
       - name: Run KAMA Slice 10 final qualification gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice10_' -count=1 -timeout 30m
 
+      # v1.3.0 GA S1: public command identity and compatibility only; not a
+      # claim of native toolchain ownership (S2/S3).
+      - name: Run v1.3.0 GA Slice 1 public command gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S1_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -965,6 +970,11 @@ jobs:
       # ten baselines, gates and CI steps; verification only, no .kark change.
       - name: Run KAMA Slice 10 final qualification gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice10_' -count=1 -timeout 30m
+
+      # v1.3.0 GA S1: public command identity and compatibility only; not a
+      # claim of native toolchain ownership (S2/S3).
+      - name: Run v1.3.0 GA Slice 1 public command gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S1_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
