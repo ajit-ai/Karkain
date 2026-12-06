@@ -58,6 +58,9 @@ if ([string]::IsNullOrWhiteSpace($Prefix)) {
 }
 $BinDir = Join-Path $Prefix "bin"
 $Exe = Join-Path $BinDir "karkain.exe"
+# v1.3.0 GA Slice 1: `kark` is the canonical public command. S1 installs the
+# same binary under both names; the native-toolchain migration is Slice 2.
+$KarkExe = Join-Path $BinDir "kark.exe"
 
 Write-Host "Karkain installer (source build)" -ForegroundColor Cyan
 Write-Host "Project root: $ProjectRoot" -ForegroundColor Yellow
@@ -106,6 +109,8 @@ if ($LASTEXITCODE -ne 0) {
     Fail 2 "go build failed:`n$buildOut"
 }
 Write-Host "Built: $Exe" -ForegroundColor Green
+Copy-Item -LiteralPath $Exe -Destination $KarkExe -Force
+Write-Host "Built public command: $KarkExe (temporary adapter; S1)" -ForegroundColor Green
 
 # ---- install standard library next to the binary ----
 # Module resolution is independent of the caller's working directory: it uses

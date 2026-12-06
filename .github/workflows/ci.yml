@@ -392,6 +392,21 @@ jobs:
       - name: Run KAMA Slice 9 native parity and safety qualification gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice9_' -count=1 -timeout 30m
 
+      # KAMA Slice 10: final evidence report is machine-checked against the
+      # ten baselines, gates and CI steps; verification only, no .kark change.
+      - name: Run KAMA Slice 10 final qualification gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice10_' -count=1 -timeout 30m
+
+      # v1.3.0 GA S1: public command identity and compatibility only; not a
+      # claim of native toolchain ownership (S2/S3).
+      - name: Run v1.3.0 GA Slice 1 public command gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S1_' -count=1 -timeout 30m
+
+      # v1.3.0 GA S2-A: check is orchestrated by src/compiler/kark_cli.kark;
+      # the Go layer only maps [ok] to an exit code (temporary until S3).
+      - name: Run v1.3.0 GA S2-A native check gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -955,6 +970,21 @@ jobs:
       # positive control, KAMA builtins stay C23-only, benchmarks recorded.
       - name: Run KAMA Slice 9 native parity and safety qualification gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice9_' -count=1 -timeout 30m
+
+      # KAMA Slice 10: final evidence report is machine-checked against the
+      # ten baselines, gates and CI steps; verification only, no .kark change.
+      - name: Run KAMA Slice 10 final qualification gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice10_' -count=1 -timeout 30m
+
+      # v1.3.0 GA S1: public command identity and compatibility only; not a
+      # claim of native toolchain ownership (S2/S3).
+      - name: Run v1.3.0 GA Slice 1 public command gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S1_' -count=1 -timeout 30m
+
+      # v1.3.0 GA S2-A: check is orchestrated by src/compiler/kark_cli.kark;
+      # the Go layer only maps [ok] to an exit code (temporary until S3).
+      - name: Run v1.3.0 GA S2-A native check gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate

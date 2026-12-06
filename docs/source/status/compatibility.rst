@@ -77,6 +77,35 @@ What is not covered
   error-code contract is preserved.
 * Toolchain internals (IR formats, C emission details, cache layout).
 
+Public command migration (v1.3.0 GA S1)
+=======================================
+
+``kark`` is the canonical public command for ``--version``, ``check``, ``run``,
+``build`` and ``test``. In S1 it is a temporary adapter built from the same
+source as ``karkain``; this establishes command identity only and does **not**
+claim native toolchain ownership. Migration of compiler orchestration into
+native ``.kark`` and removal of permanent Go/GCC dependencies are later slices.
+
+No compatibility surface is removed: ``karkain``, ``kcc``, ``--engine
+go|kcc``, ``KARKAIN_ENGINE`` and ``KARKAIN_KCC`` (a compiler **binary path**)
+continue to work unchanged. An unsupported engine is refused by name, never
+silently handed to another engine.
+
+Check orchestration (v1.3.0 GA S2-A)
+====================================
+
+``kark check`` is validated by the native Karkain orchestration layer in
+``src/compiler/kark_cli.kark``, reached through ``kcc kark-check``. A temporary
+Go launcher still selects the compiler binary and maps ``[ok]`` to exit 0/3;
+it does not reimplement validation, and a native failure is never silently
+replaced by a Go-side check. Command arguments, diagnostics and exit codes are
+preserved. Removal of that launcher is S3, not this slice.
+
+A pre-existing parser limitation remains: a dangling binary operator such as
+``let x = }`` does not terminate in the self-hosted parser. The S2-A gate uses
+a semantic-error negative and bounds direct driver calls with a timeout; the
+defect is recorded in the baseline note rather than hidden.
+
 Feedback on a breaking change
 =============================
 

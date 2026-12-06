@@ -1,0 +1,48 @@
+// KAMA/v1.3.0 GA S2-A: native Karkain orchestration for `kark check`.
+//
+// This file is written entirely in Karkain. It composes the existing
+// self-hosted front end (assemble, tokenize, parse, two-pass type check, KIR
+// emit + structural verify) into the public check contract. No Go or C code
+// implements the validation logic; the Go CLI is only a temporary launcher
+// that maps the `[ok]` verdict to a process exit code (removed in S3).
+
+func karkCheckFile(path) {
+    string source = assembleProject(path)
+    if (source == "") {
+        print("error[K122]: cannot assemble source for " + path)
+        return
+    }
+
+    Value tokens = tokenize(source)
+    int state = createParserState(tokens, source)
+    int ast = parseWithState(state)
+
+    if (hasParserErrors(state)) {
+        printParserErrors(state)
+        return
+    }
+
+    Value typeErrs = typeCheckProgram(ast)
+    if (len(typeErrs) > 0) {
+        int ei = 0
+        while (ei < len(typeErrs)) {
+            print(typeErrs[ei])
+            ei = ei + 1
+        }
+        return
+    }
+
+    Value kirLines = kirEmit(ast, path)
+    Value kirProbs = kirVerify(kirLines, path)
+    if (len(kirProbs) > 0) {
+        print("error[K121]: KIR structural verification failed for " + path)
+        int pi = 0
+        while (pi < len(kirProbs)) {
+            print(kirProbs[pi])
+            pi = pi + 1
+        }
+        return
+    }
+
+    print("[ok] " + path + " parsed successfully")
+}

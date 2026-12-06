@@ -137,6 +137,16 @@ strategies available natively.
 Evidence: `docs/audit/V1.2.46-KAMA-SLICE9-BASELINE.md`. Verification only — no
 new runtime, no emitted allocation, no speed target asserted.
 
+## Slice 10: v1.3.0 GA qualification - COMPLETE (gated, PR pending)
+
+| Task | Status |
+|------|--------|
+| Final evidence report (`KAMA-FINAL-QUALIFICATION.md`) | Complete |
+| `TestKAMASlice10_` mechanical evidence check | PASS 1.889s |
+| CI step in both jobs (`Run KAMA Slice 10 final qualification gate`) | Complete |
+| KIR pin | unchanged (24799) — no `.kark` change |
+| Verdict | KAMA workstream qualified; **v1.3.0 GA not achieved** (owner-only ceremony, checklist conditions unmet) |
+
 ## Slice Status Summary
 
 | Slice | Status |
@@ -150,7 +160,7 @@ new runtime, no emitted allocation, no speed target asserted.
 | 7. Arenas & Regions | IMPLEMENTED (gated, PR pending) |
 | 8. Adaptive Planner | IMPLEMENTED (gated, PR pending) |
 | 9. Native Parity | COMPLETE (gated, PR pending) |
-| 10. v1.3.0 GA | proposed |
+| 10. v1.3.0 GA qualification | COMPLETE (gated, PR pending) — workstream qualified; v1.3.0 GA not achieved |
 
 ## Evidence Notes
 
