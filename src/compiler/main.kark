@@ -43,6 +43,17 @@ func main() {
         return
     }
 
+    // v1.3.0 GA S2-A: native Karkain orchestration for the public `kark check`
+    // contract. The validation pipeline lives in kark_cli.kark, not in Go.
+    if (command == "kark-check") {
+        if (argc < 3) {
+            print("Usage: karkain kark-check <file.kark>")
+            return
+        }
+        karkCheckFile(args[2])
+        return
+    }
+
     if (command == "build") {
         if (argc < 3) {
             print("Usage: karkain build <file.kark> [--target c23|wgsl|opencl|openqasm|qir|kbc|native-x86_64-linux|native-x86_64-windows|native-x86_64-macos] [--kobj] [--output <path>] [--regalloc] [--ast]")

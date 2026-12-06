@@ -88,7 +88,10 @@ Stable CLI
        ``karkain`` and ``kcc`` remain compatibility aliases.
        Gate: ``TestPhaseV130GA_S1_``.
    * - ``check``
-     - Validate syntax + semantics; exit 3 on failure.
+     - Validate syntax + semantics; exit 3 on failure. v1.3.0 GA S2-A:
+       validation is orchestrated by native ``src/compiler/kark_cli.kark``
+       (``kcc kark-check``); a temporary Go launcher maps the ``[ok]`` verdict
+       to the exit code. Gate: ``TestPhaseV130GA_S2_Check_``.
    * - ``build``
      - Compile to a native executable (``-o``, optional ``--target``);
        exit 3 on compile failure. ``--profile dev|release|size`` selects the
