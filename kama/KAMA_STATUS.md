@@ -38,7 +38,7 @@ is fixed and pinned by `param_shadow_after_block.kark`.
 | Six `kama/tests/escape/` fixtures + `TestKAMASlice3_` gate | PASS 51.100s |
 | Ledger differential against `parser.MarkVarEscaping` | Complete |
 | CI step in both jobs (`Run KAMA Slice 3 escape analysis gate`) | Complete |
-| Whole-tree KIR re-pin | pending CI measurement |
+| Whole-tree KIR re-pin | 23859 (CI run 47622279455, text=verify=23859) |
 
 Evidence: `docs/audit/V1.2.46-KAMA-SLICE3-BASELINE.md`. The classifier mirrors
 the Go oracle's known quirk for hoisted closures; it is an eligibility ledger
