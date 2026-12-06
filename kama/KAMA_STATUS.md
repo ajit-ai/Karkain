@@ -91,6 +91,21 @@ Evidence: `docs/audit/V1.2.46-KAMA-SLICE6-BASELINE.md`. Planning only — no
 native RC runtime, no emitted retain/release, no cycle collector. Cycles leak
 by design and are named in every plan.
 
+## Slice 7: Arenas & Regions - IMPLEMENTED (gated, PR pending)
+
+| Task | Status |
+|------|--------|
+| Native `src/compiler/arena_plan.kark` region/bulk/invalidation planner | Complete |
+| `kcc arena-plan <file>` non-emitting subcommand | Complete |
+| C23 bulk reclamation on both engines | PASS (`128/16/0/32/42`) |
+| Native target refuses arena by name | PASS (`error[K145]`) |
+| Four `kama/tests/arena/` fixtures + `TestKAMASlice7_` gate | PASS 40.053s |
+| CI step in both jobs (`Run KAMA Slice 7 arena plan gate`) | Complete |
+| Whole-tree KIR re-pin | 24651 (CI run 47646601491, text=verify=24651) |
+
+Evidence: `docs/audit/V1.2.46-KAMA-SLICE7-BASELINE.md`. Planning only — no
+native region allocation, reset or free is emitted.
+
 ## Slice Status Summary
 
 | Slice | Status |
@@ -101,7 +116,7 @@ by design and are named in every plan.
 | 4. Deterministic Destruction | IMPLEMENTED (gated, PR pending) |
 | 5. Native Allocator | IMPLEMENTED (gated, PR pending) |
 | 6. Reference Counting | IMPLEMENTED (gated, PR pending) |
-| 7. Arenas & Regions | proposed |
+| 7. Arenas & Regions | IMPLEMENTED (gated, PR pending) |
 | 8. Adaptive Planner | proposed |
 | 9. Native Parity | proposed |
 | 10. v1.3.0 GA | proposed |

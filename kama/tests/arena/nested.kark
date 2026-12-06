@@ -1,0 +1,9 @@
+func main() {
+    let outer = arena_new(128)
+    {
+        let inner = arena_new(64)
+        let p = arena_alloc(inner, 8)
+        arena_reset(inner)
+    }
+    arena_free(outer)
+}

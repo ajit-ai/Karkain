@@ -1,0 +1,12 @@
+func main() {
+    let a = arena_new(128)
+    let p = arena_alloc(a, 16)
+    print(arena_capacity(a))
+    print(arena_used(a))
+    arena_reset(a)
+    print(arena_used(a))
+    let q = arena_alloc(a, 32)
+    print(arena_used(a))
+    arena_free(a)
+    print(42)
+}

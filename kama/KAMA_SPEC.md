@@ -21,6 +21,7 @@ target**; it does not invent syntax.
 | exactly-once destruction plan (scope exit / return / `?` / nested) | `src/compiler/destroy.kark`, `kcc destroy` (non-emitting) | `TestKAMASlice4_` (stated plans + exactly-once property) |
 | allocator metadata/failure plan; `alloc int[n]` defect reproduced | `src/compiler/allocator.kark`, `kcc alloc-plan` (non-emitting) | `TestKAMASlice5_` (defect + free-contract differential + stated plans) |
 | retain/release/upgrade/invalidation plan; cycle limits | `src/compiler/rc_plan.kark`, `kcc rc-plan` (non-emitting) | `TestKAMASlice6_` (C23 parity + native refusal + stated plans) |
+| region nesting, bulk reclamation, invalid-escape plan | `src/compiler/arena_plan.kark`, `kcc arena-plan` (non-emitting) | `TestKAMASlice7_` (C23 parity + native refusal + stated plans) |
 
 No `unsafe {}` capability, tracing GC, inline asm or new ownership syntax is
 part of this contract.
@@ -50,7 +51,9 @@ part of this contract.
 5. native reference counting and weak references — Slice 6 delivers the plan
    and records cycle limits; a native RC runtime and a cycle collector remain
    later work;
-6. native arenas and regions with safe bulk invalidation;
+6. native arenas and regions with safe bulk invalidation — Slice 7 delivers
+   the nesting/reclamation/invalid-escape plan; a native region runtime is
+   later work;
 7. an adaptive allocation planner that selects strategies only when analysis
    proves them safe and explains decisions in diagnostics;
 8. native parity and safety qualification with Go/C retained only as oracles.
