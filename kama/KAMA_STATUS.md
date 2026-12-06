@@ -54,7 +54,7 @@ only — no allocator, destructor or emitted-byte claim.
 | Five `kama/tests/destroy/` fixtures + `TestKAMASlice4_` gate | PASS 84.881s |
 | Exact plans, exactly-once, determinism, rejection negative | Complete |
 | CI step in both jobs (`Run KAMA Slice 4 deterministic destruction gate`) | Complete |
-| Whole-tree KIR re-pin | pending CI measurement |
+| Whole-tree KIR re-pin | 24152 (CI run 47635465854, text=verify=24152) |
 
 Evidence: `docs/audit/V1.2.46-KAMA-SLICE4-BASELINE.md`. Planning only — no
 destructor call is emitted and no runtime change is made.
