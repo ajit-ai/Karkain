@@ -1,0 +1,8 @@
+func main() {
+    let i = 0
+    while (i < 3) {
+        let p = alloc int[4]
+        free(p)
+        i = i + 1
+    }
+}

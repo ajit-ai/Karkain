@@ -1,0 +1,5 @@
+func main() {
+    let p = alloc int[2]
+    free(p)
+    print(42)
+}

@@ -19,6 +19,7 @@ target**; it does not invent syntax.
 | source-located runtime errors | Go C23 runtime and native reporter | `TestPhase100_*` |
 | escape eligibility ledger (`stack` / `escaping` per `var`) | `src/compiler/escape.kark`, `kcc escape` (non-emitting) | `TestKAMASlice3_` (differential vs `parser.MarkVarEscaping`) |
 | exactly-once destruction plan (scope exit / return / `?` / nested) | `src/compiler/destroy.kark`, `kcc destroy` (non-emitting) | `TestKAMASlice4_` (stated plans + exactly-once property) |
+| allocator metadata/failure plan; `alloc int[n]` defect reproduced | `src/compiler/allocator.kark`, `kcc alloc-plan` (non-emitting) | `TestKAMASlice5_` (defect + free-contract differential + stated plans) |
 
 No `unsafe {}` capability, tracing GC, inline asm or new ownership syntax is
 part of this contract.
@@ -42,8 +43,9 @@ part of this contract.
 3. compiler-generated deterministic destruction through verified compiler
    capabilities only — Slice 4 delivers the exactly-once cleanup PLAN; emitting
    and executing it is a later slice;
-4. native allocator metadata and failure behavior, with the `alloc int[n]`
-   indexing defect reproduced before any change;
+4. native allocator metadata and failure behavior — Slice 5 delivers the plan
+   and re-proves the `alloc int[n]` defect; emitting/executing a native
+   allocator remains a later slice;
 5. native reference counting and weak references, with cycle limits recorded;
 6. native arenas and regions with safe bulk invalidation;
 7. an adaptive allocation planner that selects strategies only when analysis

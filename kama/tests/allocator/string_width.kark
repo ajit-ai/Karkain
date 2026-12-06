@@ -1,0 +1,5 @@
+func main() {
+    let s = alloc string[3]
+    free(s)
+    print(7)
+}

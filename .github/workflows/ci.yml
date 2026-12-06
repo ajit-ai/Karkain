@@ -367,6 +367,11 @@ jobs:
       - name: Run KAMA Slice 4 deterministic destruction gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice4_' -count=1 -timeout 30m
 
+      # KAMA Slice 5: allocator metadata/failure plan; the alloc int[n] defect
+      # is reproduced on both engines and the managed free no-op is pinned.
+      - name: Run KAMA Slice 5 allocator metadata gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice5_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -905,6 +910,11 @@ jobs:
       # scope exit, early return, ? propagation and nested managed values.
       - name: Run KAMA Slice 4 deterministic destruction gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice4_' -count=1 -timeout 30m
+
+      # KAMA Slice 5: allocator metadata/failure plan; the alloc int[n] defect
+      # is reproduced on both engines and the managed free no-op is pinned.
+      - name: Run KAMA Slice 5 allocator metadata gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice5_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
