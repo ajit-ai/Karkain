@@ -1,0 +1,9 @@
+func main() {
+    let b = rc_new(5)
+    let i = 0
+    while (i < 3) {
+        rc_retain(b)
+        i = i + 1
+    }
+    print(7)
+}

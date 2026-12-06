@@ -1,0 +1,151 @@
+// KAMA Slice 8: adaptive allocation STRATEGY selection in kcc.
+//
+// NON-EMITTING. This module combines the five KAMA analysis ledgers
+// (escape, destroy, allocator, rc, arena) into one deterministic decision per
+// binding, with a stated reason. Selecting a strategy does NOT emit code or
+// make that strategy available on the native target.
+
+func stHas(out, name) {
+    int i = 0
+    while (i < len(out)) {
+        if (out[i] == name) { return 1 }
+        i = i + 1
+    }
+    return 0
+}
+
+func stMentions(line, name) {
+    if (name == "") { return 0 }
+    if (contains(line, " " + name + " ") == 1) { return 1 }
+    if (endsWith(line, " " + name) == 1) { return 1 }
+    return 0
+}
+
+func stFind(plan, name, marker) {
+    int i = 0
+    while (i < len(plan)) {
+        if (stMentions(plan[i], name) == 1 && contains(plan[i], marker) == 1) { return plan[i] }
+        i = i + 1
+    }
+    return ""
+}
+
+func stCallName(expr) {
+    if (len(expr) < 1) { return "" }
+    if (getNodeType(expr) != "Call") { return "" }
+    return callFunc(expr)
+}
+
+// stDecide applies the conservative rule: any refusal from a producing plan
+// wins over an otherwise eligible strategy, and its reason is preserved.
+func stDecide(name, escaping, allocPlan, rcPlan, arenaPlan, destroyPlan) {
+    string kind = "stack"
+    string reason = "no_escape"
+    if (stHas(escaping, name) == 1) { reason = "unmanaged_escape" }
+    Value v = []
+    string f = ""
+    // The caller supplies the declaration kind separately; `alloc` sites are
+    // recognised through the allocator ledger instead of re-parsing here.
+    string allocLine = stFind(allocPlan, name, "alloc ")
+    if (allocLine != "") {
+        kind = "arena"
+        reason = "bounded_literal"
+        if (contains(allocLine, "refused") == 1) {
+            kind = "refused"
+            if (contains(allocLine, "loop_unbounded") == 1) { reason = "loop_unbounded" }
+            else if (contains(allocLine, "nonliteral_count") == 1) { reason = "nonliteral_count" }
+            else if (contains(allocLine, "count_nonpositive") == 1) { reason = "count_nonpositive" }
+            else { reason = "unknown_element_width" }
+        }
+    }
+    string rcLine = stFind(rcPlan, name, "rc new ")
+    if (rcLine != "") { kind = "rc"; reason = "explicit_rc" }
+    string regionLine = stFind(arenaPlan, name, "arena new ")
+    if (regionLine != "") { kind = "region"; reason = "region_owner" }
+
+    string bad = stFind(rcPlan, name, "rc imbalance ")
+    if (bad != "") { kind = "refused"; reason = "imbalance" }
+    bad = stFind(rcPlan, name, "rc cycle_risk ")
+    if (bad != "") { kind = "refused"; reason = "cycle_risk" }
+    bad = stFind(arenaPlan, name, "arena escape_invalid ")
+    if (bad != "") { kind = "refused"; reason = "escape_invalid" }
+    bad = stFind(allocPlan, name, "alloc ")
+    if (bad != "" && contains(bad, "unknown_element_width") == 1) {
+        kind = "refused"; reason = "unknown_element_width"
+    }
+    return "strategy " + name + " " + kind + " reason=" + reason
+}
+
+func stWalk(stmts, escaping, allocPlan, rcPlan, arenaPlan, destroyPlan, seen, out) {
+    int i = 0
+    while (i < len(stmts)) {
+        Value s = stmts[i]
+        string nt = getNodeType(s)
+        if (nt == "VarDecl" || nt == "LetDecl") {
+            string nm = varDeclName(s)
+            if (nt == "LetDecl") { nm = letDeclName(s) }
+            if (stHas(seen, nm) == 0) {
+                seen = appendArray(seen, nm)
+                out = appendArray(out, stDecide(nm, escaping, allocPlan, rcPlan, arenaPlan, destroyPlan))
+            }
+        }
+        if (nt == "Block") {
+            Value r = stWalk(blockStmts(s), escaping, allocPlan, rcPlan, arenaPlan, destroyPlan, seen, out)
+            seen = r[0]; out = r[1]
+        } else if (nt == "If") {
+            Value r = stWalk(ifThen(s), escaping, allocPlan, rcPlan, arenaPlan, destroyPlan, seen, out)
+            seen = r[0]; out = r[1]
+            r = stWalk(ifElse(s), escaping, allocPlan, rcPlan, arenaPlan, destroyPlan, seen, out)
+            seen = r[0]; out = r[1]
+        } else if (nt == "While") {
+            Value r = stWalk(whileBody(s), escaping, allocPlan, rcPlan, arenaPlan, destroyPlan, seen, out)
+            seen = r[0]; out = r[1]
+        } else if (nt == "For") {
+            Value r = stWalk(forBody(s), escaping, allocPlan, rcPlan, arenaPlan, destroyPlan, seen, out)
+            seen = r[0]; out = r[1]
+        } else if (nt == "ForIn") {
+            Value r = stWalk(forInBody(s), escaping, allocPlan, rcPlan, arenaPlan, destroyPlan, seen, out)
+            seen = r[0]; out = r[1]
+        }
+        i = i + 1
+    }
+    return [seen, out]
+}
+
+func strategyPlan(stmts) {
+    Value led = escapeClassify(stmts)
+    Value names = led[0]
+    Value kinds = led[1]
+    Value escaping = []
+    int i = 0
+    while (i < len(names)) {
+        if (kinds[i] == "escaping") { escaping = appendArray(escaping, names[i]) }
+        i = i + 1
+    }
+    Value allocLines = alPlan(stmts)
+    Value rcLines = rcPlan(stmts)
+    Value arenaLines = arenaPlan(stmts)
+    Value destroyLines = destroyPlan(stmts, escaping)
+    Value out = []
+    i = 0
+    while (i < len(stmts)) {
+        Value s = stmts[i]
+        string nt = getNodeType(s)
+        if (nt == "FuncDecl" || nt == "KernelDecl") {
+            Value r = stWalk(funcBody(s), escaping, allocLines, rcLines, arenaLines, destroyLines, [], out)
+            out = r[1]
+        }
+        i = i + 1
+    }
+    return out
+}
+
+func printStrategyPlan(ast, path) {
+    Value plan = strategyPlan(programStatements(ast))
+    int i = 0
+    while (i < len(plan)) {
+        print(plan[i])
+        i = i + 1
+    }
+    print("[ok] " + path + " strategy plan: " + str(len(plan)) + " decisions")
+}

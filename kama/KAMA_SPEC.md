@@ -22,6 +22,7 @@ target**; it does not invent syntax.
 | allocator metadata/failure plan; `alloc int[n]` defect reproduced | `src/compiler/allocator.kark`, `kcc alloc-plan` (non-emitting) | `TestKAMASlice5_` (defect + free-contract differential + stated plans) |
 | retain/release/upgrade/invalidation plan; cycle limits | `src/compiler/rc_plan.kark`, `kcc rc-plan` (non-emitting) | `TestKAMASlice6_` (C23 parity + native refusal + stated plans) |
 | region nesting, bulk reclamation, invalid-escape plan | `src/compiler/arena_plan.kark`, `kcc arena-plan` (non-emitting) | `TestKAMASlice7_` (C23 parity + native refusal + stated plans) |
+| adaptive strategy selection with reasons | `src/compiler/strategy.kark`, `kcc strategy` (non-emitting) | `TestKAMASlice8_` (stated decisions + no-semantic-drift goldens) |
 
 No `unsafe {}` capability, tracing GC, inline asm or new ownership syntax is
 part of this contract.
@@ -54,8 +55,9 @@ part of this contract.
 6. native arenas and regions with safe bulk invalidation — Slice 7 delivers
    the nesting/reclamation/invalid-escape plan; a native region runtime is
    later work;
-7. an adaptive allocation planner that selects strategies only when analysis
-   proves them safe and explains decisions in diagnostics;
+7. an adaptive allocation planner — Slice 8 delivers deterministic strategy
+   selection with reasons over the five analyses; emitting a selected strategy
+   is later work;
 8. native parity and safety qualification with Go/C retained only as oracles.
 
 Tracing GC is outside this plan unless separately approved.
