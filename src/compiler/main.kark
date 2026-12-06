@@ -111,6 +111,18 @@ func main() {
         return
     }
 
+    // KAMA Slice 3: a NON-EMITTING escape-eligibility ledger. It runs the
+    // same assemble/tokenize/parse/type-check pipeline as check, then reports
+    // each top-level `var` binding as stack or escaping. No C, no image.
+    if (command == "escape") {
+        if (argc < 3) {
+            print("Usage: karkain escape <file.kark>")
+            return
+        }
+        escapeFile(args[2])
+        return
+    }
+
     // v1.2.35 slice 2: a NON-EMITTING support probe. It runs the same
     // scan/plan as a native build but prints only a verdict, so the CLI can
     // decide a default target without producing an image or switching
@@ -745,6 +757,33 @@ func checkFile(path) {
     }
 
     print("[ok] " + path + " parsed successfully")
+}
+
+// KAMA Slice 3: the escape ledger shares checkFile's full front end up to
+// type checking, so a program that would not check also has no ledger. It
+// deliberately emits nothing: the classifier is an eligibility measurement,
+// not a new allocation strategy.
+func escapeFile(path) {
+    string source = assembleProject(path)
+    if (source == "") { return }
+
+    Value tokens = tokenize(source)
+    int state = createParserState(tokens, source)
+    int ast = parseWithState(state)
+    if (hasParserErrors(state)) {
+        printParserErrors(state)
+        return
+    }
+    Value typeErrs = typeCheckProgram(ast)
+    if (len(typeErrs) > 0) {
+        int ei = 0
+        while (ei < len(typeErrs)) {
+            print(typeErrs[ei])
+            ei = ei + 1
+        }
+        return
+    }
+    printEscapeLedger(ast, path)
 }
 
 // Phase 120: KIR v1 text extraction. Mirrors checkFile's parse entry,

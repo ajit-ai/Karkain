@@ -1,0 +1,7 @@
+func id(x int) int { return x }
+func main() {
+    var a = 1
+    var b = 2
+    var r = id(a)
+    print(7)
+}

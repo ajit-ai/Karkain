@@ -1,0 +1,8 @@
+func take(x int) { }
+func main() {
+    var a = 1
+    var b = 2
+    var c = 3
+    take(a)
+    print(b)
+}
