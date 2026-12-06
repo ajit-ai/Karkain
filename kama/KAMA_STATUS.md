@@ -123,6 +123,20 @@ Evidence: `docs/audit/V1.2.46-KAMA-SLICE8-BASELINE.md`. Decisions are plans,
 not emitted allocations; selecting `arena`/`rc`/`region` does not make those
 strategies available natively.
 
+## Slice 9: Native Parity - COMPLETE (gated, PR pending)
+
+| Task | Status |
+|------|--------|
+| Process-level native independence (empty shim log + positive control) | PASS |
+| Oracle validation of the KAMA native image | PASS |
+| KAMA builtins remain named native refusals | PASS (K139/K145) |
+| Benchmarks measured and recorded (`kama-native-benchmarks.json`) | PASS |
+| `TestKAMASlice9_` + CI step in both jobs | PASS 54.092s |
+| KIR pin | unchanged (24799) — no `.kark` change |
+
+Evidence: `docs/audit/V1.2.46-KAMA-SLICE9-BASELINE.md`. Verification only — no
+new runtime, no emitted allocation, no speed target asserted.
+
 ## Slice Status Summary
 
 | Slice | Status |
@@ -135,7 +149,7 @@ strategies available natively.
 | 6. Reference Counting | IMPLEMENTED (gated, PR pending) |
 | 7. Arenas & Regions | IMPLEMENTED (gated, PR pending) |
 | 8. Adaptive Planner | IMPLEMENTED (gated, PR pending) |
-| 9. Native Parity | proposed |
+| 9. Native Parity | COMPLETE (gated, PR pending) |
 | 10. v1.3.0 GA | proposed |
 
 ## Evidence Notes
