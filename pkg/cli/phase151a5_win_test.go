@@ -1184,8 +1184,11 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 		// RE-PINNED after the Slice 2 checker simplification: 23582 -> 23578 (-4),
 	// measured on PR #130 CI run 47610805581 (text=23578 verify=23578),
 	// never predicted locally. Historical chain kept.
-	if text != 23578 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 23578; see the comment above for the measured chain. output follows: %s", text, out)
+		// RE-PINNED after the shadow-aware scope-end fix: 23578 -> 23586 (+8),
+	// measured on PR #130 CI run 47612401099 (text=23586 verify=23586),
+	// never predicted locally. Historical chain kept.
+	if text != 23586 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 23586; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }
