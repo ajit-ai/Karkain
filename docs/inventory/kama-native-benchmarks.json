@@ -1,0 +1,31 @@
+{
+  "schema": "karkain-kama-native-benchmarks-v1",
+  "measured": "2026-12-06",
+  "fixture": "kama/tests/strategy/stack.kark",
+  "environment": {
+    "host": "windows/amd64",
+    "os": "Microsoft Windows 11 Pro 10.0.26300",
+    "gcc": "MSYS2 MinGW 16.2.0",
+    "go": "go1.27.0 windows/amd64",
+    "free_ram_mb_approx": 340,
+    "note": "Low-memory (~4 GB) host; CLI and kcc warmed by earlier runs. No speed target is asserted."
+  },
+  "method": "Five direct invocations per path with a Stopwatch around the child process; stdout captured and asserted identical ('7'). No Start-Process harness (its ~1021 ms floor invalidated Step M's first draft).",
+  "paths": {
+    "c23": {
+      "runs": 5,
+      "min_ms": 962.6,
+      "median_ms": 1039.3,
+      "max_ms": 7173.9,
+      "stdout": "7"
+    },
+    "native-x86_64-windows": {
+      "runs": 5,
+      "min_ms": 572.7,
+      "median_ms": 717.4,
+      "max_ms": 1155.2,
+      "stdout": "7"
+    }
+  },
+  "claim": "Measurement only. The native median is lower in this sample, but the host is noisy (one c23 run took 7173.9 ms), so no generalized speed claim is made and CI asserts the artifact's schema rather than timings."
+}

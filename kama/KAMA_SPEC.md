@@ -58,6 +58,8 @@ part of this contract.
 7. an adaptive allocation planner — Slice 8 delivers deterministic strategy
    selection with reasons over the five analyses; emitting a selected strategy
    is later work;
-8. native parity and safety qualification with Go/C retained only as oracles.
+8. native parity and safety qualification — Slice 9 verifies the unchanged
+   native path, named refusals and measured benchmarks; Go/C remain reference
+   implementations where retained.
 
 Tracing GC is outside this plan unless separately approved.
