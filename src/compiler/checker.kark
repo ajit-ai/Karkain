@@ -384,6 +384,11 @@ func ckMarkDead(tab, name) {
     tab[24] = appendArray(tab[24], name)
 }
 func ckIsDead(tab, name) {
+    // Fast path: the overwhelmingly common case is a function with no
+    // ended scope yet. Avoid scanning (or rebuilding) an empty dead set on
+    // every identifier / local add -- the compiler's own 25k-line assembly
+    // made this quadratic before the guard.
+    if (len(tab[24]) == 0) { return 0 }
     int i = 0
     while (i < len(tab[24])) {
         if (tab[24][i] == name) { return 1 }
@@ -676,6 +681,7 @@ func ckLocalHas(tab, name) {
 // KAMA Slice 2: a redeclaration shadows an ended binding, so the dead set
 // (tab[24]) must forget the name again -- Go keeps a live shadow covering it.
 func ckClearDead(tab, name) {
+    if (len(tab[24]) == 0) { return }
     Value kept = []
     int i = 0
     while (i < len(tab[24])) {
@@ -981,20 +987,17 @@ func checkKernelDecl(tab, node) {
 checkFuncDecl(tab, node, 0)
 }
 
-// KAMA Slice 2: names introduced since `saved` end with the scope that held
-// them. Go marks them dead at popScope and reports a later use.
-func ckMarkNewDead(tab, saved) {
+// KAMA Slice 2: names introduced since index `from` end with the scope that
+// held them. Go marks them dead at popScope and reports a later use.
+//
+// `from` is an INDEX, not an array snapshot: no alias to tab[4] is held
+// across checkStmts, which appends locals. An index also keeps the walk
+// linear instead of O(locals^2) on the compiler's ~25k-line assembly.
+func ckMarkNewDead(tab, from) {
     Value cur = ckLocals(tab)
-    int i = 0
+    int i = from
     while (i < len(cur)) {
-        string nm = cur[i]
-        int seen = 0
-        int j = 0
-        while (j < len(saved)) {
-            if (saved[j] == nm) { seen = 1 }
-            j = j + 1
-        }
-        if (seen == 0) { ckMarkDead(tab, nm) }
+        ckMarkDead(tab, cur[i])
         i = i + 1
     }
 }
@@ -1173,7 +1176,7 @@ func checkStmt(tab, s, loop) {
 
     if (nt == "If") {
         checkExpr(tab, ifCondition(s), loop)
-        Value savedIf = ckLocals(tab)
+        int savedIf = len(ckLocals(tab))
         checkStmts(tab, ifThen(s), loop)
         ckMarkNewDead(tab, savedIf)
         checkStmts(tab, ifElse(s), loop)
@@ -1280,7 +1283,7 @@ func checkStmt(tab, s, loop) {
             tab[19] = appendArray(tab[19], savedM[ri])
             ri = ri + 1
         }
-        Value savedBlk = ckLocals(tab)
+        int savedBlk = len(ckLocals(tab))
         checkStmts(tab, blockStmts(s), loop)
         ckMarkNewDead(tab, savedBlk)
         tab[18] = savedB
@@ -1627,11 +1630,15 @@ func checkIdent(tab, e) {
     if (name == "") { return }
     if (name == "true" || name == "false" || name == "nil" || name == "THIS" || name == "self") { return }
 
+    if (ckLocalHas(tab, name) == 1) {
+        // A dead name is always a local (ckMarkNewDead walks tab[4]), so the
+        // dead-set scan belongs inside this branch -- on the compiler's own
+        // assembly the unconditional scan ran for every builtin and function
+        // name too and dominated the check.
         if (ckIsDead(tab, name) == 1) {
             ckAddError(tab, "K003", identLine(e), "use of value '" + name + "' after its scope has ended")
             return
         }
-    if (ckLocalHas(tab, name) == 1) {
         // v1.2.44 slice 2: reading a local after move(x) consumed it is an
         // error, matching Go's "use of moved value: 'x'".
         if (ckIsMoved(tab, name) == 1) {
