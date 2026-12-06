@@ -1,0 +1,9 @@
+// KAMA Slice 2 positive: a block-local shadows a parameter of the same name.
+// After the block ends the parameter is live again -- the dead-name set must
+// not poison it. This is the shape that broke the compiler's own natNativeLower
+// (block-local srcOff shadowing the srcOff parameter) on CI.
+func f(x int) int {
+    { let x = 7 }
+    return x
+}
+func main() { print(f(5)) }

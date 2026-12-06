@@ -352,6 +352,11 @@ jobs:
       - name: Run KAMA Slice 1 ownership gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice1_' -count=1 -timeout 30m
 
+      # KAMA Slice 2: lifetime escapes and scope-end uses are rejected with the same
+      # diagnostics as the Go oracle; valid parameter borrows and shadowing pass.
+      - name: Run KAMA Slice 2 lifetime gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice2_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -875,6 +880,11 @@ jobs:
       # as its own step so a KAMA regression cannot hide behind a broader run.
       - name: Run KAMA Slice 1 ownership gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice1_' -count=1 -timeout 30m
+
+      # KAMA Slice 2: lifetime escapes and scope-end uses are rejected with the same
+      # diagnostics as the Go oracle; valid parameter borrows and shadowing pass.
+      - name: Run KAMA Slice 2 lifetime gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice2_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate

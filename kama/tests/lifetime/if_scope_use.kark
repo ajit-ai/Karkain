@@ -1,0 +1,5 @@
+// KAMA Slice 2 negative: an if-branch local used after the branch has ended.
+func main() {
+    if (1 == 1) { let y = 2 }
+    print(y)
+}

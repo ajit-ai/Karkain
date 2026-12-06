@@ -1,0 +1,6 @@
+// KAMA Slice 2 negative: returning a borrow of a local directly.
+func f() int {
+    let x = 1
+    return &x
+}
+func main() { print(f()) }

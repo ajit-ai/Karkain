@@ -1,0 +1,6 @@
+// KAMA Slice 2 positive: redeclaring shadows the ended binding.
+func main() {
+    { let y = 1 }
+    let y = 2
+    print(y)
+}

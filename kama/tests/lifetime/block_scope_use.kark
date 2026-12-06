@@ -1,0 +1,5 @@
+// KAMA Slice 2 negative: a block-local used after its scope has ended.
+func main() {
+    { let y = 1 }
+    print(y)
+}

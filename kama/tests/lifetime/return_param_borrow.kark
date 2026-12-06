@@ -1,0 +1,6 @@
+// KAMA Slice 2 positive: a parameter outlives the function.
+func f(p int) int {
+    let r = &p
+    return r
+}
+func main() { print(f(5)) }
