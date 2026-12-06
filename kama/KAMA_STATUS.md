@@ -85,7 +85,7 @@ emitted.
 | Native target refuses RC by name | PASS (`error[K145]`) |
 | Four `kama/tests/rc/` fixtures + `TestKAMASlice6_` gate | PASS 65.073s |
 | CI step in both jobs (`Run KAMA Slice 6 reference-count plan gate`) | Complete |
-| Whole-tree KIR re-pin | pending CI measurement |
+| Whole-tree KIR re-pin | 24445 (CI run 47642792384, text=verify=24445) |
 
 Evidence: `docs/audit/V1.2.46-KAMA-SLICE6-BASELINE.md`. Planning only — no
 native RC runtime, no emitted retain/release, no cycle collector. Cycles leak
