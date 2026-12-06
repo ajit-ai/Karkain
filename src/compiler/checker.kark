@@ -997,7 +997,21 @@ func ckMarkNewDead(tab, from) {
     Value cur = ckLocals(tab)
     int i = from
     while (i < len(cur)) {
-        ckMarkDead(tab, cur[i])
+        string nm = cur[i]
+        // A block-local that SHADOWS an outer binding does not make the name
+        // dead: the outer binding is live again after the scope ends. The
+        // compiler's own natNativeLower has a block-local `srcOff` shadowing
+        // a parameter of the same name, and uses the parameter afterwards.
+        // ckIsParam covers parameters; collectLocals has already contributed
+        // one entry for this block's own binding, so a SECOND entry in the
+        // prefix means an outer `let` also declared the name.
+        int outer = 0
+        int j = 0
+        while (j < from) {
+            if (cur[j] == nm) { outer = outer + 1 }
+            j = j + 1
+        }
+        if (ckIsParam(tab, nm) == 0 && outer <= 1) { ckMarkDead(tab, nm) }
         i = i + 1
     }
 }

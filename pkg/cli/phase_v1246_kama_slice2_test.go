@@ -61,6 +61,9 @@ func TestKAMASlice2_AcceptedBothEngines(t *testing.T) {
 	}{
 		{"return_param_borrow.kark", "5\n"},
 		{"shadow_redeclare.kark", "2\n"},
+		// A block-local shadows a parameter; after the block the parameter is
+		// live again. This shape broke the compiler's own self-check on CI.
+		{"param_shadow_after_block.kark", "5\n"},
 	}
 	for _, tc := range cases {
 		tc := tc
