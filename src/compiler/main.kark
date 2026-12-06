@@ -123,6 +123,17 @@ func main() {
         return
     }
 
+    // KAMA Slice 4: a NON-EMITTING, exactly-once cleanup-plan ledger. It uses
+    // Slice 3's escape classification to decide which bindings need cleanup.
+    if (command == "destroy") {
+        if (argc < 3) {
+            print("Usage: karkain destroy <file.kark>")
+            return
+        }
+        destroyFile(args[2])
+        return
+    }
+
     // v1.2.35 slice 2: a NON-EMITTING support probe. It runs the same
     // scan/plan as a native build but prints only a verdict, so the CLI can
     // decide a default target without producing an image or switching
@@ -784,6 +795,31 @@ func escapeFile(path) {
         return
     }
     printEscapeLedger(ast, path)
+}
+
+// KAMA Slice 4: same front end as `escape`, but prints the ordered cleanup
+// plan instead. No destructor call is emitted and no image is written.
+func destroyFile(path) {
+    string source = assembleProject(path)
+    if (source == "") { return }
+
+    Value tokens = tokenize(source)
+    int state = createParserState(tokens, source)
+    int ast = parseWithState(state)
+    if (hasParserErrors(state)) {
+        printParserErrors(state)
+        return
+    }
+    Value typeErrs = typeCheckProgram(ast)
+    if (len(typeErrs) > 0) {
+        int ei = 0
+        while (ei < len(typeErrs)) {
+            print(typeErrs[ei])
+            ei = ei + 1
+        }
+        return
+    }
+    printDestroyLedger(ast, path)
 }
 
 // Phase 120: KIR v1 text extraction. Mirrors checkFile's parse entry,

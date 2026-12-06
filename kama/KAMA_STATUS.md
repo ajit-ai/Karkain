@@ -45,6 +45,20 @@ Evidence: `docs/audit/V1.2.46-KAMA-SLICE3-BASELINE.md`. The classifier mirrors
 the Go oracle's known quirk for hoisted closures; it is an eligibility ledger
 only — no allocator, destructor or emitted-byte claim.
 
+## Slice 4: Deterministic Destruction - IMPLEMENTED (gated, PR pending)
+
+| Task | Status |
+|------|--------|
+| Native `src/compiler/destroy.kark` cleanup planner | Complete |
+| `kcc destroy <file>` non-emitting subcommand | Complete |
+| Five `kama/tests/destroy/` fixtures + `TestKAMASlice4_` gate | PASS 84.881s |
+| Exact plans, exactly-once, determinism, rejection negative | Complete |
+| CI step in both jobs (`Run KAMA Slice 4 deterministic destruction gate`) | Complete |
+| Whole-tree KIR re-pin | pending CI measurement |
+
+Evidence: `docs/audit/V1.2.46-KAMA-SLICE4-BASELINE.md`. Planning only — no
+destructor call is emitted and no runtime change is made.
+
 ## Slice Status Summary
 
 | Slice | Status |
@@ -52,7 +66,7 @@ only — no allocator, destructor or emitted-byte claim.
 | 1. Foundation & Ownership | COMPLETE (gated, PR #129) |
 | 2. Borrowing & Lifetime | COMPLETE (gated, PR #130) |
 | 3. Escape Analysis | COMPLETE (gated, PR #132) |
-| 4. Deterministic Destruction | proposed |
+| 4. Deterministic Destruction | IMPLEMENTED (gated, PR pending) |
 | 5. Native Allocator | proposed |
 | 6. Reference Counting | proposed |
 | 7. Arenas & Regions | proposed |

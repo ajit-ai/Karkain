@@ -1,0 +1,273 @@
+// KAMA Slice 4: deterministic destruction PLAN in the self-hosted compiler.
+//
+// NON-EMITTING cleanup planner built on Slice 3's escape ledger: only bindings
+// classified `escaping` own a cleanup action. It computes an ordered,
+// exactly-once cleanup sequence for normal scope exit, early return, `?`
+// propagation and nested managed values. No destructor is called, no C or
+// image is emitted, and no syntax or builtin is added.
+//
+// Scope state is FLAT parallel arrays (name + depth), never nested arrays:
+// assigning into a nested array that is later appended to is the documented
+// Phase 133 reallocation UAF.
+
+func dsHas(out, name) {
+    int i = 0
+    while (i < len(out)) {
+        if (out[i] == name) { return 1 }
+        i = i + 1
+    }
+    return 0
+}
+
+func dsPropInExpr(expr) {
+    if (len(expr) < 1) { return 0 }
+    string t = getNodeType(expr)
+    if (t == "Propagate") { return 1 }
+    if (t == "BinaryExpr") {
+        if (dsPropInExpr(binaryLeft(expr)) == 1) { return 1 }
+        return dsPropInExpr(binaryRight(expr))
+    }
+    if (t == "UnaryExpr") {
+        // kcc's parser represents `?` as a UnaryExpr with operator "?", not
+        // as a Propagate node (KIR renders it as `(? ...)`).
+        if (unaryOp(expr) == "?") { return 1 }
+        return dsPropInExpr(unaryOperand(expr))
+    }
+    if (t == "Call") {
+        Value a = callArgs(expr)
+        int i = 0
+        while (i < len(a)) {
+            if (dsPropInExpr(a[i]) == 1) { return 1 }
+            i = i + 1
+        }
+        return 0
+    }
+    if (t == "Index") {
+        if (dsPropInExpr(indexLeft(expr)) == 1) { return 1 }
+        return dsPropInExpr(indexExpr(expr))
+    }
+    if (t == "Member") { return dsPropInExpr(dotLeft(expr)) }
+    if (t == "ArrayLiteral") {
+        Value e = arrayElements(expr)
+        int i = 0
+        while (i < len(e)) {
+            if (dsPropInExpr(e[i]) == 1) { return 1 }
+            i = i + 1
+        }
+        return 0
+    }
+    if (t == "MapLiteral") {
+        Value k = mapKeys(expr)
+        int i = 0
+        while (i < len(k)) {
+            if (dsPropInExpr(k[i]) == 1) { return 1 }
+            i = i + 1
+        }
+        Value v = mapValues(expr)
+        i = 0
+        while (i < len(v)) {
+            if (dsPropInExpr(v[i]) == 1) { return 1 }
+            i = i + 1
+        }
+        return 0
+    }
+    return 0
+}
+
+// A managed initializer holding an escaping identifier in a container has
+// nested managed values; their cleanup precedes the parent's.
+func dsNested(expr, escaping) {
+    if (len(expr) < 1) { return 0 }
+    string t = getNodeType(expr)
+    if (t != "ArrayLiteral" && t != "MapLiteral") { return 0 }
+    Value refs = []
+    if (t == "ArrayLiteral") { refs = arrayElements(expr) }
+    else {
+        refs = mapKeys(expr)
+        Value extra = mapValues(expr)
+        int e = 0
+        while (e < len(extra)) { refs = appendArray(refs, extra[e]); e = e + 1 }
+    }
+    int i = 0
+    while (i < len(refs)) {
+        if (getNodeType(refs[i]) == "Ident") {
+            if (dsHas(escaping, identName(refs[i])) == 1) { return 1 }
+        }
+        i = i + 1
+    }
+    return 0
+}
+
+// Cleanup one depth, reverse declaration order. Returns [out, cleaned].
+func dsCleanupDepth(owners, odepth, cleaned, out, depth, reason) {
+    int i = len(owners) - 1
+    while (i >= 0) {
+        if (odepth[i] == depth) {
+            string nm = owners[i]
+            if (dsHas(cleaned, nm) == 0) {
+                out = appendArray(out, "cleanup " + nm + " " + reason)
+                cleaned = appendArray(cleaned, nm)
+            }
+        }
+        i = i - 1
+    }
+    return [out, cleaned]
+}
+
+// Cleanup every live depth, innermost first. Returns [out, cleaned].
+func dsCleanupAll(owners, odepth, cleaned, out, depth, reason) {
+    int d = depth
+    while (d >= 0) {
+        Value r = dsCleanupDepth(owners, odepth, cleaned, out, d, reason)
+        out = r[0]
+        cleaned = r[1]
+        d = d - 1
+    }
+    return [out, cleaned]
+}
+
+// dsWalk returns [owners, odepth, cleaned, out].
+func dsWalk(stmts, depth, owners, odepth, cleaned, out, escaping) {
+    int i = 0
+    while (i < len(stmts)) {
+        Value s = stmts[i]
+        string nt = getNodeType(s)
+        if (nt == "VarDecl" || nt == "LetDecl") {
+            string nm = varDeclName(s)
+            Value v = varDeclValue(s)
+            if (nt == "LetDecl") { nm = letDeclName(s); v = letDeclValue(s) }
+            // `?` is an early exit regardless of whether THIS binding owns a
+            // cleanup, so it must be checked outside the managed-binding arm.
+            if (dsPropInExpr(v) == 1) {
+                Value r = dsCleanupAll(owners, odepth, cleaned, out, depth, "propagate")
+                out = r[0]
+                cleaned = r[1]
+            }
+            if (dsHas(escaping, nm) == 1 && dsHas(cleaned, nm) == 0) {
+                owners = appendArray(owners, nm)
+                odepth = appendArray(odepth, depth)
+                if (dsNested(v, escaping) == 1) {
+                    out = appendArray(out, "cleanup " + nm + " nested")
+                }
+            }
+            i = i + 1
+            continue
+        }
+        if (nt == "Return") {
+            Value r = dsCleanupAll(owners, odepth, cleaned, out, depth, "return")
+            out = r[0]
+            cleaned = r[1]
+            i = i + 1
+            continue
+        }
+        if (nt == "ExprStmt" || nt == "Print" || nt == "ConstDecl") {
+            Value v = exprStmtExpr(s)
+            if (nt == "Print") { v = printVal(s) }
+            if (nt == "ConstDecl") { v = constDeclValue(s) }
+            if (dsPropInExpr(v) == 1) {
+                Value r = dsCleanupAll(owners, odepth, cleaned, out, depth, "propagate")
+                out = r[0]
+                cleaned = r[1]
+            }
+            i = i + 1
+            continue
+        }
+        if (nt == "Block") {
+            Value r = dsWalk(blockStmts(s), depth + 1, owners, odepth, cleaned, out, escaping)
+            owners = r[0]
+            odepth = r[1]
+            cleaned = r[2]
+            out = r[3]
+            Value q = dsCleanupDepth(owners, odepth, cleaned, out, depth + 1, "exit")
+            out = q[0]
+            cleaned = q[1]
+            i = i + 1
+            continue
+        }
+        if (nt == "If") {
+            if (dsPropInExpr(ifCondition(s)) == 1) {
+                Value r = dsCleanupAll(owners, odepth, cleaned, out, depth, "propagate")
+                out = r[0]
+                cleaned = r[1]
+            }
+            Value r = dsWalk(ifThen(s), depth + 1, owners, odepth, cleaned, out, escaping)
+            owners = r[0]; odepth = r[1]; cleaned = r[2]; out = r[3]
+            Value q = dsCleanupDepth(owners, odepth, cleaned, out, depth + 1, "exit")
+            out = q[0]; cleaned = q[1]
+            r = dsWalk(ifElse(s), depth + 1, owners, odepth, cleaned, out, escaping)
+            owners = r[0]; odepth = r[1]; cleaned = r[2]; out = r[3]
+            q = dsCleanupDepth(owners, odepth, cleaned, out, depth + 1, "exit")
+            out = q[0]; cleaned = q[1]
+            i = i + 1
+            continue
+        }
+        if (nt == "While") {
+            if (dsPropInExpr(whileCondition(s)) == 1) {
+                Value r = dsCleanupAll(owners, odepth, cleaned, out, depth, "propagate")
+                out = r[0]; cleaned = r[1]
+            }
+            Value r = dsWalk(whileBody(s), depth + 1, owners, odepth, cleaned, out, escaping)
+            owners = r[0]; odepth = r[1]; cleaned = r[2]; out = r[3]
+            Value q = dsCleanupDepth(owners, odepth, cleaned, out, depth + 1, "exit")
+            out = q[0]; cleaned = q[1]
+            i = i + 1
+            continue
+        }
+        if (nt == "For") {
+            Value r = dsWalk(forBody(s), depth + 1, owners, odepth, cleaned, out, escaping)
+            owners = r[0]; odepth = r[1]; cleaned = r[2]; out = r[3]
+            Value q = dsCleanupDepth(owners, odepth, cleaned, out, depth + 1, "exit")
+            out = q[0]; cleaned = q[1]
+            i = i + 1
+            continue
+        }
+        if (nt == "ForIn") {
+            Value r = dsWalk(forInBody(s), depth + 1, owners, odepth, cleaned, out, escaping)
+            owners = r[0]; odepth = r[1]; cleaned = r[2]; out = r[3]
+            Value q = dsCleanupDepth(owners, odepth, cleaned, out, depth + 1, "exit")
+            out = q[0]; cleaned = q[1]
+            i = i + 1
+            continue
+        }
+        i = i + 1
+    }
+    return [owners, odepth, cleaned, out]
+}
+
+// destroyPlan returns the cleanup ledger for all function bodies. Each body
+// gets its own state, which is the exactly-once contract.
+func destroyPlan(stmts, escaping) {
+    Value out = []
+    int i = 0
+    while (i < len(stmts)) {
+        Value s = stmts[i]
+        string nt = getNodeType(s)
+        if (nt == "FuncDecl" || nt == "KernelDecl") {
+            Value r = dsWalk(funcBody(s), 0, [], [], [], out, escaping)
+            out = r[3]
+            Value q = dsCleanupDepth(r[0], r[1], r[2], out, 0, "exit")
+            out = q[0]
+        }
+        i = i + 1
+    }
+    return out
+}
+
+func printDestroyLedger(ast, path) {
+    Value led = escapeClassify(programStatements(ast))
+    Value escaping = []
+    Value names = led[0]
+    Value kinds = led[1]
+    int i = 0
+    while (i < len(names)) {
+        if (kinds[i] == "escaping") { escaping = appendArray(escaping, names[i]) }
+        i = i + 1
+    }
+    Value plan = destroyPlan(programStatements(ast), escaping)
+    i = 0
+    while (i < len(plan)) {
+        print(plan[i])
+        i = i + 1
+    }
+    print("[ok] " + path + " destroy plan: " + str(len(plan)) + " cleanups")
+}
