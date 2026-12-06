@@ -209,6 +209,14 @@ Docker
 Building from source
 ====================
 
+.. note::
+
+   v1.3.0 GA S1 installs ``kark`` (the canonical public command) alongside
+   ``karkain``. Both are built from ``cmd/karkain`` at this stage: ``kark`` is
+   a temporary adapter that establishes the public command identity only.
+   Native ``.kark`` orchestration is Slice 2; removal of permanent Go/GCC
+   dependencies is Slice 3.
+
 Requirements:
 
 - Go 1.21+
