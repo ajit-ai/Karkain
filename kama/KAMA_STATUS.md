@@ -101,7 +101,7 @@ by design and are named in every plan.
 | Native target refuses arena by name | PASS (`error[K145]`) |
 | Four `kama/tests/arena/` fixtures + `TestKAMASlice7_` gate | PASS 40.053s |
 | CI step in both jobs (`Run KAMA Slice 7 arena plan gate`) | Complete |
-| Whole-tree KIR re-pin | pending CI measurement |
+| Whole-tree KIR re-pin | 24651 (CI run 47646601491, text=verify=24651) |
 
 Evidence: `docs/audit/V1.2.46-KAMA-SLICE7-BASELINE.md`. Planning only — no
 native region allocation, reset or free is emitted.
