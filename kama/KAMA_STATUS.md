@@ -13,12 +13,28 @@
 | Gate wired into CI (both jobs) | Complete (`Run KAMA Slice 1 ownership gate`) |
 | Gate executed | PASS - `go test ./pkg/cli/ -run 'TestKAMASlice1_'` |
 
+## Slice 2: Borrowing & Lifetime - COMPLETE (gated, merged)
+
+| Task | Status |
+|------|--------|
+| Reference bindings + owner tracking in kcc checker (slots 22/23) | Complete |
+| Use-after-scope-end detection with shadow-aware dead set (slot 24) | Complete |
+| Six native .kark fixtures under `kama/tests/lifetime/` | Complete |
+| Gate `TestKAMASlice2_` (both engines, `--target c23`) | PASS 69.976s |
+| CI step in both jobs (`Run KAMA Slice 2 lifetime gate`) | Complete |
+| Whole-tree KIR re-pinned from CI measurement | 23586 (run 47612401099) |
+| Merged | PR #130 -> main at `555167b` (required checks green) |
+
+Evidence: `docs/audit/V1.2.46-KAMA-SLICE2-BASELINE.md`. The CI-found false
+positive on the compiler's own `srcOff` (a block-local shadowing a parameter)
+is fixed and pinned by `param_shadow_after_block.kark`.
+
 ## Slice Status Summary
 
 | Slice | Status |
 |-------|--------|
-| 1. Foundation & Ownership | COMPLETE (gated) |
-| 2. Borrowing & Lifetime | proposed |
+| 1. Foundation & Ownership | COMPLETE (gated, PR #129) |
+| 2. Borrowing & Lifetime | COMPLETE (gated, PR #130) |
 | 3. Escape Analysis | proposed |
 | 4. Deterministic Destruction | proposed |
 | 5. Native Allocator | proposed |
