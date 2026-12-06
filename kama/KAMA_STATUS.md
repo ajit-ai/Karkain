@@ -29,7 +29,7 @@ Evidence: `docs/audit/V1.2.46-KAMA-SLICE2-BASELINE.md`. The CI-found false
 positive on the compiler's own `srcOff` (a block-local shadowing a parameter)
 is fixed and pinned by `param_shadow_after_block.kark`.
 
-## Slice 3: Escape Analysis - IMPLEMENTED (gated, PR pending)
+## Slice 3: Escape Analysis - COMPLETE (gated, merged)
 
 | Task | Status |
 |------|--------|
@@ -39,6 +39,7 @@ is fixed and pinned by `param_shadow_after_block.kark`.
 | Ledger differential against `parser.MarkVarEscaping` | Complete |
 | CI step in both jobs (`Run KAMA Slice 3 escape analysis gate`) | Complete |
 | Whole-tree KIR re-pin | 23859 (CI run 47622279455, text=verify=23859) |
+| Merged | PR #132 -> main at `3dca474` (required checks green) |
 
 Evidence: `docs/audit/V1.2.46-KAMA-SLICE3-BASELINE.md`. The classifier mirrors
 the Go oracle's known quirk for hoisted closures; it is an eligibility ledger
@@ -50,7 +51,7 @@ only — no allocator, destructor or emitted-byte claim.
 |-------|--------|
 | 1. Foundation & Ownership | COMPLETE (gated, PR #129) |
 | 2. Borrowing & Lifetime | COMPLETE (gated, PR #130) |
-| 3. Escape Analysis | IMPLEMENTED (gated, PR pending) |
+| 3. Escape Analysis | COMPLETE (gated, PR #132) |
 | 4. Deterministic Destruction | proposed |
 | 5. Native Allocator | proposed |
 | 6. Reference Counting | proposed |
