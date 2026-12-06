@@ -75,6 +75,22 @@ Evidence: `docs/audit/V1.2.46-KAMA-SLICE5-BASELINE.md`. Metadata only — the
 zero-slot defect is pinned as reproduced, not fixed; no native allocation is
 emitted.
 
+## Slice 6: Reference Counting - IMPLEMENTED (gated, PR pending)
+
+| Task | Status |
+|------|--------|
+| Native `src/compiler/rc_plan.kark` retain/release/weak planner | Complete |
+| `kcc rc-plan <file>` non-emitting subcommand | Complete |
+| C23 RC/weak observable contract on both engines | PASS (`2/1/7/1/0/1/1`) |
+| Native target refuses RC by name | PASS (`error[K145]`) |
+| Four `kama/tests/rc/` fixtures + `TestKAMASlice6_` gate | PASS 65.073s |
+| CI step in both jobs (`Run KAMA Slice 6 reference-count plan gate`) | Complete |
+| Whole-tree KIR re-pin | 24445 (CI run 47642792384, text=verify=24445) |
+
+Evidence: `docs/audit/V1.2.46-KAMA-SLICE6-BASELINE.md`. Planning only — no
+native RC runtime, no emitted retain/release, no cycle collector. Cycles leak
+by design and are named in every plan.
+
 ## Slice Status Summary
 
 | Slice | Status |
@@ -84,7 +100,7 @@ emitted.
 | 3. Escape Analysis | COMPLETE (gated, PR #132) |
 | 4. Deterministic Destruction | IMPLEMENTED (gated, PR pending) |
 | 5. Native Allocator | IMPLEMENTED (gated, PR pending) |
-| 6. Reference Counting | proposed |
+| 6. Reference Counting | IMPLEMENTED (gated, PR pending) |
 | 7. Arenas & Regions | proposed |
 | 8. Adaptive Planner | proposed |
 | 9. Native Parity | proposed |

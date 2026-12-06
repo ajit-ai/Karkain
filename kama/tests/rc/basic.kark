@@ -1,0 +1,12 @@
+func main() {
+    let b = rc_new(7)
+    let w = rc_weak_new(b)
+    print(rc_weak_count(w))
+    print(rc_strong_count(b))
+    let u = rc_weak_upgrade(w)
+    print(rc_get(u))
+    print(rc_release(u))
+    print(rc_release(b))
+    print(rc_weak_count(w))
+    print(rc_weak_upgrade(w) == 0)
+}

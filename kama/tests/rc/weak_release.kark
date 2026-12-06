@@ -1,0 +1,6 @@
+func main() {
+    let b = rc_new(9)
+    let w = rc_weak_new(b)
+    rc_weak_release(w)
+    print(rc_release(b))
+}

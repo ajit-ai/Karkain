@@ -372,6 +372,11 @@ jobs:
       - name: Run KAMA Slice 5 allocator metadata gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice5_' -count=1 -timeout 30m
 
+      # KAMA Slice 6: RC/weak plan; C23 observable parity is re-measured and
+      # the native path must refuse RC by name (no native RC runtime yet).
+      - name: Run KAMA Slice 6 reference-count plan gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice6_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -915,6 +920,11 @@ jobs:
       # is reproduced on both engines and the managed free no-op is pinned.
       - name: Run KAMA Slice 5 allocator metadata gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice5_' -count=1 -timeout 30m
+
+      # KAMA Slice 6: RC/weak plan; C23 observable parity is re-measured and
+      # the native path must refuse RC by name (no native RC runtime yet).
+      - name: Run KAMA Slice 6 reference-count plan gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice6_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
