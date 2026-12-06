@@ -117,7 +117,7 @@ native region allocation, reset or free is emitted.
 | Native refusals unchanged (K139/K145 by name) | PASS |
 | Seven `kama/tests/strategy/` fixtures + `TestKAMASlice8_` gate | PASS 104.539s |
 | CI step in both jobs (`Run KAMA Slice 8 strategy planner gate`) | Complete |
-| Whole-tree KIR re-pin | pending CI measurement |
+| Whole-tree KIR re-pin | 24799 (CI run 47652043913, text=verify=24799) |
 
 Evidence: `docs/audit/V1.2.46-KAMA-SLICE8-BASELINE.md`. Decisions are plans,
 not emitted allocations; selecting `arena`/`rc`/`region` does not make those
