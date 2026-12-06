@@ -1,0 +1,189 @@
+// KAMA Slice 7: arena / region PLAN in kcc.
+//
+// NON-EMITTING. It records region creation (with nesting), bump allocations,
+// bulk reclamation on reset/free, and uses of an allocation after its region
+// was reset or freed. Nothing is allocated, reset or freed at runtime.
+
+func apCall(expr) {
+    if (len(expr) < 1) { return "" }
+    if (getNodeType(expr) != "Call") { return "" }
+    return callFunc(expr)
+}
+
+func apArg(expr, i) {
+    if (len(expr) < 1) { return [] }
+    Value a = callArgs(expr)
+    if (i >= len(a)) { return [] }
+    return a[i]
+}
+
+func apInt(node) {
+    if (len(node) < 1) { return -1 }
+    if (getNodeType(node) == "IntLiteral") { return int(intLitVal(node)) }
+    return -1
+}
+
+func apName(node) {
+    if (len(node) < 1) { return "?" }
+    if (getNodeType(node) == "Ident") { return identName(node) }
+    return "expr"
+}
+
+func apIndex(names, name) {
+    int i = 0
+    while (i < len(names)) {
+        if (names[i] == name) { return i }
+        i = i + 1
+    }
+    return -1
+}
+
+func apInvalidate(allocReg, allocState, regIdx, reason, state, out, allocNames) {
+    int i = 0
+    while (i < len(allocReg)) {
+        if (allocReg[i] == regIdx && allocState[i] == 0) {
+            allocState[i] = state
+            out = appendArray(out, "arena invalid " + allocNames[i] + " " + reason)
+        }
+        i = i + 1
+    }
+    return out
+}
+
+// apCheckUse reports a use of an allocation whose region was reset or freed.
+func apCheckUse(expr, allocNames, allocState, out) {
+    if (len(expr) < 1) { return out }
+    string t = getNodeType(expr)
+    if (t == "Ident") {
+        int i = apIndex(allocNames, identName(expr))
+        if (i >= 0 && allocState[i] != 0 && allocState[i] != 3) {
+            string why = "after_reset"
+            if (allocState[i] == 2) { why = "after_free" }
+            out = appendArray(out, "arena escape_invalid " + identName(expr) + " " + why)
+            allocState[i] = 3
+        }
+        return out
+    }
+    if (t == "BinaryExpr") {
+        out = apCheckUse(binaryLeft(expr), allocNames, allocState, out)
+        return apCheckUse(binaryRight(expr), allocNames, allocState, out)
+    }
+    if (t == "Call") {
+        Value a = callArgs(expr)
+        int i = 0
+        while (i < len(a)) { out = apCheckUse(a[i], allocNames, allocState, out); i = i + 1 }
+        return out
+    }
+    if (t == "Index") {
+        out = apCheckUse(indexLeft(expr), allocNames, allocState, out)
+        return apCheckUse(indexExpr(expr), allocNames, allocState, out)
+    }
+    return out
+}
+
+// apWalk returns [out, regNames, regDepth, regState, allocNames, allocReg,
+// allocState].
+func apWalk(stmts, depth, out, regNames, regDepth, regState, allocNames, allocReg, allocState) {
+    int i = 0
+    while (i < len(stmts)) {
+        Value s = stmts[i]
+        string nt = getNodeType(s)
+        if (nt == "VarDecl" || nt == "LetDecl") {
+            string nm = varDeclName(s)
+            Value v = varDeclValue(s)
+            if (nt == "LetDecl") { nm = letDeclName(s); v = letDeclValue(s) }
+            string f = apCall(v)
+            if (f == "arena_new") {
+                int cap = apInt(apArg(v, 0))
+                out = appendArray(out, "arena new " + nm + " cap=" + str(cap) + " depth=" + str(depth))
+                if (depth > 0) { out = appendArray(out, "arena nested " + nm + " depth=" + str(depth)) }
+                regNames = appendArray(regNames, nm)
+                regDepth = appendArray(regDepth, depth)
+                regState = appendArray(regState, 0)
+            } else if (f == "arena_alloc") {
+                string r = apName(apArg(v, 0))
+                int bytes = apInt(apArg(v, 1))
+                out = appendArray(out, "arena alloc " + nm + " from " + r + " bytes=" + str(bytes))
+                allocNames = appendArray(allocNames, nm)
+                allocReg = appendArray(allocReg, apIndex(regNames, r))
+                allocState = appendArray(allocState, 0)
+            }
+        } else if (nt == "ExprStmt") {
+            Value e = exprStmtExpr(s)
+            string f = apCall(e)
+            int j = 0
+            if (f == "arena_reset" || f == "arena_free") {
+                string r = apName(apArg(e, 0))
+                string op = "reset"
+                string why = "after_reset"
+                int newState = 1
+                if (f == "arena_free") { op = "free"; why = "after_free"; newState = 2 }
+                int ri = apIndex(regNames, r)
+                int n = 0
+                while (j < len(allocReg)) {
+                    if (allocReg[j] == ri && allocState[j] == 0) { n = n + 1 }
+                    j = j + 1
+                }
+                out = appendArray(out, "arena " + op + " " + r + " bulk_reclaim=" + str(n))
+                if (ri >= 0) { regState[ri] = newState }
+                out = apInvalidate(allocReg, allocState, ri, why, newState, out, allocNames)
+            } else {
+                Value a = callArgs(e)
+                j = 0
+                while (j < len(a)) { out = apCheckUse(a[j], allocNames, allocState, out); j = j + 1 }
+            }
+        } else if (nt == "Print") {
+            out = apCheckUse(printVal(s), allocNames, allocState, out)
+        } else if (nt == "Block") {
+            Value r = apWalk(blockStmts(s), depth + 1, out, regNames, regDepth, regState, allocNames, allocReg, allocState)
+            out = r[0]; regNames = r[1]; regDepth = r[2]; regState = r[3]
+            allocNames = r[4]; allocReg = r[5]; allocState = r[6]
+        } else if (nt == "If") {
+            Value r = apWalk(ifThen(s), depth + 1, out, regNames, regDepth, regState, allocNames, allocReg, allocState)
+            out = r[0]; regNames = r[1]; regDepth = r[2]; regState = r[3]
+            allocNames = r[4]; allocReg = r[5]; allocState = r[6]
+            r = apWalk(ifElse(s), depth + 1, out, regNames, regDepth, regState, allocNames, allocReg, allocState)
+            out = r[0]; regNames = r[1]; regDepth = r[2]; regState = r[3]
+            allocNames = r[4]; allocReg = r[5]; allocState = r[6]
+        } else if (nt == "While") {
+            Value r = apWalk(whileBody(s), depth + 1, out, regNames, regDepth, regState, allocNames, allocReg, allocState)
+            out = r[0]; regNames = r[1]; regDepth = r[2]; regState = r[3]
+            allocNames = r[4]; allocReg = r[5]; allocState = r[6]
+        } else if (nt == "For") {
+            Value r = apWalk(forBody(s), depth + 1, out, regNames, regDepth, regState, allocNames, allocReg, allocState)
+            out = r[0]; regNames = r[1]; regDepth = r[2]; regState = r[3]
+            allocNames = r[4]; allocReg = r[5]; allocState = r[6]
+        } else if (nt == "ForIn") {
+            Value r = apWalk(forInBody(s), depth + 1, out, regNames, regDepth, regState, allocNames, allocReg, allocState)
+            out = r[0]; regNames = r[1]; regDepth = r[2]; regState = r[3]
+            allocNames = r[4]; allocReg = r[5]; allocState = r[6]
+        }
+        i = i + 1
+    }
+    return [out, regNames, regDepth, regState, allocNames, allocReg, allocState]
+}
+
+func arenaPlan(stmts) {
+    Value out = []
+    int i = 0
+    while (i < len(stmts)) {
+        Value s = stmts[i]
+        string nt = getNodeType(s)
+        if (nt == "FuncDecl" || nt == "KernelDecl") {
+            Value r = apWalk(funcBody(s), 0, out, [], [], [], [], [], [])
+            out = r[0]
+        }
+        i = i + 1
+    }
+    return out
+}
+
+func printArenaPlan(ast, path) {
+    Value plan = arenaPlan(programStatements(ast))
+    int i = 0
+    while (i < len(plan)) {
+        print(plan[i])
+        i = i + 1
+    }
+    print("[ok] " + path + " arena plan: " + str(len(plan)) + " entries")
+}
