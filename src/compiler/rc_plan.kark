@@ -1,0 +1,166 @@
+// KAMA Slice 6: reference-count / weak-reference PLAN in kcc.
+//
+// NON-EMITTING. It records RC call sites with the semantics the C23 runtime
+// already implements, and names the boundaries: upgrade retains, the last weak
+// release invalidates, cycles are NOT collected and imbalances are reported.
+// No native runtime, no emitted retain/release and no free-contract change.
+
+func rcCallName(expr) {
+    if (len(expr) < 1) { return "" }
+    if (getNodeType(expr) != "Call") { return "" }
+    return callFunc(expr)
+}
+
+func rcArgName(expr, idx) {
+    if (len(expr) < 1) { return "?" }
+    Value a = callArgs(expr)
+    if (idx >= len(a)) { return "?" }
+    if (getNodeType(a[idx]) == "Ident") { return identName(a[idx]) }
+    return "expr"
+}
+
+func rcIdx(names, name) {
+    int i = 0
+    while (i < len(names)) {
+        if (names[i] == name) { return i }
+        i = i + 1
+    }
+    return -1
+}
+
+func rcBump(names, retains, releases, name, isRetain) {
+    int i = rcIdx(names, name)
+    if (i < 0) {
+        names = appendArray(names, name)
+        retains = appendArray(retains, 0)
+        releases = appendArray(releases, 0)
+        i = len(names) - 1
+    }
+    if (isRetain == 1) { retains[i] = retains[i] + 1 }
+    else { releases[i] = releases[i] + 1 }
+    return [names, retains, releases]
+}
+
+// rcHandle processes one Call expression used as a statement or initialiser.
+func rcHandle(expr, loopDepth, out, names, retains, releases, isBinding, binding) {
+    string f = rcCallName(expr)
+    if (f == "") { return [out, names, retains, releases] }
+    string arg = rcArgName(expr, 0)
+    if (f == "rc_new") {
+        out = appendArray(out, "rc new " + binding + " strong=1 weak=1")
+        names = appendArray(names, binding)
+        retains = appendArray(retains, 0)
+        releases = appendArray(releases, 0)
+    } else if (f == "rc_retain") {
+        if (loopDepth > 0) { out = appendArray(out, "rc cycle_risk " + arg + " loop_retain") }
+        else { out = appendArray(out, "rc retain " + arg + " +1") }
+        Value r = rcBump(names, retains, releases, arg, 1)
+        names = r[0]; retains = r[1]; releases = r[2]
+    } else if (f == "rc_release") {
+        out = appendArray(out, "rc release " + arg + " -1")
+        Value r = rcBump(names, retains, releases, arg, 0)
+        names = r[0]; retains = r[1]; releases = r[2]
+    } else if (f == "rc_weak_new") {
+        out = appendArray(out, "rc weak_new " + binding + " of " + arg)
+    } else if (f == "rc_weak_upgrade") {
+        out = appendArray(out, "rc weak_upgrade " + arg + " retain_on_success")
+    } else if (f == "rc_weak_release") {
+        out = appendArray(out, "rc weak_release " + arg + " invalidate_when_last")
+    } else if (f == "rc_strong_count" || f == "rc_weak_count" || f == "rc_get") {
+        out = appendArray(out, "rc query " + f + " " + arg)
+    }
+    return [out, names, retains, releases]
+}
+
+func rcScanExpr(expr, loopDepth, out, names, retains, releases, binding) {
+    if (len(expr) < 1) { return [out, names, retains, releases] }
+    string t = getNodeType(expr)
+    if (t == "Call") {
+        return rcHandle(expr, loopDepth, out, names, retains, releases, 0, binding)
+    }
+    if (t == "BinaryExpr") {
+        Value r = rcScanExpr(binaryLeft(expr), loopDepth, out, names, retains, releases, binding)
+        out = r[0]; names = r[1]; retains = r[2]; releases = r[3]
+        return rcScanExpr(binaryRight(expr), loopDepth, out, names, retains, releases, binding)
+    }
+    if (t == "UnaryExpr") {
+        return rcScanExpr(unaryOperand(expr), loopDepth, out, names, retains, releases, binding)
+    }
+    return [out, names, retains, releases]
+}
+
+func rcWalk(stmts, loopDepth, out, names, retains, releases) {
+    int i = 0
+    while (i < len(stmts)) {
+        Value s = stmts[i]
+        string nt = getNodeType(s)
+        if (nt == "VarDecl" || nt == "LetDecl") {
+            string nm = varDeclName(s)
+            Value v = varDeclValue(s)
+            if (nt == "LetDecl") { nm = letDeclName(s); v = letDeclValue(s) }
+            Value r = rcScanExpr(v, loopDepth, out, names, retains, releases, nm)
+            out = r[0]; names = r[1]; retains = r[2]; releases = r[3]
+        } else if (nt == "ExprStmt") {
+            Value r = rcScanExpr(exprStmtExpr(s), loopDepth, out, names, retains, releases, "")
+            out = r[0]; names = r[1]; retains = r[2]; releases = r[3]
+        } else if (nt == "Print") {
+            Value r = rcScanExpr(printVal(s), loopDepth, out, names, retains, releases, "")
+            out = r[0]; names = r[1]; retains = r[2]; releases = r[3]
+        } else if (nt == "Block") {
+            Value r = rcWalk(blockStmts(s), loopDepth, out, names, retains, releases)
+            out = r[0]; names = r[1]; retains = r[2]; releases = r[3]
+        } else if (nt == "If") {
+            Value r = rcWalk(ifThen(s), loopDepth, out, names, retains, releases)
+            out = r[0]; names = r[1]; retains = r[2]; releases = r[3]
+            r = rcWalk(ifElse(s), loopDepth, out, names, retains, releases)
+            out = r[0]; names = r[1]; retains = r[2]; releases = r[3]
+        } else if (nt == "While") {
+            Value r = rcWalk(whileBody(s), loopDepth + 1, out, names, retains, releases)
+            out = r[0]; names = r[1]; retains = r[2]; releases = r[3]
+        } else if (nt == "For") {
+            Value r = rcWalk(forBody(s), loopDepth + 1, out, names, retains, releases)
+            out = r[0]; names = r[1]; retains = r[2]; releases = r[3]
+        } else if (nt == "ForIn") {
+            Value r = rcWalk(forInBody(s), loopDepth + 1, out, names, retains, releases)
+            out = r[0]; names = r[1]; retains = r[2]; releases = r[3]
+        }
+        i = i + 1
+    }
+    return [out, names, retains, releases]
+}
+
+func rcPlan(stmts) {
+    Value out = []
+    int i = 0
+    while (i < len(stmts)) {
+        Value s = stmts[i]
+        string nt = getNodeType(s)
+        if (nt == "FuncDecl" || nt == "KernelDecl") {
+            Value r = rcWalk(funcBody(s), 0, out, [], [], [])
+            out = r[0]
+            Value names = r[1]
+            Value retains = r[2]
+            Value releases = r[3]
+            int j = 0
+            while (j < len(names)) {
+                if (retains[j] > releases[j]) {
+                    out = appendArray(out, "rc imbalance " + names[j] + " retains=" + str(retains[j]) + " releases=" + str(releases[j]))
+                }
+                j = j + 1
+            }
+            out = appendArray(out, "rc cycle_limit no_auto_collection")
+        }
+        i = i + 1
+    }
+    return out
+}
+
+func printRCPlan(ast, path) {
+    Value plan = rcPlan(programStatements(ast))
+    int i = 0
+    while (i < len(plan)) {
+        print(plan[i])
+        i = i + 1
+    }
+    print("[ok] " + path + " rc plan: " + str(len(plan)) + " entries")
+}

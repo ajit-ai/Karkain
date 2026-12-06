@@ -1,0 +1,5 @@
+func main() {
+    let b = rc_new(3)
+    rc_retain(b)
+    print(rc_strong_count(b))
+}
