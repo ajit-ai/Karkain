@@ -167,6 +167,17 @@ func main() {
         return
     }
 
+    // KAMA Slice 8: a NON-EMITTING adaptive strategy ledger. It combines the
+    // five earlier KAMA analyses; selecting a strategy emits no allocation.
+    if (command == "strategy") {
+        if (argc < 3) {
+            print("Usage: karkain strategy <file.kark>")
+            return
+        }
+        strategyFile(args[2])
+        return
+    }
+
     // v1.2.35 slice 2: a NON-EMITTING support probe. It runs the same
     // scan/plan as a native build but prints only a verdict, so the CLI can
     // decide a default target without producing an image or switching
@@ -926,6 +937,30 @@ func arenaPlanFile(path) {
         return
     }
     printArenaPlan(ast, path)
+}
+
+// KAMA Slice 8: same front end as the other non-emitting KAMA planners.
+func strategyFile(path) {
+    string source = assembleProject(path)
+    if (source == "") { return }
+
+    Value tokens = tokenize(source)
+    int state = createParserState(tokens, source)
+    int ast = parseWithState(state)
+    if (hasParserErrors(state)) {
+        printParserErrors(state)
+        return
+    }
+    Value typeErrs = typeCheckProgram(ast)
+    if (len(typeErrs) > 0) {
+        int ei = 0
+        while (ei < len(typeErrs)) {
+            print(typeErrs[ei])
+            ei = ei + 1
+        }
+        return
+    }
+    printStrategyPlan(ast, path)
 }
 
 // Phase 120: KIR v1 text extraction. Mirrors checkFile's parse entry,

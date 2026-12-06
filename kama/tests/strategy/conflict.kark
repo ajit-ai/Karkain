@@ -1,0 +1,6 @@
+func main() {
+    let a = arena_new(64)
+    let p = arena_alloc(a, 8)
+    arena_reset(a)
+    print(p)
+}

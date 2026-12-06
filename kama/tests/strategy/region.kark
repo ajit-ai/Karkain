@@ -1,0 +1,5 @@
+func main() {
+    let a = arena_new(64)
+    arena_free(a)
+    print(7)
+}

@@ -382,6 +382,11 @@ jobs:
       - name: Run KAMA Slice 7 arena plan gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice7_' -count=1 -timeout 30m
 
+      # KAMA Slice 8: adaptive strategy combines all prior KAMA analyses;
+      # C23 stdout goldens and native refusals must not drift.
+      - name: Run KAMA Slice 8 strategy planner gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice8_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -935,6 +940,11 @@ jobs:
       # and the native path must refuse arena programs by name.
       - name: Run KAMA Slice 7 arena plan gate
         run: go test ./pkg/cli/ -run 'TestKAMASlice7_' -count=1 -timeout 30m
+
+      # KAMA Slice 8: adaptive strategy combines all prior KAMA analyses;
+      # C23 stdout goldens and native refusals must not drift.
+      - name: Run KAMA Slice 8 strategy planner gate
+        run: go test ./pkg/cli/ -run 'TestKAMASlice8_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate

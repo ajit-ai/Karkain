@@ -1,0 +1,5 @@
+func main() {
+    let b = rc_new(7)
+    print(rc_get(b))
+    print(rc_release(b))
+}
