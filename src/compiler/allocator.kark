@@ -1,0 +1,120 @@
+// KAMA Slice 5: allocator METADATA and FAILURE-BEHAVIOUR plan in kcc.
+//
+// NON-EMITTING. It records every `let p = alloc T[n]` site with the metadata a
+// native allocator would need (element kind, count, byte width, region
+// eligibility) and the failure classification of that site. It does NOT
+// allocate, emit C, emit native bytes or change free(p)'s no-op contract.
+//
+// The measured pre-existing `alloc int[n]` indexing defect is deliberately
+// NOT repaired here: the C23 path still reports "array index out of range"
+// on both engines, and the gate pins that as REPRODUCED.
+
+func alHas(out, name) {
+    int i = 0
+    while (i < len(out)) {
+        if (out[i] == name) { return 1 }
+        i = i + 1
+    }
+    return 0
+}
+
+// The count node emitted by the parser is an ArrayLiteral wrapping the
+// expression; a bare node is accepted too, so the plan never silently drops
+// a site because of a representation detail.
+func alCountExpr(n) {
+    if (len(n) < 1) { return n }
+    if (getNodeType(n) == "ArrayLiteral") {
+        Value e = arrayElements(n)
+        if (len(e) > 0) { return e[0] }
+    }
+    return n
+}
+
+func alCountText(n) {
+    Value e = alCountExpr(n)
+    if (getNodeType(e) == "IntLiteral") { return intLitVal(e) }
+    return "expr"
+}
+
+func alCountValue(n) {
+    Value e = alCountExpr(n)
+    if (getNodeType(e) == "IntLiteral") { return int(intLitVal(e)) }
+    return -1
+}
+
+func alBytes(typeName) {
+    if (typeName == "int") { return 8 }
+    if (typeName == "float") { return 8 }
+    if (typeName == "bool") { return 8 }
+    if (typeName == "string") { return 16 }
+    return 0
+}
+
+// alWalk returns the ledger lines. loopDepth makes an unbounded allocation
+// site honest: a compile-time-bounded arena cannot cover a loop.
+func alWalk(stmts, loopDepth, out) {
+    int i = 0
+    while (i < len(stmts)) {
+        Value s = stmts[i]
+        string nt = getNodeType(s)
+        if (nt == "VarDecl" || nt == "LetDecl") {
+            string nm = varDeclName(s)
+            Value v = varDeclValue(s)
+            if (nt == "LetDecl") { nm = letDeclName(s); v = letDeclValue(s) }
+            if (getNodeType(v) == "Alloc") {
+                string ty = allocTypeName(v)
+                string cnt = alCountText(allocCount(v))
+                int cv = alCountValue(allocCount(v))
+                int bytes = alBytes(ty)
+                string region = "arena"
+                string failure = "ok"
+                if (loopDepth > 0) { region = "refused"; failure = "loop_unbounded" }
+                else if (cv < 0) { region = "refused"; failure = "nonliteral_count" }
+                else if (cv <= 0) { region = "refused"; failure = "count_nonpositive" }
+                else if (bytes == 0) { region = "refused"; failure = "unknown_element_width" }
+                out = appendArray(out, "alloc " + nm + " " + ty + " " + cnt + " " + str(bytes) + " " + region + " " + failure)
+            }
+        }
+        if (nt == "ExprStmt") {
+            Value e = exprStmtExpr(s)
+            if (getNodeType(e) == "Free") {
+                string fp = identName(freePtr(e))
+                out = appendArray(out, "free " + fp + " noop")
+            }
+        }
+        if (nt == "Block") { out = alWalk(blockStmts(s), loopDepth, out) }
+        if (nt == "If") {
+            out = alWalk(ifThen(s), loopDepth, out)
+            out = alWalk(ifElse(s), loopDepth, out)
+        }
+        if (nt == "While") { out = alWalk(whileBody(s), loopDepth + 1, out) }
+        if (nt == "For") { out = alWalk(forBody(s), loopDepth + 1, out) }
+        if (nt == "ForIn") { out = alWalk(forInBody(s), loopDepth + 1, out) }
+        i = i + 1
+    }
+    return out
+}
+
+func alPlan(stmts) {
+    Value out = []
+    int i = 0
+    while (i < len(stmts)) {
+        Value s = stmts[i]
+        string nt = getNodeType(s)
+        if (nt == "FuncDecl" || nt == "KernelDecl") {
+            out = alWalk(funcBody(s), 0, out)
+        }
+        i = i + 1
+    }
+    return out
+}
+
+func printAllocPlan(ast, path) {
+    Value plan = alPlan(programStatements(ast))
+    int i = 0
+    while (i < len(plan)) {
+        print(plan[i])
+        i = i + 1
+    }
+    print("[ok] " + path + " allocator plan: " + str(len(plan)) + " sites")
+}

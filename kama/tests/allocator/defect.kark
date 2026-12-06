@@ -1,0 +1,5 @@
+func main() {
+    let p = alloc int[2]
+    p[0] = 42
+    print(p[0])
+}

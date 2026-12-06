@@ -59,6 +59,22 @@ only — no allocator, destructor or emitted-byte claim.
 Evidence: `docs/audit/V1.2.46-KAMA-SLICE4-BASELINE.md`. Planning only — no
 destructor call is emitted and no runtime change is made.
 
+## Slice 5: Native Allocator - IMPLEMENTED (gated, PR pending)
+
+| Task | Status |
+|------|--------|
+| Native `src/compiler/allocator.kark` metadata/failure planner | Complete |
+| `kcc alloc-plan <file>` non-emitting subcommand | Complete |
+| `alloc int[n]` defect reproduced on both engines | PASS (exit 1, exact diagnostic) |
+| `free(p)` no-op contract re-pinned on both engines | PASS (42 + no-op cast) |
+| Four `kama/tests/allocator/` fixtures + `TestKAMASlice5_` gate | PASS 57.824s |
+| CI step in both jobs (`Run KAMA Slice 5 allocator metadata gate`) | Complete |
+| Whole-tree KIR re-pin | 24256 (CI run 47639224242, text=verify=24256) |
+
+Evidence: `docs/audit/V1.2.46-KAMA-SLICE5-BASELINE.md`. Metadata only — the
+zero-slot defect is pinned as reproduced, not fixed; no native allocation is
+emitted.
+
 ## Slice Status Summary
 
 | Slice | Status |
@@ -67,7 +83,7 @@ destructor call is emitted and no runtime change is made.
 | 2. Borrowing & Lifetime | COMPLETE (gated, PR #130) |
 | 3. Escape Analysis | COMPLETE (gated, PR #132) |
 | 4. Deterministic Destruction | IMPLEMENTED (gated, PR pending) |
-| 5. Native Allocator | proposed |
+| 5. Native Allocator | IMPLEMENTED (gated, PR pending) |
 | 6. Reference Counting | proposed |
 | 7. Arenas & Regions | proposed |
 | 8. Adaptive Planner | proposed |

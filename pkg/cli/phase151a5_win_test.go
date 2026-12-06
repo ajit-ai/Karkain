@@ -1193,8 +1193,11 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 		// RE-PINNED after KAMA Slice 4 destroy.kark: 23859 -> 24152 (+293),
 	// measured on PR #134 CI run 47635465854 (text=24152 verify=24152),
 	// never predicted locally. Historical chain kept.
-	if text != 24152 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 24152; see the comment above for the measured chain. output follows: %s", text, out)
+		// RE-PINNED after KAMA Slice 5 allocator.kark: 24152 -> 24256 (+104),
+	// measured on PR #135 CI run 47639224242 (text=24256 verify=24256),
+	// never predicted locally. Historical chain kept.
+	if text != 24256 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 24256; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }
