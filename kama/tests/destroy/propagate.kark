@@ -1,0 +1,12 @@
+func take(x int) { }
+func step2(n) {
+    if (n > 10) { return Err("too_big") }
+    return Ok(n * 2)
+}
+func step1(n) {
+    var a = 1
+    take(a)
+    let v = step2(n)?
+    return Ok(v + 1)
+}
+func main() { print(step1(5)) }

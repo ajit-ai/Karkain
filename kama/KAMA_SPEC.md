@@ -18,6 +18,7 @@ target**; it does not invent syntax.
 | exhaustive `match` on `Option`/`Result` | both checkers | `TestPhaseV1244F_` |
 | source-located runtime errors | Go C23 runtime and native reporter | `TestPhase100_*` |
 | escape eligibility ledger (`stack` / `escaping` per `var`) | `src/compiler/escape.kark`, `kcc escape` (non-emitting) | `TestKAMASlice3_` (differential vs `parser.MarkVarEscaping`) |
+| exactly-once destruction plan (scope exit / return / `?` / nested) | `src/compiler/destroy.kark`, `kcc destroy` (non-emitting) | `TestKAMASlice4_` (stated plans + exactly-once property) |
 
 No `unsafe {}` capability, tracing GC, inline asm or new ownership syntax is
 part of this contract.
@@ -39,7 +40,8 @@ part of this contract.
    the non-emitting eligibility ledger; using it to choose an allocation
    strategy remains a later slice;
 3. compiler-generated deterministic destruction through verified compiler
-   capabilities only;
+   capabilities only — Slice 4 delivers the exactly-once cleanup PLAN; emitting
+   and executing it is a later slice;
 4. native allocator metadata and failure behavior, with the `alloc int[n]`
    indexing defect reproduced before any change;
 5. native reference counting and weak references, with cycle limits recorded;

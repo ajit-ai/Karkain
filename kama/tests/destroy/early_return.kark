@@ -1,0 +1,12 @@
+func take(x int) { }
+func f() int {
+    var a = 1
+    take(a)
+    if (true) {
+        var b = 2
+        take(b)
+        return 3
+    }
+    return 4
+}
+func main() { print(f()) }
