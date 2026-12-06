@@ -323,7 +323,7 @@ func TestPhase151A5_KccProducedPEExecutesSuccessfully(t *testing.T) {
 		t.Fatalf("kcc-produced PE exit=%d out=%q (want 0)", code, out)
 	}
 	// It must not be the oracle's image for any comparable program.
-	oracle := oraclePE151A5(t, "func main() {\n\tprint(42)\n}\n")
+	oracle := oraclePE151A5(t, "func main() {\n	print(42)\n}\n")
 	if bytes.Equal(img, oracle) {
 		t.Fatal("the kcc-produced PE is byte-identical to the oracle PE; provenance is not established")
 	}
@@ -393,7 +393,7 @@ func oraclePE151A5(t *testing.T, src string) []byte {
 // written in the same file as the thing it checks shares its assumptions, which
 // is why 151C3 insisted on an independent structural oracle.
 func TestPhase151A5_OracleImageIsStructurallyValidPE(t *testing.T) {
-	img := oraclePE151A5(t, "func main() {\n\tprint(42)\n}\n")
+	img := oraclePE151A5(t, "func main() {\n	print(42)\n}\n")
 	if _, _, err := native.ParsePE(img); err != nil {
 		t.Fatalf("oracle PE image failed ParsePE: %v", err)
 	}
@@ -411,7 +411,7 @@ func TestPhase151A5_OracleImageIsStructurallyValidPE(t *testing.T) {
 // exists only when b.goos == OSWindows, so searching an ELF image would find
 // nothing and the assertion would pass vacuously.
 func TestPhase151A5_Step5RegionsPresentInRealImage(t *testing.T) {
-	img := oraclePE151A5(t, "func main() {\n\tprint(42)\n}\n")
+	img := oraclePE151A5(t, "func main() {\n	print(42)\n}\n")
 	if _, _, err := native.ParsePE(img); err != nil {
 		t.Fatalf("ParsePE: %v", err)
 	}
@@ -516,7 +516,7 @@ func runPE151A5(t *testing.T, img []byte) (string, int) {
 // executes kcc's sequence. The transitive form is stated rather than upgraded to
 // a claim that kcc produced a whole image.
 func TestPhase151A5_ExecutionCaseA_SuccessfulProgram(t *testing.T) {
-	img := oraclePE151A5(t, "func main() {\n\tprint(42)\n}\n")
+	img := oraclePE151A5(t, "func main() {\n	print(42)\n}\n")
 	out, code := runPE151A5(t, img)
 	if code != 0 {
 		t.Fatalf("exit=%d out=%q (a fault here is what a broken PEB bootstrap looks like)", code, out)
@@ -529,7 +529,7 @@ func TestPhase151A5_ExecutionCaseA_SuccessfulProgram(t *testing.T) {
 // TestPhase151A5_ExecutionCaseB_NonZeroExit is L3, Case B: the Win64 exit tail
 // carrying a NON-ZERO status, which is the half Case A never exercises.
 func TestPhase151A5_ExecutionCaseB_NonZeroExit(t *testing.T) {
-	img := oraclePE151A5(t, "func main() {\n\treturn 3\n}\n")
+	img := oraclePE151A5(t, "func main() {\n	return 3\n}\n")
 	out, code := runPE151A5(t, img)
 	if code != 3 {
 		t.Errorf("exit=%d, want 3 (out=%q): the Win64 exit tail must pass main's return value to ExitProcess", code, out)
@@ -630,9 +630,9 @@ func TestPhase151A5_RegressionOraclePEUnchanged(t *testing.T) {
 		name string
 		src  string
 	}{
-		{"print_int", "func main() {\n\tprint(42)\n}\n"},
-		{"return_value", "func main() {\n\treturn 3\n}\n"},
-		{"string_print", "func main() {\n\tprint(\"peb\")\n}\n"},
+		{"print_int", "func main() {\n	print(42)\n}\n"},
+		{"return_value", "func main() {\n	return 3\n}\n"},
+		{"string_print", "func main() {\n	print(\"peb\")\n}\n"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1181,8 +1181,11 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 		// RE-PINNED after the KAMA Slice 2 lifetime change: 23503 -> 23582 (+79),
 	// measured on the PR #130 CI check (Phase 122 job, run 47593911461)
 	// (text=23582 verify=23582), never predicted locally. Historical chain kept.
-	if text != 23582 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 23582; see the comment above for the measured chain. output follows: %s", text, out)
+		// RE-PINNED after the Slice 2 checker simplification: 23582 -> 23578 (-4),
+	// measured on PR #130 CI run 47610805581 (text=23578 verify=23578),
+	// never predicted locally. Historical chain kept.
+	if text != 23578 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 23578; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }
@@ -1195,7 +1198,7 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 // the export walk published two working slots, a stronger claim than Case A's
 // ExitProcess-only path.
 func TestPhase151A5_ExecutionCaseC_PEBDependent(t *testing.T) {
-	img := oraclePE151A5(t, "func main() {\n\tprint(\"peb\")\n}\n")
+	img := oraclePE151A5(t, "func main() {\n	print(\"peb\")\n}\n")
 	out, code := runPE151A5(t, img)
 	if code != 0 {
 		t.Fatalf("exit=%d out=%q", code, out)
