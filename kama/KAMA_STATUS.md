@@ -69,7 +69,7 @@ destructor call is emitted and no runtime change is made.
 | `free(p)` no-op contract re-pinned on both engines | PASS (42 + no-op cast) |
 | Four `kama/tests/allocator/` fixtures + `TestKAMASlice5_` gate | PASS 57.824s |
 | CI step in both jobs (`Run KAMA Slice 5 allocator metadata gate`) | Complete |
-| Whole-tree KIR re-pin | pending CI measurement |
+| Whole-tree KIR re-pin | 24256 (CI run 47639224242, text=verify=24256) |
 
 Evidence: `docs/audit/V1.2.46-KAMA-SLICE5-BASELINE.md`. Metadata only — the
 zero-slot defect is pinned as reproduced, not fixed; no native allocation is
