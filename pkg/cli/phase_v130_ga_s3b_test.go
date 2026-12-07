@@ -131,22 +131,34 @@ func TestPhaseV130GA_S3B_LinkModelFromGeneratedC(t *testing.T) {
 
 	// Run from the repository root so the vendored amalgamation is reachable
 	// by the bounded walk-up in natSQLiteExtraSource().
-	cases := []struct {
+	plainBody := "func main() { print(1) }\n"
+	tlsBody := "func main() { print(https_request(\"GET\", \"localhost\", 443, \"/\", \"\", 0)) }\n"
+	sqlBody := "func main() { print(sqlite_open(\":memory:\")) }\n"
+	var cases []struct {
 		name, body string
 		want       []string
 		notWant    []string
-	}{
-		{"plain", "func main() { print(1) }\n", []string{"-lws2_32"}, []string{"-lwinhttp", "sqlite3.c"}},
-		{"tls", "func main() { print(https_request(\"GET\", \"localhost\", 443, \"/\", \"\", 0)) }\n", []string{"-lws2_32", "-lwinhttp"}, []string{"sqlite3.c"}},
-		{"sql", "func main() { print(sqlite_open(\":memory:\")) }\n", []string{"sqlite3.c"}, nil},
 	}
-	if runtime.GOOS != "windows" {
-		// POSIX uses OpenSSL and needs no Winsock.
-		for i := range cases {
-			cases[i].notWant = append(cases[i].notWant, "-lws2_32")
-			if cases[i].name == "tls" {
-				cases[i].want = []string{"-lssl", "-lcrypto"}
-			}
+	if runtime.GOOS == "windows" {
+		cases = []struct {
+			name, body string
+			want       []string
+			notWant    []string
+		}{
+			{"plain", plainBody, []string{"-lws2_32"}, []string{"-lwinhttp", "sqlite3.c"}},
+			{"tls", tlsBody, []string{"-lws2_32", "-lwinhttp"}, []string{"sqlite3.c"}},
+			{"sql", sqlBody, []string{"sqlite3.c", "-lws2_32"}, nil},
+		}
+	} else {
+		// POSIX: OpenSSL for TLS, no Winsock, SQLite adds the qualifiers flag.
+		cases = []struct {
+			name, body string
+			want       []string
+			notWant    []string
+		}{
+			{"plain", plainBody, []string{"-ldl", "-lpthread"}, []string{"-lws2_32", "-lwinhttp", "sqlite3.c"}},
+			{"tls", tlsBody, []string{"-lssl", "-lcrypto", "-ldl", "-lpthread"}, []string{"-lws2_32", "sqlite3.c"}},
+			{"sql", sqlBody, []string{"sqlite3.c", "-Wno-discarded-qualifiers", "-ldl", "-lpthread"}, []string{"-lws2_32"}},
 		}
 	}
 	for _, c := range cases {
