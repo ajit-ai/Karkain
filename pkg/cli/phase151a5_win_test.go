@@ -1208,8 +1208,11 @@ func TestPhase151A5_KIRPinHolds(t *testing.T) {
 		// RE-PINNED after v1.3.0 GA S2-A kark_cli.kark: 24799 -> 24827 (+28),
 	// measured on merged develop CI run 47677308775 (text=24827 verify=24827),
 	// never predicted locally. Historical chain kept.
-	if text != 24827 {
-		t.Errorf("whole-tree KIR pin = %d lines, want 24827; see the comment above for the measured chain. output follows: %s", text, out)
+		// RE-PINNED after v1.3.0 GA S2-B run orchestration: 24827 -> 24837 (+10),
+	// measured on merged develop CI run 47726966782 (text=24837 verify=24837),
+	// never predicted locally. Historical chain kept.
+	if text != 24837 {
+		t.Errorf("whole-tree KIR pin = %d lines, want 24837; see the comment above for the measured chain. output follows: %s", text, out)
 	}
 	t.Logf("whole-tree KIR pin: text=%d verify=%d", text, verify)
 }

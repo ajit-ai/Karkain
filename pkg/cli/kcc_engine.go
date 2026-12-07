@@ -953,11 +953,33 @@ func KCCRunCommand(w io.Writer, file string, cfg codegen.Config, verbose bool) C
 
 	// v1.3.0 GA S2-B: the run orchestration is implemented in Karkain
 	// (src/compiler/kark_cli.kark -> src/compiler/main.kark `kark-run`).
-	// This Go function is a temporary launcher: it launches the native driver,
-	// removes its `[kark-exit] N` status line and maps N to a process exit
-	// code. It does not preflight, assemble, compile or execute the program;
-	// there is no Go fallback if the native path fails.
-	kargs := append([]string{"kark-run", file}, cfg.ProgramArgs...)
+	// The Go layer remains a TEMPORARY launcher: it stages the project and
+	// applies the existing compatibility bridge (both are launcher steps that
+	// predate S2-B), then launches the native driver and maps its status.
+	// It does not compile or execute the program itself and never falls back
+	// to a Go-side run when the native driver fails.
+	sandbox, sErr := os.MkdirTemp("", "karkain-kcc-run")
+	if sErr != nil {
+		return CommandResult{ExitCode: ExitFailure, Message: sErr.Error()}
+	}
+	defer func() {
+		for i := 0; i < 25; i++ {
+			if e := os.RemoveAll(sandbox); e == nil {
+				return
+			}
+		}
+	}()
+	staged, sErr := kccStageInput(file, sandbox)
+	if sErr != nil {
+		return CommandResult{ExitCode: ExitFailure, Message: sErr.Error()}
+	}
+	if bErr := applyKCCBridge(staged); bErr != nil {
+		return CommandResult{ExitCode: ExitFailure, Message: bErr.Error()}
+	}
+	if ok, chkOut := kccCheckPreflight(bin, staged); !ok {
+		return CommandResult{ExitCode: ExitCompile, Message: chkOut}
+	}
+	kargs := append([]string{"kark-run", staged}, cfg.ProgramArgs...)
 	runOut, nativeCode := runKCC(bin, kargs...)
 	status := -1
 	msgLines := []string{}

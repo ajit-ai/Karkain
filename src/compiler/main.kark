@@ -1621,6 +1621,7 @@ func natRunC23(ast, path, argLine, reportExit) {
         let cc2 = system(retryCmd)
         if (cc2 != 0) {
             removeFile(tempPath)
+            if (reportExit == 1) { print("[kark-exit] 3") }
             return
         }
     }
