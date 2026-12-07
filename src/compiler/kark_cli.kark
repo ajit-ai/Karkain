@@ -125,3 +125,86 @@ func karkTestDir(path, filter) {
         print("[kark-exit] 0")
     }
 }
+
+// ============================================================
+// v1.3.0 GA S3b: reusable native extra-source / link-flag model.
+//
+// The C23 link paths used by `kcc run`, `kcc kark-run` and the test driver
+// used to hard-code their platform libraries and had no model at all for
+// extra translation units. This section centralises BOTH decisions in one
+// place, in Karkain. The Go adapter no longer decides which libraries or
+// sources a program needs: it only stages the temporary sandbox.
+//
+// The model is derived from the GENERATED C TEXT, which is the same authority
+// the Go adapter uses (sqliteSourceArgs in pkg/cli/kcc_engine.go), so it can
+// see a builtin hidden behind an import wrapper. A missing extra source is a
+// NAMED refusal, never a silent single-TU link.
+// ============================================================
+
+func natIsWindowsHost() {
+    if (openFile("C:/Windows/System32/kernel32.dll") != "") { return 1 }
+    return 0
+}
+
+// Platform libraries. Winsock is referenced unconditionally by the generated
+// preamble on Windows (MinGW ignores #pragma comment(lib,...)), so it is on
+// the FIRST link. POSIX needs no Winsock and never gets it.
+func natPlatformLinkFlags(isWin) {
+    if (isWin == 1) { return " -lws2_32" }
+    return " -ldl -lpthread"
+}
+
+// TLS libraries. WinHTTP/Schannel on Windows, OpenSSL elsewhere. Emitted only
+// when the C text actually calls the builtin, so unrelated programs keep their
+// historical link line.
+func natTLSLinkFlags(cText, isWin) {
+    if (contains(cText, "karkain_https_request(") == 0) { return "" }
+    if (isWin == 1) { return " -lwinhttp" }
+    return " -lssl -lcrypto"
+}
+
+// Locate the vendored SQLite amalgamation without any Go assistance. The
+// caller may stage a copy as karkain_sqlite3.c in its sandbox; otherwise the
+// repository copy is found by a bounded walk-up (the same idiom as the stdlib
+// root search). Empty means "not found" and the caller must refuse by name.
+func natSQLiteExtraSource() {
+    if (openFile("karkain_sqlite3.c") != "") { return "karkain_sqlite3.c" }
+    string rel = "runtime/sqlite/c/vendor/sqlite3.c"
+    if (openFile(rel) != "") { return rel }
+    string up = "../" + rel
+    int i = 0
+    while (i < 6) {
+        if (openFile(up) != "") { return up }
+        up = "../" + up
+        i = i + 1
+    }
+    return ""
+}
+
+// Extra translation units and their flags. Returns "?" when a required
+// source is missing so the caller can emit a named K145 refusal.
+func natExtraSourceArgs(cText, isWin) {
+    if (contains(cText, "karkain_sqlite_open(") == 0) { return "" }
+    string src = natSQLiteExtraSource()
+    if (src == "") { return "?" }
+    if (isWin == 1) { return " " + src }
+    return " " + src + " -Wno-discarded-qualifiers"
+}
+
+// The single entry point both C23 link paths call. `base` already contains
+// the compiler flags, the generated source, the output name and the language
+// runtime libraries; this function adds ONLY the model's decisions.
+func natLinkCommand(base, cText) {
+    int isWin = natIsWindowsHost()
+    string extra = natExtraSourceArgs(cText, isWin)
+    if (extra == "?") { return "?" }
+    string cmd = base + natPlatformLinkFlags(isWin)
+    cmd = cmd + natTLSLinkFlags(cText, isWin)
+    return cmd + extra
+}
+
+// A named refusal for the one case the model cannot satisfy: a program uses
+// SQLite but no amalgamation source is reachable from the working directory.
+func natLinkRefuseMissingSource() {
+    print("error[K145]: SQLite extra source not found (karkain_sqlite3.c or runtime/sqlite/c/vendor/sqlite3.c)")
+}

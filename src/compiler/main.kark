@@ -1642,36 +1642,25 @@ func natRunC23(ast, path, argLine, reportExit) {
     writeToFile(f, cCode)
     closeFile(f)
 
-    // Compile with gcc (C2X like the Go reference backend: the embedded
-    // concurrency runtime needs C11 atomics).
-    //
-    // Corrective (v1.2.x): the net runtime in the preamble references Winsock
-    // unconditionally and MinGW ignores #pragma comment(lib,...). On Windows,
-    // include -lws2_32 on the FIRST link so no failed-link diagnostics are
-    // printed. kernel32.dll is present on every Windows host; the openFile
-    // probe is the same existence idiom used elsewhere in this driver. POSIX
-    // hosts keep the historical command byte-identical.
-    string compileCmd = "gcc -std=c2x -o karkain_temp " + tempPath + " -D_POSIX_C_SOURCE=200809L -Wno-psabi -lm"
-    if (openFile("C:/Windows/System32/kernel32.dll") != "") {
-        // Windows TLS is WinHTTP/Schannel; MSYS2 MinGW has no OpenSSL libs.
-        compileCmd = compileCmd + " -lws2_32 -lwinhttp"
-    } else {
-        // POSIX TLS runtime (v1.2.17) links OpenSSL.
-        compileCmd = compileCmd + " -lssl -lcrypto -ldl -lpthread"
+    // v1.3.0 GA S3b: platform libraries, TLS libraries and extra translation
+    // units come from the ONE reusable model in kark_cli.kark. The old
+    // hard-coded Windows/POSIX flag branches and the blind -lws2_32 retry are
+    // gone; a missing extra source is a named refusal, not a silent single-TU
+    // link. Both attempts are deliberately silent: `kcc run` prints ONLY the
+    // program's own output.
+    string baseCmd = "gcc -std=c2x -o karkain_temp " + tempPath + " -D_POSIX_C_SOURCE=200809L -Wno-psabi -lm"
+    string compileCmd = natLinkCommand(baseCmd, cCode)
+    if (compileCmd == "?") {
+        natLinkRefuseMissingSource()
+        removeFile(tempPath)
+        if (reportExit == 1) { print("[kark-exit] 3") }
+        return
     }
     let cc = system(compileCmd)
     if (cc != 0) {
-        // Fallback for unusual hosts the probe did not recognise: retry with
-        // the Winsock library before declaring failure. POSIX never reaches
-        // this branch on a valid program. Both attempts are deliberately
-        // silent: `kcc run` prints ONLY the program's own output.
-        string retryCmd = compileCmd + " -lws2_32"
-        let cc2 = system(retryCmd)
-        if (cc2 != 0) {
-            removeFile(tempPath)
-            if (reportExit == 1) { print("[kark-exit] 3") }
-            return
-        }
+        removeFile(tempPath)
+        if (reportExit == 1) { print("[kark-exit] 3") }
+        return
     }
 
     // Run — no banner and no separator: only program output reaches stdout.
@@ -2618,18 +2607,20 @@ func compileRunDriver(driver) {
     let f = createFile(tempPath)
     writeToFile(f, cCode)
     closeFile(f)
-    string compileCmd = "gcc -std=c2x -x c -D_POSIX_C_SOURCE=200809L -Wno-psabi -o karkain_test " + tempPath + " -lgmp -lm"
+    // v1.3.0 GA S3b: use the same extra-source / link-flag model as `kcc run`.
+    // The base command is unchanged; the model adds platform, TLS and extra
+    // source decisions derived from the generated C.
+    string baseCmd = "gcc -std=c2x -x c -D_POSIX_C_SOURCE=200809L -Wno-psabi -o karkain_test " + tempPath + " -lgmp -lm"
+    string compileCmd = natLinkCommand(baseCmd, driver)
+    if (compileCmd == "?") {
+        natLinkRefuseMissingSource()
+        removeFile(tempPath)
+        return 1
+    }
     let cc = system(compileCmd)
     if (cc != 0) {
-        // Phase 125A: the networking preamble emits Winsock references
-        // behind #ifdef _WIN32. On Windows hosts the plain link fails, so
-        // retry with the Winsock library before declaring failure. POSIX
-        // hosts never take this branch (no WSA symbols to resolve).
-        let cc2 = system(compileCmd + " -lws2_32")
-        if (cc2 != 0) {
-            removeFile(tempPath)
-            return 1
-        }
+        removeFile(tempPath)
+        return 1
     }
     // gcc adds .exe on Windows; resolve the actual artifact name.
     string exe = "karkain_test"
