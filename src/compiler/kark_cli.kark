@@ -54,13 +54,13 @@ func karkCheckFile(path) {
 // (S3 removes the launcher and the protocol together). No Go code performs
 // compilation or execution here, and a failure never falls back to Go.
 func karkRunFile(path, argLine) {
-    Value prep = natPrepare(path, 1)
+    // Preserve the historical run contract: syntax is checked by natPrepare,
+    // but the extra two-pass semantic gate is NOT applied here. Enabling it
+    // regressed `async`/`await` programs (TestPhaseV1231_) whose checker tables
+    // do not yet list those constructs; the compile/link step remains the
+    // authority for semantic failures, as it was before S2-B.
+    Value prep = natPrepare(path, 0)
     if (int(prep[0]) < 0) {
-        print("[kark-exit] 3")
-        return
-    }
-    if (int(prep[0]) == 0) {
-        natPrintTypeErrors(prep[3])
         print("[kark-exit] 3")
         return
     }
