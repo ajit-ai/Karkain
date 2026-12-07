@@ -4,8 +4,11 @@ on:
   push:
     branches: [main, develop]
     tags: ['v*']
+  # Develop-targeted PRs previously got NO checks (this gap is why full CI had
+  # to be dispatched manually to validate the v1.3.0 GA slices). Validating a
+  # PR is not a duplicate of validating the merge commit on push.
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   # Weekly scheduled run (Sunday 04:00 UTC). This trigger exists for the two
   # non-gating self-bootstrap proofs -- `B2 seed closure` and `Increment 154
   # self-bootstrap` -- which are killed by GITHUB RUNNER SHUTDOWNS (exit 143,
@@ -18,6 +21,14 @@ on:
   # Manual trigger. Selecting a tag in the "Run workflow" dropdown makes the
   # release job run against that tag (github.ref becomes refs/tags/<tag>).
   workflow_dispatch:
+
+# Supersede only duplicate validation runs. A PR's latest commit and the final
+# push to develop keep their run; main pushes, tags, schedule and intentional
+# workflow_dispatch diagnostics are never cancelled (release/merge validation
+# must complete).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main') }}
 
 jobs:
   # Component detection for the PR fast gate. It never skips a test by itself:
@@ -162,6 +173,8 @@ jobs:
       GOMEMLIMIT: 5GiB
     steps:
       - uses: actions/checkout@v4
+      - name: Run CI/CD workflow contract gate
+        run: go test ./pkg/cli/ -run 'TestPhaseCICD_' -count=1 -timeout 10m
 
       - uses: actions/setup-go@v5
         with:
@@ -494,7 +507,10 @@ jobs:
   test:
     name: Full Regression
     if: github.event_name != 'pull_request'
+    # v1.3.0 CI stabilisation: same contract gate as the PR job, so a manual
+    # or push-triggered full run cannot silently lose PR validation parity.
     runs-on: ubuntu-latest
+    # gate step is added immediately after checkout below
     env:
       # Phase 129 (4GB bootstrap harden): cap the Go runtime heap across all
       # steps so the combined-suite flake class (OOM stalls/SEGFAULTs of the
@@ -503,6 +519,8 @@ jobs:
       GOMEMLIMIT: 5GiB
     steps:
       - uses: actions/checkout@v4
+      - name: Run CI/CD workflow contract gate
+        run: go test ./pkg/cli/ -run 'TestPhaseCICD_' -count=1 -timeout 10m
 
       - uses: actions/setup-go@v5
         with:
