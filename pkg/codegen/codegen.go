@@ -30,10 +30,6 @@ type Config struct {
 	Coverage    bool   // v1.2.27: emit function-coverage instrumentation (karkain coverage)
 	Trace       bool   // Phase 112: emit function enter/leave execution trace (karkain debug)
 
-	// ProgramArgs are the arguments after `--` on `kark run`; they are passed
-	// to the program, not to the compiler. v1.3.0 GA S2-B.
-	ProgramArgs []string
-
 	// Stdout / Stderr direct the executed program's output. When nil they
 	// default to the process standard streams. Used by the test runner to
 	// capture per-test output for structured reporting (KTF-001).
@@ -119,7 +115,7 @@ func New(cfg Config) *Generator {
 		localNames: make(map[string]bool),
 		localFuncs: make(map[string]bool), userFuncs: make(map[string]bool),
 		constVals: make(map[string]int64),
-		simdVars:  make(map[string]string), concFns: make(map[string]*parser.FuncDecl),
+		simdVars: make(map[string]string), concFns: make(map[string]*parser.FuncDecl),
 		concSpawned: make(map[string]bool), concHandlers: make(map[string]bool),
 		profFID: make(map[string]int), curProfID: -1,
 		gpuGenerator: NewGPUGeneratorWGSL(), gpuFunctions: make(map[string]string)}

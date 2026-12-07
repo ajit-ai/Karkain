@@ -164,7 +164,7 @@ func kccRepoRoot() string {
 
 // kccBinaryPath resolves the self-hosted compiler binary. Resolution order:
 //  1. KARKAIN_KCC environment variable (explicit path, never built)
-//  2. <kccRepoRoot>/kcc[.exe] Ã¢â‚¬â€ built on demand when src/compiler is present
+//  2. <kccRepoRoot>/kcc[.exe] â€” built on demand when src/compiler is present
 //
 // When building is required but impossible (no repo, no gcc), an error is
 // returned so callers can fall back or report the missing engine.
@@ -327,7 +327,7 @@ func runKCCDir(bin, dir string, args ...string) (string, int) {
 // kccCheckPreflight runs the self-hosted engine's checker over an assembled
 // source file. When the program is semantically invalid, the checker's
 // diagnostics (error[K1xx] lines) are returned so `karkain build`/`karkain run`
-// reject it with the same clean report and ExitCompile the check path uses â€”
+// reject it with the same clean report and ExitCompile the check path uses —
 // never raw gcc noise about an undeclared identifier. Returns ok=true (with
 // the [ok] confirmation) when the checker is clean.
 func kccCheckPreflight(bin, checkFile string) (ok bool, out string) {
@@ -408,7 +408,7 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 	// self-hosted engine, exactly as KCCCheckCommand does. Without it, `build`
 	// relied solely on kcc's own parser, which silently recovered several
 	// malformed inputs (bare '@', `1 @ 2`, missing '}'/')', unterminated
-	// strings) and produced an image â€” an invalid program that "built". The Go
+	// strings) and produced an image — an invalid program that "built". The Go
 	// reference parser is the authoritative syntax gate, so both engine paths
 	// now reject the same inputs with precise per-file spans.
 	if errDiags := projectSyntaxDiagnostics(file); len(errDiags) > 0 {
@@ -440,7 +440,7 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 		}
 	}()
 	base := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
-	// Phase 122: same staging decision as KCCCheckCommand â€” the self-hosted
+	// Phase 122: same staging decision as KCCCheckCommand — the self-hosted
 	// engine assembles flat projects itself inside the sandbox.
 	srcFile, err := kccStageInput(file, sandbox)
 	if err != nil {
@@ -580,7 +580,7 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 // dependencies + same-directory sibling modules upstream, root last) when the
 // entry file declares no imports. Module import declarations
 // (`import std.string`, `import math`) are then stripped from the text because
-// the self-hosted parser only understands bare module names â€” `import math` â€”
+// the self-hosted parser only understands bare module names — `import math` —
 // and chokes on the dotted stdlib names; all imported units are already
 // present in the assembled text, so the declarations are pure surface syntax
 // for the entry file. C import blocks (`import "C" { ... }`) are preserved.
@@ -873,7 +873,7 @@ func kccStageInput(file, sandbox string) (string, error) {
 }
 
 // kccTestSource returns the dependency-aware content for a test file: the
-// project module scope (projectModuleSources â€” local/workspace/registry/git
+// project module scope (projectModuleSources — local/workspace/registry/git
 // dependency sources + sibling modules without `func main`) prepended to the
 // original file. Flat/non-project files return their verbatim content.
 func kccTestSource(testFile string) (string, error) {
@@ -940,7 +940,7 @@ func KCCRunCommand(w io.Writer, file string, cfg codegen.Config, verbose bool) C
 	// `run` is the default command and the default engine is kcc, so without
 	// this gate a malformed program (bare '@', `1 @ 2`, missing '}'/')',
 	// unterminated string) parsed by kcc's own error-recovering parser, linked,
-	// and EXECUTED â€” the exact "invalid program builds and runs" defect. The Go
+	// and EXECUTED — the exact "invalid program builds and runs" defect. The Go
 	// reference parser is authoritative; gate on it before any artifact exists.
 	if errDiags := projectSyntaxDiagnostics(file); len(errDiags) > 0 {
 		renderDiagnostics("", errDiags)
@@ -950,61 +950,139 @@ func KCCRunCommand(w io.Writer, file string, cfg codegen.Config, verbose bool) C
 	if err != nil {
 		return CommandResult{ExitCode: ExitEnv, Message: err.Error()}
 	}
+	base := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
 
-	// v1.3.0 GA S2-B: the run orchestration is implemented in Karkain
-	// (src/compiler/kark_cli.kark -> src/compiler/main.kark `kark-run`).
-	// The Go layer remains a TEMPORARY launcher: it stages the project and
-	// applies the existing compatibility bridge (both are launcher steps that
-	// predate S2-B), then launches the native driver and maps its status.
-	// It does not compile or execute the program itself and never falls back
-	// to a Go-side run when the native driver fails.
-	sandbox, sErr := os.MkdirTemp("", "karkain-kcc-run")
-	if sErr != nil {
-		return CommandResult{ExitCode: ExitFailure, Message: sErr.Error()}
+	// Work in a temp sandbox so build artifacts never sit next to the source.
+	sandbox, err := os.MkdirTemp("", "karkain-kcc-run")
+	if err != nil {
+		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
 	}
 	defer func() {
 		for i := 0; i < 25; i++ {
-			if e := os.RemoveAll(sandbox); e == nil {
+			if err := os.RemoveAll(sandbox); err == nil {
 				return
 			}
+			os.RemoveAll(sandbox)
 		}
 	}()
-	staged, sErr := kccStageInput(file, sandbox)
-	if sErr != nil {
-		return CommandResult{ExitCode: ExitFailure, Message: sErr.Error()}
+	// Phase 122: same staging decision as KCCCheckCommand — the self-hosted
+	// engine assembles flat projects itself inside the sandbox.
+	copyPath, err := kccStageInput(file, sandbox)
+	if err != nil {
+		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
 	}
-	if bErr := applyKCCBridge(staged); bErr != nil {
-		return CommandResult{ExitCode: ExitFailure, Message: bErr.Error()}
+	if err := applyKCCBridge(copyPath); err != nil {
+		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
 	}
-	if ok, chkOut := kccCheckPreflight(bin, staged); !ok {
+
+	// Phase 117: gate on the self-hosted checker (like KCCCheckCommand) so a
+	// semantically invalid program fails here with error[K1xx] + ExitCompile
+	// instead of surfacing as a confusing gcc link failure exit code.
+	if ok, chkOut := kccCheckPreflight(bin, copyPath); !ok {
 		return CommandResult{ExitCode: ExitCompile, Message: chkOut}
 	}
-	kargs := append([]string{"kark-run", staged}, cfg.ProgramArgs...)
-	runOut, nativeCode := runKCC(bin, kargs...)
-	status := -1
-	msgLines := []string{}
-	for _, line := range strings.Split(strings.ReplaceAll(runOut, "\r\n", "\n"), "\n") {
-		if strings.HasPrefix(line, "[kark-exit] ") {
-			if n, perr := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(line, "[kark-exit] "))); perr == nil {
-				status = n
+
+	out, code := runKCC(bin, "build", copyPath, "--target", "c23")
+	if code != 0 || !strings.Contains(out, "[ok]") {
+		return CommandResult{ExitCode: ExitCompile, Message: out}
+	}
+	c23 := replaceExt(copyPath, ".c23")
+	exe := filepath.Join(sandbox, base+".exe")
+	sqliteArgs, serr := sqliteSourceArgs(c23)
+	if serr != nil {
+		return CommandResult{ExitCode: ExitCompile, Message: fmt.Sprintf("SQLite source setup failed: %v", serr)}
+	}
+
+	// v1.2.37: same content-addressed kcc artifact cache as build. A hit
+	// restores the previously linked executable into the sandbox and skips gcc.
+	cacheKey := ""
+	var cacheMeta *kccCacheMeta
+	cacheHit := false
+	if kccCacheEnabled() {
+		if data, rerr := os.ReadFile(c23); rerr == nil {
+			if m, merr := kccCacheMetaFor("c23", filepath.Base(copyPath), data, bin, kccCacheC23Flags(cfg, sqliteArgs)); merr == nil {
+				cacheMeta = m
+				cacheKey = kccCacheKey(m)
+				if cached, _, ok := kccCacheLoad(cacheKey, m, nil); ok {
+					if werr := kccCacheWriteArtifact(exe, cached); werr != nil {
+						return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("restore cached kcc artifact: %v", werr)}
+					}
+					if verbose {
+						kccCacheNote(w, "c23")
+					}
+					cacheHit = true
+				}
 			}
-			continue
-		}
-		if line != "" {
-			msgLines = append(msgLines, line)
 		}
 	}
-	if status < 0 {
-		return CommandResult{ExitCode: ExitEnv, Message: "native run produced no status: " + runOut + " " + fmt.Sprint(nativeCode)}
+
+	if !cacheHit {
+		if _, err := exec.LookPath("gcc"); err != nil {
+			return CommandResult{ExitCode: ExitEnv, Message: "gcc not available to link the self-hosted engine output"}
+		}
+		// Phase 137: -std=c2x like the Go reference backend (the embedded
+		// concurrency runtime needs C11 atomics on this link path too).
+		linkArgs := []string{"-std=c2x", codegen.ProfileOptFlag(cfg.Profile), "-x", "c", "-D_POSIX_C_SOURCE=200809L", c23, "-o", exe, "-lgmp", "-lm", winsockLibFlag()}
+		linkArgs = append(linkArgs, tlsLibFlags()...)
+		linkArgs = append(linkArgs, sqliteArgs...)
+		linkCmd := exec.Command("gcc", linkArgs...)
+		if lout, err := linkCmd.CombinedOutput(); err != nil {
+			return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf("gcc link failed: %v\n%s", err, string(lout))}
+		}
+		if cacheKey != "" && cacheMeta != nil {
+			if exeData, rerr := os.ReadFile(exe); rerr == nil {
+				_ = kccCacheStore(cacheKey, cacheMeta, exeData, "")
+			}
+		}
 	}
-	nativeMsg := strings.Join(msgLines, "\n")
-	if nativeMsg != "" {
-		nativeMsg += "\n"
+
+	runCmd := exec.Command(exe)
+	// The program's stdout and stderr are DISTINCT streams and are kept
+	// distinct. This used to be CombinedOutput() plus
+	// strings.TrimSpace(...), which had two consequences a user could observe
+	// on every `karkain run`:
+	//
+	//   - the kcc build banner ("[ok] <file> -> <file>.c23 (c23)") was folded
+	//     into the same string as the program's output, so a build diagnostic
+	//     landed on the program's stdout and `karkain run p.kark | ...` differed
+	//     between the default engine and `--engine go`;
+	//   - TrimSpace ate the program's trailing newline, and the CLI re-added it
+	//     with fmt.Println, so the last line ended in a bare LF (0x0a) where
+	//     the Go engine -- which streams the child with inherited stdio --
+	//     emitted CRLF (0x0d 0x0a).
+	//
+	// The compiled programs were never wrong: a kcc-linked exe emits the same
+	// bytes as a Go-linked one. The divergence was introduced entirely here,
+	// which is why the Phase 114 corpus gate never saw it (it builds to
+	// main.exe and runs that directly, capturing build output separately).
+	//
+	// The banner stays available for --verbose, on stderr, where a build
+	// diagnostic belongs.
+	var progOut, progErr bytes.Buffer
+	runCmd.Stdout = &progOut
+	runCmd.Stderr = &progErr
+	runErr := runCmd.Run()
+	if verbose && out != "" {
+		fmt.Fprintln(os.Stderr, out)
 	}
-	if status == 0 {
-		return CommandResult{ExitCode: ExitSuccess, Message: nativeMsg}
+
+	// The program's stdout verbatim: no TrimSpace, so the exact bytes the
+	// program wrote are what the CLI prints.
+	msg := progOut.String()
+	if runErr != nil {
+		if detail := strings.TrimSpace(progErr.String()); detail != "" {
+			if msg != "" {
+				msg += "\n"
+			}
+			msg += detail
+		} else if msg != "" {
+			msg += "\n"
+		} else {
+			msg = fmt.Sprintf("Execution Error: %v", runErr)
+		}
+		return CommandResult{ExitCode: ExitFailure, Message: msg}
 	}
-	return CommandResult{ExitCode: ExitFailure, Message: nativeMsg}
+	return CommandResult{ExitCode: ExitSuccess, Message: msg}
 }
 
 // kccSummaryRe matches the compact result line emitted by the self-hosted test
@@ -1019,7 +1097,7 @@ var kccSummaryRe = regexp.MustCompile(`(\d+) passed;\s*(\d+) failed;\s*(\d+) ski
 // runs in a temp sandbox so its synthesized driver artifacts never land in the
 // user's working directory. Phase 97: when the test files live inside a Karkain
 // project, each test source is prefixed with the project module scope
-// (projectModuleSources â€” manifest dependencies + sibling modules, no `func
+// (projectModuleSources — manifest dependencies + sibling modules, no `func
 // main`) so the self-hosted test drivers can exercise project code, matching
 // the Go test pipeline. Flat/non-project directories are copied verbatim and
 // behave exactly as before.

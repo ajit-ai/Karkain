@@ -100,8 +100,12 @@ Stable CLI
    * - ``run``
      - Compile and run in one step. v1.3.0 GA S2-B: orchestrated by native
        ``src/compiler/kark_cli.kark`` via ``kcc kark-run``; arguments after
-       ``--`` are forwarded to the program. A temporary Go launcher maps
-       ``[kark-exit] N`` to the exit code. Gate: ``TestPhaseV130GA_S2B_``. With no explicit ``--target``, the kcc
+       ``--`` are available on the native driver gate. **Partially native**:
+       the public default remains the temporary Go adapter because the native
+       driver cannot yet reproduce SQLite extra-source linking, per-host TLS
+       flags and byte-exact stdout for the whole stdlib corpus (demonstrated
+       in CI run ``47744069300``). Gate: ``TestPhaseV130GA_S2B_`` (direct
+       native driver only). With no explicit ``--target``, the kcc
        engine asks kcc's non-emitting ``native-check`` probe and uses the
        host's native target when the program is supported; otherwise the
        historical C23 path is kept. An explicit target is never changed.

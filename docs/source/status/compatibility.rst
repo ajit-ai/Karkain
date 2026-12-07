@@ -109,13 +109,15 @@ defect is recorded in the baseline note rather than hidden.
 Run orchestration (v1.3.0 GA S2-B)
 ==================================
 
-``kark run`` is orchestrated by the native Karkain layer in
-``src/compiler/kark_cli.kark`` (``kcc kark-run``): source preparation, C23
-generation, linking and program invocation. Arguments after ``--`` are
-forwarded to the program unchanged. A temporary Go launcher only maps the
-``[kark-exit] N`` status to a process exit code; it does not reimplement the
-run on failure (no silent Go fallback). Removal of the launcher and of the GCC
-dependency on this path is S3.
+``kark run`` has a native Karkain orchestration surface in
+``src/compiler/kark_cli.kark`` (``kcc kark-run``), exercised directly by its
+gate. **The public default remains the temporary Go adapter**: making the
+native driver the default regressed the stdlib corpus in CI run
+``47744069300`` (SQLite extra-source linking, per-host TLS flags, byte-exact
+stdout). Those are demonstrated language/runtime boundaries, not defects to
+conceal with a Go fallback — the native driver is kept and gated directly,
+while the public path stays as it was before S2-B until S3 can remove the
+dependency properly.
 
 Boundary: the C-free native backend has no process-execution builtin, so S2-B
 orchestrates the C23 run path natively. This is not a claim of full
