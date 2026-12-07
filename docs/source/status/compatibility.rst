@@ -123,6 +123,18 @@ Boundary: the C-free native backend has no process-execution builtin, so S2-B
 orchestrates the C23 run path natively. This is not a claim of full
 toolchain independence.
 
+Build orchestration (v1.3.0 GA S2-C)
+====================================
+
+``kark build`` has a native Karkain orchestration surface in
+``src/compiler/kark_cli.kark`` (``kcc kark-build``), exercised directly by
+``TestPhaseV130GA_S2C_``. It selects C-free targets only, honours
+``--target``/``--output``, and delegates image creation to the compiler
+'s existing `buildNativeFile`. **The public default still uses the
+temporary Go adapter**: C23 generation/linking, SQLite extra-source and
+artifact caching remain Go-owned (S3). Unsupported targets are refused by
+name with ``error[K145]``; there is no silent Go fallback.
+
 Feedback on a breaking change
 =============================
 

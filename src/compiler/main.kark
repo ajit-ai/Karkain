@@ -72,6 +72,34 @@ func main() {
         return
     }
 
+    // v1.3.0 GA S2-C: public `kark build` orchestration in Karkain.
+    // Only C-free targets are accepted here; the C23 path stays on the
+    // compatibility adapter and is named, never silently substituted.
+    if (command == "kark-build") {
+        if (argc < 3) {
+            print("Usage: karkain kark-build <file.kark> [--target native-x86_64-*] [--output <path>]")
+            return
+        }
+        string btarget = natHostTarget()
+        string bout = ""
+        int bi = 3
+        while (bi < argc) {
+            if (args[bi] == "--target" && bi + 1 < argc) {
+                btarget = args[bi + 1]
+                bi = bi + 2
+                continue
+            }
+            if (args[bi] == "--output" && bi + 1 < argc) {
+                bout = args[bi + 1]
+                bi = bi + 2
+                continue
+            }
+            bi = bi + 1
+        }
+        karkBuildFile(args[2], btarget, bout)
+        return
+    }
+
     if (command == "build") {
         if (argc < 3) {
             print("Usage: karkain build <file.kark> [--target c23|wgsl|opencl|openqasm|qir|kbc|native-x86_64-linux|native-x86_64-windows|native-x86_64-macos] [--kobj] [--output <path>] [--regalloc] [--ast]")

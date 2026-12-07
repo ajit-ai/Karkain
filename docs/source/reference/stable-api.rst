@@ -97,6 +97,10 @@ Stable CLI
        exit 3 on compile failure. ``--profile dev|release|size`` selects the
        C23 optimization flag (default ``dev``); unknown values are a usage
        error. Gate: ``TestPhaseV1235_``.
+       v1.3.0 GA S2-C: a native ``.kark`` build driver is available through
+       ``kcc kark-build`` for C-free targets and is directly gated by
+       ``TestPhaseV130GA_S2C_``. The public default still uses the temporary Go
+       adapter; C23 linking and extra-source handling remain Go-owned (S3).
    * - ``run``
      - Compile and run in one step. v1.3.0 GA S2-B: orchestrated by native
        ``src/compiler/kark_cli.kark`` via ``kcc kark-run``; arguments after

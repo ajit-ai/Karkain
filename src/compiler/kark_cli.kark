@@ -66,3 +66,20 @@ func karkRunFile(path, argLine) {
     }
     natRunC23(prep[1], path, argLine, 1)
 }
+
+// v1.3.0 GA S2-C: native Karkain orchestration for `kark build`.
+//
+// The compiler already owns the whole-program driver in buildNativeFile:
+// assemble -> tokenize -> parse -> two-pass type check -> natural IR lower ->
+// encoder -> container writer -> raw image. This function adds only the
+// PUBLIC-BUILD orchestration (target selection, output path, named refusal)
+// around it. C23 generation/linking and the Go adapter remain unchanged;
+// there is no silent fallback when the native driver refuses.
+func karkBuildFile(path, target, outPath) {
+    if (isNativeTarget(target) == 0) {
+        print("error[K145]: native build driver does not support --target " + target)
+        print("  The C23 build path remains owned by the Go adapter.")
+        return
+    }
+    buildNativeFile(path, target, 0, outPath, 0, 0)
+}
