@@ -73,6 +73,22 @@ func TestPhaseCICD_RequiredJobsPreserved(t *testing.T) {
 	}
 }
 
+func TestPhaseCICD_HeavySelfCheckHasOuterBudget(t *testing.T) {
+	w := cicdWorkflow(t)
+	idx := strings.Index(w, "TestPhase146_|TestPhase146B")
+	if idx < 0 {
+		t.Fatal("Phase 146 generics gate step missing")
+	}
+	section := w[idx : idx+260]
+	// The SelfCheck subtest allows 600s for the inner `karkain check` child.
+	// Go's default 10m package timeout can fire first on a slower runner and
+	// turn a passing gate into a harness timeout (develop push run #1166).
+	// The outer budget must be strictly larger; the inner 600s gate stays.
+	if !strings.Contains(section, "-timeout 30m") {
+		t.Errorf("Phase 146 step has no outer timeout budget:\n%s", section)
+	}
+}
+
 func TestPhaseCICD_NoImplicitDispatchInScripts(t *testing.T) {
 	dir := filepath.Join(repoRoot(t), "scripts")
 	entries, err := os.ReadDir(dir)

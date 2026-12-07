@@ -81,3 +81,17 @@ weakened or removed.
 
 No `.kark` file created, modified or deleted. No language, compiler, KIR,
 runtime, `VERSION` or release change.
+
+## 6. Corrective — Phase 146 outer timeout budget (2026-12-07)
+
+Develop push run #1166 (tip `a05afbf`) failed the step `Run Phase 146 generics gate`:
+`go test ./pkg/cli/ -run 'TestPhase146_|TestPhase146B|TestPhase146C|TestPhase146D' -count=1`
+panicked at Go's DEFAULT 10m package timeout while `TestPhase146D_Closeout/SelfCheck`
+was still inside its own 600s `karkain check src/compiler/main.kark` child.
+The inner command and the outer test had the SAME 600s budget, so a slower
+runner makes the outer alarm fire first. The identical source passed PR CI
+run #1165 twenty-four minutes earlier, so this is a harness budget defect,
+not a compiler regression. Fix: add `-timeout 30m` to that one step (the
+gate's own 600s child timeout is unchanged — a genuinely slow self-check
+still fails). `TestPhaseCICD_HeavySelfCheckHasOuterBudget` pins the budget.
+No gate was skipped, removed or weakened; no test criteria changed.
