@@ -526,8 +526,14 @@ func TestPhase122_PipelineOwnership(t *testing.T) {
 				// RE-PINNED after KAMA Slice 8 strategy.kark: 24651 -> 24799 (+148),
 		// measured on PR #138 CI run 47652043913 (text=24799 verify=24799),
 		// never predicted locally. Historical chain kept.
-		if got := phase121Count(t, out, "[ok] kir text: "); got != 24799 {
-			t.Errorf("whole-tree kir text = %d lines, want 24799:\n%s", got, out)
+				// RE-PINNED after v1.3.0 GA S2-A kark_cli.kark: 24799 -> 24827 (+28),
+		// measured on merged develop CI run 47677308775 (text=24827 verify=24827),
+		// never predicted locally. Historical chain kept.
+				// RE-PINNED after v1.3.0 GA S2-B run orchestration: 24827 -> 24837 (+10),
+		// measured on merged develop CI run 47726966782 (text=24837 verify=24837),
+		// never predicted locally. Historical chain kept.
+		if got := phase121Count(t, out, "[ok] kir text: "); got != wholeTreeKIRPin {
+			t.Errorf("whole-tree kir text = %d lines, want %d:\n%s", got, wholeTreeKIRPin, out)
 		}
 		if tc, vc := phase121Count(t, out, "[ok] kir text: "), phase121Count(t, out, "[ok] kir verify: "); tc != vc {
 			t.Errorf("kir.kark count mismatch: %d vs %d\n%s", tc, vc, out)

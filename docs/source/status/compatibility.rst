@@ -91,6 +91,81 @@ go|kcc``, ``KARKAIN_ENGINE`` and ``KARKAIN_KCC`` (a compiler **binary path**)
 continue to work unchanged. An unsupported engine is refused by name, never
 silently handed to another engine.
 
+Check orchestration (v1.3.0 GA S2-A)
+====================================
+
+``kark check`` is validated by the native Karkain orchestration layer in
+``src/compiler/kark_cli.kark``, reached through ``kcc kark-check``. A temporary
+Go launcher still selects the compiler binary and maps ``[ok]`` to exit 0/3;
+it does not reimplement validation, and a native failure is never silently
+replaced by a Go-side check. Command arguments, diagnostics and exit codes are
+preserved. Removal of that launcher is S3, not this slice.
+
+A pre-existing parser limitation remains: a dangling binary operator such as
+``let x = }`` does not terminate in the self-hosted parser. The S2-A gate uses
+a semantic-error negative and bounds direct driver calls with a timeout; the
+defect is recorded in the baseline note rather than hidden.
+
+Run orchestration (v1.3.0 GA S2-B)
+==================================
+
+``kark run`` has a native Karkain orchestration surface in
+``src/compiler/kark_cli.kark`` (``kcc kark-run``), exercised directly by its
+gate. **The public default remains the temporary Go adapter**: making the
+native driver the default regressed the stdlib corpus in CI run
+``47744069300`` (SQLite extra-source linking, per-host TLS flags, byte-exact
+stdout). Those are demonstrated language/runtime boundaries, not defects to
+conceal with a Go fallback — the native driver is kept and gated directly,
+while the public path stays as it was before S2-B until S3 can remove the
+dependency properly.
+
+Boundary: the C-free native backend has no process-execution builtin, so S2-B
+orchestrates the C23 run path natively. This is not a claim of full
+toolchain independence.
+
+Build orchestration (v1.3.0 GA S2-C)
+====================================
+
+``kark build`` has a native Karkain orchestration surface in
+``src/compiler/kark_cli.kark`` (``kcc kark-build``), exercised directly by
+``TestPhaseV130GA_S2C_``. It selects C-free targets only, honours
+``--target``/``--output``, and delegates image creation to the compiler
+'s existing `buildNativeFile`. **The public default still uses the
+temporary Go adapter**: C23 generation/linking, SQLite extra-source and
+artifact caching remain Go-owned (S3). Unsupported targets are refused by
+name with ``error[K145]``; there is no silent Go fallback.
+
+Test orchestration (v1.3.0 GA S2-D)
+===================================
+
+``kark test`` has a native Karkain orchestration surface in
+``src/compiler/kark_cli.kark`` (``kcc kark-test``), exercised directly by
+``TestPhaseV130GA_S2D_``. It drives the self-hosted ``runTests`` runner,
+preserves the Go-parity PASS/FAIL summary and filter semantics, and emits a
+``[kark-exit]`` protocol (4 on failure, 0 on success). A missing ``.kark``
+file is refused by name with ``error[K145]``. **The public default still
+uses the temporary Go adapter**; C23 compilation through ``gcc`` inside
+``compileRunDriver`` and the launcher exit mapping remain (S3).
+
+Native extra-source and link model (v1.3.0 GA S3b)
+==================================================
+
+The platform, TLS and extra-source decisions for the C23 link paths now
+live in ``src/compiler/kark_cli.kark`` (``natLinkCommand``), not in Go.
+The C-free native build path invokes neither Go nor gcc, verified with
+failing shims and a positive control (``TestPhaseV130GA_S3B_``). Missing
+extras are refused by name with ``error[K145]``. **The public adapter
+still performs C23 staging and linking**; that removal is S3/S3a.
+
+Stdout byte fidelity (v1.3.0 GA S3c)
+====================================
+
+The native ``.kark`` run driver is byte-identical to the Go engine across
+all nine frozen stdlib examples (``TestPhaseV130GA_S3C_``). The historical
+missing-blank-line regression was in the CLI adapter, not the driver, and
+S2-B reverted that default. The only remaining driver addition is the
+temporary ``[kark-exit]`` protocol line, which the gate asserts explicitly.
+
 Feedback on a breaking change
 =============================
 

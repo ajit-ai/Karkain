@@ -43,6 +43,63 @@ func main() {
         return
     }
 
+    // v1.3.0 GA S2-A: native Karkain orchestration for the public `kark check`
+    // contract. The validation pipeline lives in kark_cli.kark, not in Go.
+    if (command == "kark-check") {
+        if (argc < 3) {
+            print("Usage: karkain kark-check <file.kark>")
+            return
+        }
+        karkCheckFile(args[2])
+        return
+    }
+
+    // v1.3.0 GA S2-B: native Karkain orchestration for `kark run`.
+    // Arguments after the source file are forwarded verbatim to the program.
+    if (command == "kark-run") {
+        if (argc < 3) {
+            print("Usage: karkain kark-run <file.kark> [args...]")
+            return
+        }
+        string argLine = ""
+        int ai = 3
+        while (ai < argc) {
+            if (ai > 3) { argLine = argLine + " " }
+            argLine = argLine + args[ai]
+            ai = ai + 1
+        }
+        karkRunFile(args[2], argLine)
+        return
+    }
+
+    // v1.3.0 GA S2-C: public `kark build` orchestration in Karkain.
+    // Only C-free targets are accepted here; the C23 path stays on the
+    // compatibility adapter and is named, never silently substituted.
+    if (command == "kark-build") {
+        if (argc < 3) {
+            print("Usage: karkain kark-build <file.kark> [--target native-x86_64-*] [--output <path>]")
+            return
+        }
+        string btarget = natHostTarget()
+        string bout = ""
+        int bi = 3
+        while (bi < argc) {
+            if (args[bi] == "--target" && bi + 1 < argc) {
+                btarget = args[bi + 1]
+                bi = bi + 2
+                continue
+            }
+            if (args[bi] == "--output" && bi + 1 < argc) {
+                bout = args[bi + 1]
+                bi = bi + 2
+                continue
+            }
+            bi = bi + 1
+        }
+        karkBuildFile(args[2], btarget, bout)
+        return
+    }
+
     if (command == "build") {
         if (argc < 3) {
             print("Usage: karkain build <file.kark> [--target c23|wgsl|opencl|openqasm|qir|kbc|native-x86_64-linux|native-x86_64-windows|native-x86_64-macos] [--kobj] [--output <path>] [--regalloc] [--ast]")
@@ -99,6 +156,22 @@ func main() {
         string filter = ""
         if (argc >= 4) { filter = args[3] }
         runTests(args[2], filter)
+        return
+    }
+
+    // v1.3.0 GA S2-D: public `kark test` orchestration in Karkain. It drives
+    // the same self-hosted runner (runTests) that `kcc test` uses, and emits
+    // the temporary [kark-exit] protocol for the launcher. C23 gcc linking
+    // remains inside compileRunDriver; no Go code performs discovery or
+    // assertion evaluation here.
+    if (command == "kark-test") {
+        if (argc < 3) {
+            print("Usage: karkain kark-test <path> [filter]")
+            return
+        }
+        string tfilter = ""
+        if (argc >= 4) { tfilter = args[3] }
+        karkTestDir(args[2], tfilter)
         return
     }
 
@@ -1517,7 +1590,7 @@ func runNativeDefault(path, useRegAlloc, useKIR) {
     // A driver refusal, or checker diagnostics the native path cannot use,
     // falls back to C23. natPrepare deliberately withheld those diagnostics:
     // gcc reports them as it always has, exactly once.
-    natRunC23(ast, path)
+    natRunC23(ast, path, "", 0)
 }
 
 func buildFile(path, target) {
@@ -1552,14 +1625,14 @@ func buildFile(path, target) {
 func runFile(path) {
     Value prep = natPrepare(path, 0)
     if (int(prep[0]) < 0) { return }
-    natRunC23(prep[1], path)
+    natRunC23(prep[1], path, "", 0)
 }
 
 // natRunC23 is the historical runFile body, parameterised by the AST natPrepare
 // already produced. The implicit native default can therefore fall back
 // without a second assemble/parse -- the thing that would otherwise duplicate
 // error[K122] and parser diagnostics on stdout.
-func natRunC23(ast, path) {
+func natRunC23(ast, path, argLine, reportExit) {
     // Generate C23 code
     let cCode = generate(ast, "c23", fileBaseName(path))
 
@@ -1569,31 +1642,25 @@ func natRunC23(ast, path) {
     writeToFile(f, cCode)
     closeFile(f)
 
-    // Compile with gcc (C2X like the Go reference backend: the embedded
-    // concurrency runtime needs C11 atomics).
-    //
-    // Corrective (v1.2.x): the net runtime in the preamble references Winsock
-    // unconditionally and MinGW ignores #pragma comment(lib,...). On Windows,
-    // include -lws2_32 on the FIRST link so no failed-link diagnostics are
-    // printed. kernel32.dll is present on every Windows host; the openFile
-    // probe is the same existence idiom used elsewhere in this driver. POSIX
-    // hosts keep the historical command byte-identical.
-    string compileCmd = "gcc -std=c2x -o karkain_temp " + tempPath + " -D_POSIX_C_SOURCE=200809L -Wno-psabi -lm"
-    if (openFile("C:/Windows/System32/kernel32.dll") != "") {
-        compileCmd = compileCmd + " -lws2_32"
+    // v1.3.0 GA S3b: platform libraries, TLS libraries and extra translation
+    // units come from the ONE reusable model in kark_cli.kark. The old
+    // hard-coded Windows/POSIX flag branches and the blind -lws2_32 retry are
+    // gone; a missing extra source is a named refusal, not a silent single-TU
+    // link. Both attempts are deliberately silent: `kcc run` prints ONLY the
+    // program's own output.
+    string baseCmd = "gcc -std=c2x -o karkain_temp " + tempPath + " -D_POSIX_C_SOURCE=200809L -Wno-psabi -lm"
+    string compileCmd = natLinkCommand(baseCmd, cCode)
+    if (compileCmd == "?") {
+        natLinkRefuseMissingSource()
+        removeFile(tempPath)
+        if (reportExit == 1) { print("[kark-exit] 3") }
+        return
     }
     let cc = system(compileCmd)
     if (cc != 0) {
-        // Fallback for unusual hosts the probe did not recognise: retry with
-        // the Winsock library before declaring failure. POSIX never reaches
-        // this branch on a valid program. Both attempts are deliberately
-        // silent: `kcc run` prints ONLY the program's own output.
-        string retryCmd = compileCmd + " -lws2_32"
-        let cc2 = system(retryCmd)
-        if (cc2 != 0) {
-            removeFile(tempPath)
-            return
-        }
+        removeFile(tempPath)
+        if (reportExit == 1) { print("[kark-exit] 3") }
+        return
     }
 
     // Run — no banner and no separator: only program output reaches stdout.
@@ -1602,11 +1669,11 @@ func natRunC23(ast, path) {
     // Windows cmd does not accept a "./" prefix; bare names run from the
     // current working directory, whereas POSIX shells need "./" to execute
     // a file that is not on PATH.
-    if (endsWith(exe, ".exe")) {
-        system(exe)
-    } else {
-        system("./" + exe)
-    }
+    string runCmd = exe
+    if (!endsWith(exe, ".exe")) { runCmd = "./" + runCmd }
+    if (argLine != "") { runCmd = runCmd + " " + argLine }
+    let rc = system(runCmd)
+    if (reportExit == 1) { print("[kark-exit] " + str(rc)) }
 
     // Cleanup
     removeFile(tempPath)
@@ -2379,7 +2446,7 @@ func runTests(testPath, filter) {
     int files = collectTestFiles(testPath)
     if (len(files) == 0) {
         print("No test files found.")
-        return
+        return 0
     }
     int total = 0
     int passed = 0
@@ -2443,6 +2510,9 @@ func runTests(testPath, filter) {
     print("")
     print("=== Test Summary: " + str(total) + " tests, " + str(passed) + " passed, " + str(failed) + " failed, 0 skipped ===")
     print(str(passed) + " passed; " + str(failed) + " failed; 0 skipped; " + str(total) + " total")
+    // v1.3.0 GA S2-D: the native kark-test driver needs the failure count to
+    // emit the [kark-exit] protocol. Existing callers ignore this return.
+    return failed
 }
 
 // Discover *_test.kark files under a directory or accept a single file path
@@ -2537,18 +2607,20 @@ func compileRunDriver(driver) {
     let f = createFile(tempPath)
     writeToFile(f, cCode)
     closeFile(f)
-    string compileCmd = "gcc -std=c2x -x c -D_POSIX_C_SOURCE=200809L -Wno-psabi -o karkain_test " + tempPath + " -lgmp -lm"
+    // v1.3.0 GA S3b: use the same extra-source / link-flag model as `kcc run`.
+    // The base command is unchanged; the model adds platform, TLS and extra
+    // source decisions derived from the generated C.
+    string baseCmd = "gcc -std=c2x -x c -D_POSIX_C_SOURCE=200809L -Wno-psabi -o karkain_test " + tempPath + " -lgmp -lm"
+    string compileCmd = natLinkCommand(baseCmd, driver)
+    if (compileCmd == "?") {
+        natLinkRefuseMissingSource()
+        removeFile(tempPath)
+        return 1
+    }
     let cc = system(compileCmd)
     if (cc != 0) {
-        // Phase 125A: the networking preamble emits Winsock references
-        // behind #ifdef _WIN32. On Windows hosts the plain link fails, so
-        // retry with the Winsock library before declaring failure. POSIX
-        // hosts never take this branch (no WSA symbols to resolve).
-        let cc2 = system(compileCmd + " -lws2_32")
-        if (cc2 != 0) {
-            removeFile(tempPath)
-            return 1
-        }
+        removeFile(tempPath)
+        return 1
     }
     // gcc adds .exe on Windows; resolve the actual artifact name.
     string exe = "karkain_test"

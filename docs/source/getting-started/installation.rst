@@ -214,8 +214,10 @@ Building from source
    v1.3.0 GA S1 installs ``kark`` (the canonical public command) alongside
    ``karkain``. Both are built from ``cmd/karkain`` at this stage: ``kark`` is
    a temporary adapter that establishes the public command identity only.
-   Native ``.kark`` orchestration is Slice 2; removal of permanent Go/GCC
-   dependencies is Slice 3.
+   Native ``.kark`` orchestration of ``check`` is Slice 2-A and of ``run`` is
+   Slice 2-B. ``build`` and ``test`` follow in S2-C/D. Arguments after ``--``
+   are forwarded to the program. Removal of permanent Go/GCC dependencies is
+   Slice 3.
 
 Requirements:
 

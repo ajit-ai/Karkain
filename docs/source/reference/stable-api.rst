@@ -88,17 +88,38 @@ Stable CLI
        ``karkain`` and ``kcc`` remain compatibility aliases.
        Gate: ``TestPhaseV130GA_S1_``.
    * - ``check``
-     - Validate syntax + semantics; exit 3 on failure.
+     - Validate syntax + semantics; exit 3 on failure. v1.3.0 GA S2-A:
+       validation is orchestrated by native ``src/compiler/kark_cli.kark``
+       (``kcc kark-check``); a temporary Go launcher maps the ``[ok]`` verdict
+       to the exit code. Gate: ``TestPhaseV130GA_S2_Check_``.
    * - ``build``
      - Compile to a native executable (``-o``, optional ``--target``);
        exit 3 on compile failure. ``--profile dev|release|size`` selects the
        C23 optimization flag (default ``dev``); unknown values are a usage
        error. Gate: ``TestPhaseV1235_``.
+       v1.3.0 GA S2-C: a native ``.kark`` build driver is available through
+       ``kcc kark-build`` for C-free targets and is directly gated by
+       ``TestPhaseV130GA_S2C_``. The public default still uses the temporary Go
+       adapter. v1.3.0 GA S3b moves the extra-source/link-flag decision into
+       the ``.kark`` driver (``TestPhaseV130GA_S3B_``); C23 linking itself
+       remains Go-owned (S3).
    * - ``run``
-     - Compile and run in one step. With no explicit ``--target``, the kcc
+     - Compile and run in one step. v1.3.0 GA S2-B: orchestrated by native
+       ``src/compiler/kark_cli.kark`` via ``kcc kark-run``; arguments after
+       ``--`` are available on the native driver gate. **Partially native**:
+       the public default remains the temporary Go adapter for the other
+       C23 responsibilities. The historical stdout defect (CI run
+       ``47744069300``) was in the CLI adapter, not the native driver:
+       v1.3.0 GA S3c measured byte-exact parity across all 9 stdlib examples.
+       v1.3.0 GA S3b added
+       a native extra-source/link-flag model, but the public adapter still
+       owns the C23 link. Gate: ``TestPhaseV130GA_S2B_`` (direct
+       native driver only). With no explicit ``--target``, the kcc
        engine asks kcc's non-emitting ``native-check`` probe and uses the
        host's native target when the program is supported; otherwise the
        historical C23 path is kept. An explicit target is never changed.
+       v1.3.0 GA S3c pins native-driver stdout byte fidelity across the full
+       frozen stdlib corpus against the Go engine (``TestPhaseV130GA_S3C_``).
        Gate: ``TestPhaseV1235B_``.
    * - direct ``kcc run <file.kark>``
      - With no explicit ``--target``, the self-hosted compiler lowers the
@@ -109,7 +130,10 @@ Stable CLI
        explicit ``--target`` is never rewritten. Gate: ``TestPhaseV1238_``.
    * - ``test``
      - Discover ``*_test.kark`` files, run ``test_*`` functions,
-       ``--filter`` substring, exit 4 on failure.
+       ``--filter`` substring, exit 4 on failure. v1.3.0 GA S2-D: a native
+       ``.kark`` test driver is available through ``kcc kark-test`` and is
+       directly gated by ``TestPhaseV130GA_S2D_``. The public default still
+       uses the temporary Go adapter (S3).
    * - ``fmt`` / ``lint`` / ``explain`` / ``clean`` / ``target`` / ``config``
      - Formatter (idempotent, ``--check``), full-analysis lint (exit 7),
        numeric error-code help, artifact cleanup, target listing, effective

@@ -385,7 +385,11 @@ func KCCCheckCommand(w io.Writer, file string, verbose bool) CommandResult {
 	if err := applyKCCBridge(checkFile); err != nil {
 		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
 	}
-	out, code := runKCC(bin, "check", checkFile)
+	// v1.3.0 GA S2-A: the final validation is performed by the native Karkain
+	// orchestration layer in src/compiler/kark_cli.kark. The Go-side preflight,
+	// staging and trait bridge above remain TEMPORARY launcher/reference steps
+	// until S3; there is no Go fallback if this invocation fails.
+	out, code := runKCC(bin, "kark-check", checkFile)
 	if code == 0 && strings.Contains(out, "[ok]") {
 		return CommandResult{ExitCode: ExitSuccess, Message: out}
 	}

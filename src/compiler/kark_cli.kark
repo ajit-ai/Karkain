@@ -1,0 +1,210 @@
+// KAMA/v1.3.0 GA S2-A: native Karkain orchestration for `kark check`.
+//
+// This file is written entirely in Karkain. It composes the existing
+// self-hosted front end (assemble, tokenize, parse, two-pass type check, KIR
+// emit + structural verify) into the public check contract. No Go or C code
+// implements the validation logic; the Go CLI is only a temporary launcher
+// that maps the `[ok]` verdict to a process exit code (removed in S3).
+
+func karkCheckFile(path) {
+    string source = assembleProject(path)
+    if (source == "") {
+        print("error[K122]: cannot assemble source for " + path)
+        return
+    }
+
+    Value tokens = tokenize(source)
+    int state = createParserState(tokens, source)
+    int ast = parseWithState(state)
+
+    if (hasParserErrors(state)) {
+        printParserErrors(state)
+        return
+    }
+
+    Value typeErrs = typeCheckProgram(ast)
+    if (len(typeErrs) > 0) {
+        int ei = 0
+        while (ei < len(typeErrs)) {
+            print(typeErrs[ei])
+            ei = ei + 1
+        }
+        return
+    }
+
+    Value kirLines = kirEmit(ast, path)
+    Value kirProbs = kirVerify(kirLines, path)
+    if (len(kirProbs) > 0) {
+        print("error[K121]: KIR structural verification failed for " + path)
+        int pi = 0
+        while (pi < len(kirProbs)) {
+            print(kirProbs[pi])
+            pi = pi + 1
+        }
+        return
+    }
+
+    print("[ok] " + path + " parsed successfully")
+}
+
+// v1.3.0 GA S2-B: native Karkain orchestration for `kark run`.
+// natPrepare assembles/parses/typechecks once; natRunC23 generates C23, links
+// and invokes the executable with the caller's program arguments. The final
+// `[kark-exit]` line is the temporary launcher protocol for exit-code mapping
+// (S3 removes the launcher and the protocol together). No Go code performs
+// compilation or execution here, and a failure never falls back to Go.
+func karkRunFile(path, argLine) {
+    // Preserve the historical run contract: syntax is checked by natPrepare,
+    // but the extra two-pass semantic gate is NOT applied here. Enabling it
+    // regressed `async`/`await` programs (TestPhaseV1231_) whose checker tables
+    // do not yet list those constructs; the compile/link step remains the
+    // authority for semantic failures, as it was before S2-B.
+    Value prep = natPrepare(path, 0)
+    if (int(prep[0]) < 0) {
+        print("[kark-exit] 3")
+        return
+    }
+    natRunC23(prep[1], path, argLine, 1)
+}
+
+// v1.3.0 GA S2-C: native Karkain orchestration for `kark build`.
+//
+// The compiler already owns the whole-program driver in buildNativeFile:
+// assemble -> tokenize -> parse -> two-pass type check -> natural IR lower ->
+// encoder -> container writer -> raw image. This function adds only the
+// PUBLIC-BUILD orchestration (target selection, output path, named refusal)
+// around it. C23 generation/linking and the Go adapter remain unchanged;
+// there is no silent fallback when the native driver refuses.
+func karkBuildFile(path, target, outPath) {
+    if (isNativeTarget(target) == 0) {
+        print("error[K145]: native build driver does not support --target " + target)
+        print("  The C23 build path remains owned by the Go adapter.")
+        return
+    }
+    buildNativeFile(path, target, 0, outPath, 0, 0)
+}
+
+// v1.3.0 GA S2-D: native Karkain orchestration for `kark test`.
+//
+// kcc has owned the test runner since Phase 96: runTests discovers *_test.kark
+// files, parses each, synthesises a driver calling the selected test_* names,
+// compiles and runs it through gcc, and prints the Go-parity PASS/FAIL summary.
+// This function adds only the PUBLIC-TEST orchestration: a provenance line so
+// native selection is observable, and the temporary [kark-exit] protocol that
+// maps failed>0 to ExitTest(4) (S3 removes the launcher and protocol together).
+// No Go code performs discovery, assertion evaluation or exit mapping here.
+func karkTestDir(path, filter) {
+    print("[kcc] kark-test " + path)
+    // A missing FILE would otherwise collapse into the historical
+    // "No test files found." branch. For the PUBLIC driver that is too
+    // quiet: name the bad path and refuse with a compile-style exit.
+    bool looksLikeFile = endsWith(path, ".kark")
+    if (looksLikeFile) {
+        if (openFile(path) == "") {
+            print("error[K145]: kark-test path not found: " + path)
+            print("[kark-exit] 3")
+            return
+        }
+    } else {
+        // Directory input. On POSIX an empty directory has no listed
+        // entries but readFile(dir) can still return bytes; the shared
+        // collectTestFiles would then adopt the directory itself as a test
+        // file and the driver would emit nothing further. Handle the empty
+        // directory here with the documented contract. Additive: `kcc test`
+        // and non-empty directory discovery are unchanged.
+        if (len(listFiles(path)) == 0) {
+            print("No test files found.")
+            print("[kark-exit] 0")
+            return
+        }
+    }
+    int failed = runTests(path, filter)
+    if (failed > 0) {
+        print("[kark-exit] 4")
+    } else {
+        print("[kark-exit] 0")
+    }
+}
+
+// ============================================================
+// v1.3.0 GA S3b: reusable native extra-source / link-flag model.
+//
+// The C23 link paths used by `kcc run`, `kcc kark-run` and the test driver
+// used to hard-code their platform libraries and had no model at all for
+// extra translation units. This section centralises BOTH decisions in one
+// place, in Karkain. The Go adapter no longer decides which libraries or
+// sources a program needs: it only stages the temporary sandbox.
+//
+// The model is derived from the GENERATED C TEXT, which is the same authority
+// the Go adapter uses (sqliteSourceArgs in pkg/cli/kcc_engine.go), so it can
+// see a builtin hidden behind an import wrapper. A missing extra source is a
+// NAMED refusal, never a silent single-TU link.
+// ============================================================
+
+func natIsWindowsHost() {
+    if (openFile("C:/Windows/System32/kernel32.dll") != "") { return 1 }
+    return 0
+}
+
+// Platform libraries. Winsock is referenced unconditionally by the generated
+// preamble on Windows (MinGW ignores #pragma comment(lib,...)), so it is on
+// the FIRST link. POSIX needs no Winsock and never gets it.
+func natPlatformLinkFlags(isWin) {
+    if (isWin == 1) { return " -lws2_32" }
+    return " -ldl -lpthread"
+}
+
+// TLS libraries. WinHTTP/Schannel on Windows, OpenSSL elsewhere. Emitted only
+// when the C text actually calls the builtin, so unrelated programs keep their
+// historical link line.
+func natTLSLinkFlags(cText, isWin) {
+    if (contains(cText, "karkain_https_request(") == 0) { return "" }
+    if (isWin == 1) { return " -lwinhttp" }
+    return " -lssl -lcrypto"
+}
+
+// Locate the vendored SQLite amalgamation without any Go assistance. The
+// caller may stage a copy as karkain_sqlite3.c in its sandbox; otherwise the
+// repository copy is found by a bounded walk-up (the same idiom as the stdlib
+// root search). Empty means "not found" and the caller must refuse by name.
+func natSQLiteExtraSource() {
+    if (openFile("karkain_sqlite3.c") != "") { return "karkain_sqlite3.c" }
+    string rel = "runtime/sqlite/c/vendor/sqlite3.c"
+    if (openFile(rel) != "") { return rel }
+    string up = "../" + rel
+    int i = 0
+    while (i < 6) {
+        if (openFile(up) != "") { return up }
+        up = "../" + up
+        i = i + 1
+    }
+    return ""
+}
+
+// Extra translation units and their flags. Returns "?" when a required
+// source is missing so the caller can emit a named K145 refusal.
+func natExtraSourceArgs(cText, isWin) {
+    if (contains(cText, "karkain_sqlite_open(") == 0) { return "" }
+    string src = natSQLiteExtraSource()
+    if (src == "") { return "?" }
+    if (isWin == 1) { return " " + src }
+    return " " + src + " -Wno-discarded-qualifiers"
+}
+
+// The single entry point both C23 link paths call. `base` already contains
+// the compiler flags, the generated source, the output name and the language
+// runtime libraries; this function adds ONLY the model's decisions.
+func natLinkCommand(base, cText) {
+    int isWin = natIsWindowsHost()
+    string extra = natExtraSourceArgs(cText, isWin)
+    if (extra == "?") { return "?" }
+    string cmd = base + natPlatformLinkFlags(isWin)
+    cmd = cmd + natTLSLinkFlags(cText, isWin)
+    return cmd + extra
+}
+
+// A named refusal for the one case the model cannot satisfy: a program uses
+// SQLite but no amalgamation source is reachable from the working directory.
+func natLinkRefuseMissingSource() {
+    print("error[K145]: SQLite extra source not found (karkain_sqlite3.c or runtime/sqlite/c/vendor/sqlite3.c)")
+}

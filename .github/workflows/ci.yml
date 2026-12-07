@@ -4,8 +4,11 @@ on:
   push:
     branches: [main, develop]
     tags: ['v*']
+  # Develop-targeted PRs previously got NO checks (this gap is why full CI had
+  # to be dispatched manually to validate the v1.3.0 GA slices). Validating a
+  # PR is not a duplicate of validating the merge commit on push.
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   # Weekly scheduled run (Sunday 04:00 UTC). This trigger exists for the two
   # non-gating self-bootstrap proofs -- `B2 seed closure` and `Increment 154
   # self-bootstrap` -- which are killed by GITHUB RUNNER SHUTDOWNS (exit 143,
@@ -18,6 +21,14 @@ on:
   # Manual trigger. Selecting a tag in the "Run workflow" dropdown makes the
   # release job run against that tag (github.ref becomes refs/tags/<tag>).
   workflow_dispatch:
+
+# Supersede only duplicate validation runs. A PR's latest commit and the final
+# push to develop keep their run; main pushes, tags, schedule and intentional
+# workflow_dispatch diagnostics are never cancelled (release/merge validation
+# must complete).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main') }}
 
 jobs:
   # Component detection for the PR fast gate. It never skips a test by itself:
@@ -162,6 +173,8 @@ jobs:
       GOMEMLIMIT: 5GiB
     steps:
       - uses: actions/checkout@v4
+      - name: Run CI/CD workflow contract gate
+        run: go test ./pkg/cli/ -run 'TestPhaseCICD_' -count=1 -timeout 10m
 
       - uses: actions/setup-go@v5
         with:
@@ -402,6 +415,30 @@ jobs:
       - name: Run v1.3.0 GA Slice 1 public command gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S1_' -count=1 -timeout 30m
 
+      # v1.3.0 GA S2-A: check is orchestrated by src/compiler/kark_cli.kark;
+      # the Go layer only maps [ok] to an exit code (temporary until S3).
+      - name: Run v1.3.0 GA S2-A native check gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
+
+      # v1.3.0 GA S2-B: run is orchestrated by kark_cli.kark/kark-run;
+      # the Go layer only maps [kark-exit] to a process status (S3 removes it).
+      - name: Run v1.3.0 GA S2-B native run gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2B_' -count=1 -timeout 30m
+
+      # v1.3.0 GA S2-C: build orchestration in kark_cli.kark; public adapter
+      # remains authoritative for C23 and unsupported native operations.
+      - name: Run v1.3.0 GA S2-C native build gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2C_' -count=1 -timeout 30m
+
+      - name: Run v1.3.0 GA S2-D native test gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2D_' -count=1 -timeout 30m
+
+      - name: Run v1.3.0 GA S3b link-model gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3B_' -count=1 -timeout 30m
+
+      - name: Run v1.3.0 GA S3c stdout parity gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3C_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -484,7 +521,10 @@ jobs:
   test:
     name: Full Regression
     if: github.event_name != 'pull_request'
+    # v1.3.0 CI stabilisation: same contract gate as the PR job, so a manual
+    # or push-triggered full run cannot silently lose PR validation parity.
     runs-on: ubuntu-latest
+    # gate step is added immediately after checkout below
     env:
       # Phase 129 (4GB bootstrap harden): cap the Go runtime heap across all
       # steps so the combined-suite flake class (OOM stalls/SEGFAULTs of the
@@ -493,6 +533,8 @@ jobs:
       GOMEMLIMIT: 5GiB
     steps:
       - uses: actions/checkout@v4
+      - name: Run CI/CD workflow contract gate
+        run: go test ./pkg/cli/ -run 'TestPhaseCICD_' -count=1 -timeout 10m
 
       - uses: actions/setup-go@v5
         with:
@@ -976,6 +1018,30 @@ jobs:
       - name: Run v1.3.0 GA Slice 1 public command gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S1_' -count=1 -timeout 30m
 
+      # v1.3.0 GA S2-A: check is orchestrated by src/compiler/kark_cli.kark;
+      # the Go layer only maps [ok] to an exit code (temporary until S3).
+      - name: Run v1.3.0 GA S2-A native check gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
+
+      # v1.3.0 GA S2-B: run is orchestrated by kark_cli.kark/kark-run;
+      # the Go layer only maps [kark-exit] to a process status (S3 removes it).
+      - name: Run v1.3.0 GA S2-B native run gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2B_' -count=1 -timeout 30m
+
+      # v1.3.0 GA S2-C: build orchestration in kark_cli.kark; public adapter
+      # remains authoritative for C23 and unsupported native operations.
+      - name: Run v1.3.0 GA S2-C native build gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2C_' -count=1 -timeout 30m
+
+      - name: Run v1.3.0 GA S2-D native test gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2D_' -count=1 -timeout 30m
+
+      - name: Run v1.3.0 GA S3b link-model gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3B_' -count=1 -timeout 30m
+
+      - name: Run v1.3.0 GA S3c stdout parity gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3C_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -1204,7 +1270,7 @@ jobs:
         run: go test ./pkg/native/ -count=1
 
       - name: Run Phase 146 generics gate
-        run: go test ./pkg/cli/ -run 'TestPhase146_|TestPhase146B|TestPhase146C|TestPhase146D' -count=1
+        run: go test ./pkg/cli/ -run 'TestPhase146_|TestPhase146B|TestPhase146C|TestPhase146D' -count=1 -timeout 30m
 
       # Execution bisection: one step per micro-program so each case's
       # pass/fail is visible as a step conclusion (log-independent).
