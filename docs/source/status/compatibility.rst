@@ -135,6 +135,18 @@ temporary Go adapter**: C23 generation/linking, SQLite extra-source and
 artifact caching remain Go-owned (S3). Unsupported targets are refused by
 name with ``error[K145]``; there is no silent Go fallback.
 
+Test orchestration (v1.3.0 GA S2-D)
+===================================
+
+``kark test`` has a native Karkain orchestration surface in
+``src/compiler/kark_cli.kark`` (``kcc kark-test``), exercised directly by
+``TestPhaseV130GA_S2D_``. It drives the self-hosted ``runTests`` runner,
+preserves the Go-parity PASS/FAIL summary and filter semantics, and emits a
+``[kark-exit]`` protocol (4 on failure, 0 on success). A missing ``.kark``
+file is refused by name with ``error[K145]``. **The public default still
+uses the temporary Go adapter**; C23 compilation through ``gcc`` inside
+``compileRunDriver`` and the launcher exit mapping remain (S3).
+
 Feedback on a breaking change
 =============================
 

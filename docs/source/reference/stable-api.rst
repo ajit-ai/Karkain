@@ -123,7 +123,10 @@ Stable CLI
        explicit ``--target`` is never rewritten. Gate: ``TestPhaseV1238_``.
    * - ``test``
      - Discover ``*_test.kark`` files, run ``test_*`` functions,
-       ``--filter`` substring, exit 4 on failure.
+       ``--filter`` substring, exit 4 on failure. v1.3.0 GA S2-D: a native
+       ``.kark`` test driver is available through ``kcc kark-test`` and is
+       directly gated by ``TestPhaseV130GA_S2D_``. The public default still
+       uses the temporary Go adapter (S3).
    * - ``fmt`` / ``lint`` / ``explain`` / ``clean`` / ``target`` / ``config``
      - Formatter (idempotent, ``--check``), full-analysis lint (exit 7),
        numeric error-code help, artifact cleanup, target listing, effective
