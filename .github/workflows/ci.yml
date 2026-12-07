@@ -436,6 +436,9 @@ jobs:
       - name: Run v1.3.0 GA S3b link-model gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3B_' -count=1 -timeout 30m
 
+      - name: Run v1.3.0 GA S3c stdout parity gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3C_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -1035,6 +1038,9 @@ jobs:
 
       - name: Run v1.3.0 GA S3b link-model gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3B_' -count=1 -timeout 30m
+
+      - name: Run v1.3.0 GA S3c stdout parity gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3C_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate

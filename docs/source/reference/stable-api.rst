@@ -107,15 +107,19 @@ Stable CLI
      - Compile and run in one step. v1.3.0 GA S2-B: orchestrated by native
        ``src/compiler/kark_cli.kark`` via ``kcc kark-run``; arguments after
        ``--`` are available on the native driver gate. **Partially native**:
-       the public default remains the temporary Go adapter because the native
-       driver cannot yet reproduce byte-exact stdout for the whole stdlib
-       corpus (demonstrated in CI run ``47744069300``). v1.3.0 GA S3b added
+       the public default remains the temporary Go adapter for the other
+       C23 responsibilities. The historical stdout defect (CI run
+       ``47744069300``) was in the CLI adapter, not the native driver:
+       v1.3.0 GA S3c measured byte-exact parity across all 9 stdlib examples.
+       v1.3.0 GA S3b added
        a native extra-source/link-flag model, but the public adapter still
        owns the C23 link. Gate: ``TestPhaseV130GA_S2B_`` (direct
        native driver only). With no explicit ``--target``, the kcc
        engine asks kcc's non-emitting ``native-check`` probe and uses the
        host's native target when the program is supported; otherwise the
        historical C23 path is kept. An explicit target is never changed.
+       v1.3.0 GA S3c pins native-driver stdout byte fidelity across the full
+       frozen stdlib corpus against the Go engine (``TestPhaseV130GA_S3C_``).
        Gate: ``TestPhaseV1235B_``.
    * - direct ``kcc run <file.kark>``
      - With no explicit ``--target``, the self-hosted compiler lowers the

@@ -157,6 +157,15 @@ failing shims and a positive control (``TestPhaseV130GA_S3B_``). Missing
 extras are refused by name with ``error[K145]``. **The public adapter
 still performs C23 staging and linking**; that removal is S3/S3a.
 
+Stdout byte fidelity (v1.3.0 GA S3c)
+====================================
+
+The native ``.kark`` run driver is byte-identical to the Go engine across
+all nine frozen stdlib examples (``TestPhaseV130GA_S3C_``). The historical
+missing-blank-line regression was in the CLI adapter, not the driver, and
+S2-B reverted that default. The only remaining driver addition is the
+temporary ``[kark-exit]`` protocol line, which the gate asserts explicitly.
+
 Feedback on a breaking change
 =============================
 
