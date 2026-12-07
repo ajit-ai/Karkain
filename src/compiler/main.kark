@@ -54,6 +54,24 @@ func main() {
         return
     }
 
+    // v1.3.0 GA S2-B: native Karkain orchestration for `kark run`.
+    // Arguments after the source file are forwarded verbatim to the program.
+    if (command == "kark-run") {
+        if (argc < 3) {
+            print("Usage: karkain kark-run <file.kark> [args...]")
+            return
+        }
+        string argLine = ""
+        int ai = 3
+        while (ai < argc) {
+            if (ai > 3) { argLine = argLine + " " }
+            argLine = argLine + args[ai]
+            ai = ai + 1
+        }
+        karkRunFile(args[2], argLine)
+        return
+    }
+
     if (command == "build") {
         if (argc < 3) {
             print("Usage: karkain build <file.kark> [--target c23|wgsl|opencl|openqasm|qir|kbc|native-x86_64-linux|native-x86_64-windows|native-x86_64-macos] [--kobj] [--output <path>] [--regalloc] [--ast]")
@@ -1528,7 +1546,7 @@ func runNativeDefault(path, useRegAlloc, useKIR) {
     // A driver refusal, or checker diagnostics the native path cannot use,
     // falls back to C23. natPrepare deliberately withheld those diagnostics:
     // gcc reports them as it always has, exactly once.
-    natRunC23(ast, path)
+    natRunC23(ast, path, "", 0)
 }
 
 func buildFile(path, target) {
@@ -1563,14 +1581,14 @@ func buildFile(path, target) {
 func runFile(path) {
     Value prep = natPrepare(path, 0)
     if (int(prep[0]) < 0) { return }
-    natRunC23(prep[1], path)
+    natRunC23(prep[1], path, "", 0)
 }
 
 // natRunC23 is the historical runFile body, parameterised by the AST natPrepare
 // already produced. The implicit native default can therefore fall back
 // without a second assemble/parse -- the thing that would otherwise duplicate
 // error[K122] and parser diagnostics on stdout.
-func natRunC23(ast, path) {
+func natRunC23(ast, path, argLine, reportExit) {
     // Generate C23 code
     let cCode = generate(ast, "c23", fileBaseName(path))
 
@@ -1603,6 +1621,7 @@ func natRunC23(ast, path) {
         let cc2 = system(retryCmd)
         if (cc2 != 0) {
             removeFile(tempPath)
+            if (reportExit == 1) { print("[kark-exit] 3") }
             return
         }
     }
@@ -1613,11 +1632,11 @@ func natRunC23(ast, path) {
     // Windows cmd does not accept a "./" prefix; bare names run from the
     // current working directory, whereas POSIX shells need "./" to execute
     // a file that is not on PATH.
-    if (endsWith(exe, ".exe")) {
-        system(exe)
-    } else {
-        system("./" + exe)
-    }
+    string runCmd = exe
+    if (!endsWith(exe, ".exe")) { runCmd = "./" + runCmd }
+    if (argLine != "") { runCmd = runCmd + " " + argLine }
+    let rc = system(runCmd)
+    if (reportExit == 1) { print("[kark-exit] " + str(rc)) }
 
     // Cleanup
     removeFile(tempPath)
