@@ -425,6 +425,11 @@ jobs:
       - name: Run v1.3.0 GA S2-B native run gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2B_' -count=1 -timeout 30m
 
+      # v1.3.0 GA S2-C: build orchestration in kark_cli.kark; public adapter
+      # remains authoritative for C23 and unsupported native operations.
+      - name: Run v1.3.0 GA S2-C native build gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2C_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -1013,6 +1018,11 @@ jobs:
       # the Go layer only maps [kark-exit] to a process status (S3 removes it).
       - name: Run v1.3.0 GA S2-B native run gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2B_' -count=1 -timeout 30m
+
+      # v1.3.0 GA S2-C: build orchestration in kark_cli.kark; public adapter
+      # remains authoritative for C23 and unsupported native operations.
+      - name: Run v1.3.0 GA S2-C native build gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2C_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
