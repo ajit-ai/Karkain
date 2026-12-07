@@ -98,7 +98,10 @@ Stable CLI
        C23 optimization flag (default ``dev``); unknown values are a usage
        error. Gate: ``TestPhaseV1235_``.
    * - ``run``
-     - Compile and run in one step. With no explicit ``--target``, the kcc
+     - Compile and run in one step. v1.3.0 GA S2-B: orchestrated by native
+       ``src/compiler/kark_cli.kark`` via ``kcc kark-run``; arguments after
+       ``--`` are forwarded to the program. A temporary Go launcher maps
+       ``[kark-exit] N`` to the exit code. Gate: ``TestPhaseV130GA_S2B_``. With no explicit ``--target``, the kcc
        engine asks kcc's non-emitting ``native-check`` probe and uses the
        host's native target when the program is supported; otherwise the
        historical C23 path is kept. An explicit target is never changed.

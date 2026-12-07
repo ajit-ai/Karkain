@@ -46,3 +46,23 @@ func karkCheckFile(path) {
 
     print("[ok] " + path + " parsed successfully")
 }
+
+// v1.3.0 GA S2-B: native Karkain orchestration for `kark run`.
+// natPrepare assembles/parses/typechecks once; natRunC23 generates C23, links
+// and invokes the executable with the caller's program arguments. The final
+// `[kark-exit]` line is the temporary launcher protocol for exit-code mapping
+// (S3 removes the launcher and the protocol together). No Go code performs
+// compilation or execution here, and a failure never falls back to Go.
+func karkRunFile(path, argLine) {
+    Value prep = natPrepare(path, 1)
+    if (int(prep[0]) < 0) {
+        print("[kark-exit] 3")
+        return
+    }
+    if (int(prep[0]) == 0) {
+        natPrintTypeErrors(prep[3])
+        print("[kark-exit] 3")
+        return
+    }
+    natRunC23(prep[1], path, argLine, 1)
+}
