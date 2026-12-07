@@ -173,6 +173,16 @@ lowest-numbered open item. In particular D6 is explicitly not promoted below.
 
 ### 5.1 Current recommendation
 
+> **Current state (2026-12-07, supersedes the stale paragraphs below for
+> v1.3.0 GA work):** S1 (PR #141), S2-A (#142), S2-B partial (#147), S2-C
+> (#148) and S2-D (#149) are merged; `develop` = `6739138`, single CI-measured
+> KIR pin `24857`. The active forward work is the **v1.3.0 GA** line, not
+> v1.2.x. S3 step 1 is a **baseline only**: `docs/audit/V1.3.0-GA-S3-BASELINE.md`
+> measures the clean-env dependency surface and catalogues 13 blockers. Its
+> seven proposed slices S3a–S3g are **NOT authorized**; S3e (TYPE-FOUNDATION
+> D-1..D-6) is an owner decision. The owner must select one slice before any
+> code is written. Rule 10 (do not auto-promote) applies.
+
 > **Superseded-in-part banner (2026-11-28, reconciled with merged PRs).** The
 > dated paragraphs below are historical recommendations retained for audit
 > continuity; they are not the current queue. §4.4 is the status register;
