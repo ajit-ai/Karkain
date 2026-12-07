@@ -784,7 +784,7 @@ func handlePackageCommand(args []string) int {
 			if vulns == nil {
 				// No advisory database configured (KPM-005).
 				data, jerr := json.MarshalIndent(struct {
-					Status          string            `json:"status"`
+					Status         string `json:"status"`
 					Vulnerabilities []kpkg.VulnReport `json:"vulnerabilities"`
 				}{Status: "not_implemented", Vulnerabilities: []kpkg.VulnReport{}}, "", "  ")
 				if jerr != nil {
@@ -1437,13 +1437,6 @@ func main() {
 
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
-
-		// v1.3.0 GA S2-B: everything after `--` is a program argument for
-		// `kark run`, never a compiler flag.
-		if arg == "--" {
-			cfg.ProgramArgs = append([]string{}, args[i+1:]...)
-			break
-		}
 
 		// Handle flags with equals sign
 		if strings.Contains(arg, "=") && strings.HasPrefix(arg, "--") {

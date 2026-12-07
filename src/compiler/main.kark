@@ -1609,7 +1609,11 @@ func natRunC23(ast, path, argLine, reportExit) {
     // hosts keep the historical command byte-identical.
     string compileCmd = "gcc -std=c2x -o karkain_temp " + tempPath + " -D_POSIX_C_SOURCE=200809L -Wno-psabi -lm"
     if (openFile("C:/Windows/System32/kernel32.dll") != "") {
-        compileCmd = compileCmd + " -lws2_32"
+        // Windows TLS is WinHTTP/Schannel; MSYS2 MinGW has no OpenSSL libs.
+        compileCmd = compileCmd + " -lws2_32 -lwinhttp"
+    } else {
+        // POSIX TLS runtime (v1.2.17) links OpenSSL.
+        compileCmd = compileCmd + " -lssl -lcrypto -ldl -lpthread"
     }
     let cc = system(compileCmd)
     if (cc != 0) {
