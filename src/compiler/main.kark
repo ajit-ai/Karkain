@@ -159,6 +159,22 @@ func main() {
         return
     }
 
+    // v1.3.0 GA S2-D: public `kark test` orchestration in Karkain. It drives
+    // the same self-hosted runner (runTests) that `kcc test` uses, and emits
+    // the temporary [kark-exit] protocol for the launcher. C23 gcc linking
+    // remains inside compileRunDriver; no Go code performs discovery or
+    // assertion evaluation here.
+    if (command == "kark-test") {
+        if (argc < 3) {
+            print("Usage: karkain kark-test <path> [filter]")
+            return
+        }
+        string tfilter = ""
+        if (argc >= 4) { tfilter = args[3] }
+        karkTestDir(args[2], tfilter)
+        return
+    }
+
     if (command == "kir") {
         if (argc < 3) {
             print("Usage: karkain kir <file.kark>")
@@ -2441,7 +2457,7 @@ func runTests(testPath, filter) {
     int files = collectTestFiles(testPath)
     if (len(files) == 0) {
         print("No test files found.")
-        return
+        return 0
     }
     int total = 0
     int passed = 0
@@ -2505,6 +2521,9 @@ func runTests(testPath, filter) {
     print("")
     print("=== Test Summary: " + str(total) + " tests, " + str(passed) + " passed, " + str(failed) + " failed, 0 skipped ===")
     print(str(passed) + " passed; " + str(failed) + " failed; 0 skipped; " + str(total) + " total")
+    // v1.3.0 GA S2-D: the native kark-test driver needs the failure count to
+    // emit the [kark-exit] protocol. Existing callers ignore this return.
+    return failed
 }
 
 // Discover *_test.kark files under a directory or accept a single file path
