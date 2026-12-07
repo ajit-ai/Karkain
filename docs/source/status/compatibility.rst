@@ -106,6 +106,21 @@ A pre-existing parser limitation remains: a dangling binary operator such as
 a semantic-error negative and bounds direct driver calls with a timeout; the
 defect is recorded in the baseline note rather than hidden.
 
+Run orchestration (v1.3.0 GA S2-B)
+==================================
+
+``kark run`` is orchestrated by the native Karkain layer in
+``src/compiler/kark_cli.kark`` (``kcc kark-run``): source preparation, C23
+generation, linking and program invocation. Arguments after ``--`` are
+forwarded to the program unchanged. A temporary Go launcher only maps the
+``[kark-exit] N`` status to a process exit code; it does not reimplement the
+run on failure (no silent Go fallback). Removal of the launcher and of the GCC
+dependency on this path is S3.
+
+Boundary: the C-free native backend has no process-execution builtin, so S2-B
+orchestrates the C23 run path natively. This is not a claim of full
+toolchain independence.
+
 Feedback on a breaking change
 =============================
 

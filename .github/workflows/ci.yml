@@ -407,6 +407,11 @@ jobs:
       - name: Run v1.3.0 GA S2-A native check gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
 
+      # v1.3.0 GA S2-B: run is orchestrated by kark_cli.kark/kark-run;
+      # the Go layer only maps [kark-exit] to a process status (S3 removes it).
+      - name: Run v1.3.0 GA S2-B native run gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2B_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -985,6 +990,11 @@ jobs:
       # the Go layer only maps [ok] to an exit code (temporary until S3).
       - name: Run v1.3.0 GA S2-A native check gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
+
+      # v1.3.0 GA S2-B: run is orchestrated by kark_cli.kark/kark-run;
+      # the Go layer only maps [kark-exit] to a process status (S3 removes it).
+      - name: Run v1.3.0 GA S2-B native run gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2B_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
