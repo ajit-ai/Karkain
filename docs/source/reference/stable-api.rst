@@ -100,15 +100,18 @@ Stable CLI
        v1.3.0 GA S2-C: a native ``.kark`` build driver is available through
        ``kcc kark-build`` for C-free targets and is directly gated by
        ``TestPhaseV130GA_S2C_``. The public default still uses the temporary Go
-       adapter; C23 linking and extra-source handling remain Go-owned (S3).
+       adapter. v1.3.0 GA S3b moves the extra-source/link-flag decision into
+       the ``.kark`` driver (``TestPhaseV130GA_S3B_``); C23 linking itself
+       remains Go-owned (S3).
    * - ``run``
      - Compile and run in one step. v1.3.0 GA S2-B: orchestrated by native
        ``src/compiler/kark_cli.kark`` via ``kcc kark-run``; arguments after
        ``--`` are available on the native driver gate. **Partially native**:
        the public default remains the temporary Go adapter because the native
-       driver cannot yet reproduce SQLite extra-source linking, per-host TLS
-       flags and byte-exact stdout for the whole stdlib corpus (demonstrated
-       in CI run ``47744069300``). Gate: ``TestPhaseV130GA_S2B_`` (direct
+       driver cannot yet reproduce byte-exact stdout for the whole stdlib
+       corpus (demonstrated in CI run ``47744069300``). v1.3.0 GA S3b added
+       a native extra-source/link-flag model, but the public adapter still
+       owns the C23 link. Gate: ``TestPhaseV130GA_S2B_`` (direct
        native driver only). With no explicit ``--target``, the kcc
        engine asks kcc's non-emitting ``native-check`` probe and uses the
        host's native target when the program is supported; otherwise the

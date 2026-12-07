@@ -147,6 +147,16 @@ file is refused by name with ``error[K145]``. **The public default still
 uses the temporary Go adapter**; C23 compilation through ``gcc`` inside
 ``compileRunDriver`` and the launcher exit mapping remain (S3).
 
+Native extra-source and link model (v1.3.0 GA S3b)
+==================================================
+
+The platform, TLS and extra-source decisions for the C23 link paths now
+live in ``src/compiler/kark_cli.kark`` (``natLinkCommand``), not in Go.
+The C-free native build path invokes neither Go nor gcc, verified with
+failing shims and a positive control (``TestPhaseV130GA_S3B_``). Missing
+extras are refused by name with ``error[K145]``. **The public adapter
+still performs C23 staging and linking**; that removal is S3/S3a.
+
 Feedback on a breaking change
 =============================
 
