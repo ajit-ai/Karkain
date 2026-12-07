@@ -98,13 +98,25 @@ func karkTestDir(path, filter) {
     // A missing FILE would otherwise collapse into the historical
     // "No test files found." branch. For the PUBLIC driver that is too
     // quiet: name the bad path and refuse with a compile-style exit.
-    // A path without a .kark suffix is a DIRECTORY (possibly empty), which
-    // keeps its documented "No test files found." contract. `kcc test`
-    // itself is unchanged; this guard is additive here only.
-    if (endsWith(path, ".kark") && openFile(path) == "") {
-        print("error[K145]: kark-test path not found: " + path)
-        print("[kark-exit] 3")
-        return
+    bool looksLikeFile = endsWith(path, ".kark")
+    if (looksLikeFile) {
+        if (openFile(path) == "") {
+            print("error[K145]: kark-test path not found: " + path)
+            print("[kark-exit] 3")
+            return
+        }
+    } else {
+        // Directory input. On POSIX an empty directory has no listed
+        // entries but readFile(dir) can still return bytes; the shared
+        // collectTestFiles would then adopt the directory itself as a test
+        // file and the driver would emit nothing further. Handle the empty
+        // directory here with the documented contract. Additive: `kcc test`
+        // and non-empty directory discovery are unchanged.
+        if (len(listFiles(path)) == 0) {
+            print("No test files found.")
+            print("[kark-exit] 0")
+            return
+        }
     }
     int failed = runTests(path, filter)
     if (failed > 0) {
