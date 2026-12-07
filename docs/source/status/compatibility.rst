@@ -124,7 +124,7 @@ orchestrates the C23 run path natively. This is not a claim of full
 toolchain independence.
 
 Build orchestration (v1.3.0 GA S2-C)
-==================================
+====================================
 
 ``kark build`` has a native Karkain orchestration surface in
 ``src/compiler/kark_cli.kark`` (``kcc kark-build``), exercised directly by
