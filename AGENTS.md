@@ -28,6 +28,16 @@ After EVERY Phase completion and successful test run:
 4. Push both branches to origin after merge approval
 
 This ensures `main` always reflects the latest working state.
+
+**Two-PR cadence is compulsory (2026-12-08 clarification).** A feature slice
+uses PR `feature -> develop`; that PR is NOT complete until a separate PR
+`develop -> main` has been opened after it merges. `main` CI does not run on
+a develop-targeted feature PR by design (the workflow triggers PR checks for
+bases `main`/`develop` and push checks for `main`/`develop` only). The
+`develop -> main` promotion PR is the ONLY path that produces a `main` CI
+run and is mandatory before any feature work is called shipped. Never skip,
+batch silently, or bypass it with a direct push to `main`.
+
 NEVER skip this step. This is a hard rule, not optional.
 
 **PRs are mandatory.** Direct merges to `main` without a PR and owner approval
@@ -5018,3 +5028,7 @@ Also completed: **v1.3.0 GA S3b — native extra-source and link-flag model** (v
 Also completed: **v1.3.0 GA S3c — stdout byte fidelity + full stdlib corpus parity** (verdict **COMPLETE**; baseline `docs/audit/V1.3.0-GA-S3C-BASELINE.md`). Measured raw bytes: the native `.kark` driver is byte-identical to the Go engine on all 9 frozen stdlib examples; the historical missing-blank-line defect (CI 47744069300) lived in the CLI adapter, which S2-B reverted, so no source fix was manufactured. Gate `pkg/cli/phase_v130_ga_s3c_test.go` (`TestPhaseV130GA_S3C_`) PASS 174.429s: raw-byte comparison with the `[kark-exit] 0` protocol asserted explicitly (line endings preserved), `beta\n\n1` blank-line pin, public check/run regression, CI wiring. No `.kark` change: KIR pin stays 24904. No VERSION/SPEC/KAMA change, no tag, no S3d.
 
 Also completed: **CI corrective — Phase 146 outer timeout budget** (against the frozen S3/CI baseline; evidence `docs/audit/CI-CD-STABILISATION.md` §6). Develop push run #1166 (tip `a05afbf`) failed `Run Phase 146 generics gate`: Go's default 10m package timeout fired while `TestPhase146D_Closeout/SelfCheck` was inside its own 600s `karkain check src/compiler/main.kark` child — identical budgets, so the outer alarm wins on a slower runner. The same source passed PR CI #1165 24 minutes earlier; harness budget defect, not a compiler regression. Fix: `-timeout 30m` on that one step; the gate's own 600s child timeout is unchanged and a genuinely slow self-check still fails. `TestPhaseCICD_HeavySelfCheckHasOuterBudget` pins the budget; `TestPhaseCICD_` PASS 1.327s; YAML parses. No gate skipped, removed or weakened; no KIR pin, VERSION or release change.
+
+Also completed: **v1.3.0 GA S3d-1 — NAT-STDLIB branch retirement and gap measurement** (verdict **BASELINE ONLY**; evidence `docs/audit/V1.3.0-GA-S3D-BASELINE.md`). Measured: both branches diverged at `b5dcd7f`, 469 commits behind develop, with 8/14 merge conflicts including the core `src/compiler/native_value.kark` (10602 lines now vs 8483/9811 then); their NAT-CALL/string-slice/index/trim features are already gated on develop. Retirement is the evidence-based choice; branches retained for audit. A fresh probe showed a genuine `import std.string` program via direct `kcc kark-run` uses the C23 gcc path, while the C-free native CLI path refuses all but six shimmed wrappers by name with empty go/gcc shim log. Full no-C `stdlib_v2` is a multi-slice effort and is NOT claimed. No `.kark` change, KIR pin stays 24904, no VERSION/SPEC/KAMA change, no tag.
+
+Also recorded: **v1.3.0 GA S3d-2 — native string helpers (PARTIAL, owner review; evidence `docs/audit/V1.3.0-GA-S3D2-BASELINE.md`)**. Measured: concat works C-free through the public native target with an empty go/gcc/clang/cl shim log; C23 positive control fires the shims and exits 6. `str_to_upper` is refused by name; public-CLI string equality produced no image. Added gate `TestPhaseV130GA_S3D2_` (PASS 73.538s, mutation FAIL then restored PASS 64.027s) and CI step in both jobs. No .kark change, KIR pin stays 24904. Condition 2 remains UNMET; uppercase needs its own authorized helper slice with arena-size proof, helper emission, call lowering and kind inference.
