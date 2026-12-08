@@ -98,11 +98,13 @@ func TestPhaseV130GA_S3D2_NativeConcatIsCFree(t *testing.T) {
 	}
 }
 
-func TestPhaseV130GA_S3D2_UnsupportedUppercaseIsNamed(t *testing.T) {
+func TestPhaseV130GA_S3D2_UppercaseNowLowered(t *testing.T) {
 	cli, kcc := v1244Prepare(t)
-	// stdlib discovery is repo-relative; a t.TempDir source fails staging before
-	// the native driver is ever asked, which would prove nothing about the
-	// wrapper refusal. Place the probe at the repository root and clean it up.
+	// S3d-2A replaced this gate's former "uppercase is refused" expectation.
+	// The old assertion is retained here as a comment rather than deleted: the
+	// boundary moved by implementation, not by dropping a test.
+	// Old: code != 0 && output names str_to_upper.
+	// New: native CLI lowers it and prints the exact transformed bytes.
 	src := filepath.Join(repoRoot(t), "s3d2_upper_probe.kark")
 	if err := os.WriteFile(src, []byte("import std.string\nfunc main() { print(str_to_upper(\"abc\")) }\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -110,11 +112,8 @@ func TestPhaseV130GA_S3D2_UnsupportedUppercaseIsNamed(t *testing.T) {
 	defer os.Remove(src)
 	env := append(os.Environ(), "KARKAIN_KCC="+kcc)
 	out, code := v130S3D2Run(t, cli, []string{"run", src, "--engine", "kcc", "--target", a1HostTarget()}, env)
-	if code == 0 {
-		t.Errorf("unsupported uppercase was accepted: %q", out)
-	}
-	if !strings.Contains(out, "str_to_upper") {
-		t.Errorf("refusal does not name str_to_upper: %q", out)
+	if code != 0 || !strings.Contains(out, "ABC") {
+		t.Errorf("uppercase should now be lowered: code=%d out=%q", code, out)
 	}
 }
 

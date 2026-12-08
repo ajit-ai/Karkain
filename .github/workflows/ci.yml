@@ -442,6 +442,9 @@ jobs:
       - name: Run v1.3.0 GA S3d-2 string helper gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3D2_' -count=1 -timeout 30m
 
+      - name: Run v1.3.0 GA S3d-2A uppercase gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3D2A_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -1047,6 +1050,9 @@ jobs:
 
       - name: Run v1.3.0 GA S3d-2 string helper gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3D2_' -count=1 -timeout 30m
+
+      - name: Run v1.3.0 GA S3d-2A uppercase gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3D2A_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate

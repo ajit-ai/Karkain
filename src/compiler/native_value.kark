@@ -4005,6 +4005,7 @@ func natNativePlanFor(params, stmts, tbl) {
         // two units. Without this the plan types the binding as int and print
         // loads only the pointer.
         if (callFunc(v) == "trim") { k = natKindString() }
+        if (callFunc(v) == "ascii_upper_bytes") { k = natKindString() }
         if (callFunc(v) == "hex_decode_bytes") { k = natKindString() }
         if (callFunc(v) == "base64_encode_bytes") { k = natKindString() }
         if (callFunc(v) == "base64_decode_bytes") { k = natKindString() }
@@ -7130,6 +7131,8 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                 // reach the string-call emitter.
                  if (callFunc(v) == "trim") {
                      s = natEmitTrimCall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx, stmts, roffs, tbl, site, strTemp, codecTemp)
+                } else if (callFunc(v) == "ascii_upper_bytes") {
+                    s = natEmitAsciiUpperCall(s, v, stmts, plan, roffs, tbl)
                 } else if (callFunc(v) == "hex_decode_bytes") {
                     s = natEmitHexDecodeCall(s, v, plan, fns, binTemp, extrasBase, frame, rctx, stmts, roffs, tbl, codecTemp)
                 } else if (callFunc(v) == "base64_encode_bytes") {
@@ -7340,6 +7343,9 @@ if (callFunc(pv) == "trim") {
 s = natEmitTrimCall(s, pv, plan, fns, binTemp, extrasBase, frame, 0, rctx, stmts, roffs, tbl, site, strTemp, codecTemp)
 s = natCallPrintStr(s)
 site = site + 1
+} else if (callFunc(pv) == "ascii_upper_bytes") {
+s = natEmitAsciiUpperCall(s, pv, stmts, plan, roffs, tbl)
+s = natCallPrintStr(s)
 } else if (callFunc(pv) == "hex_decode_bytes") {
 s = natEmitHexDecodeCall(s, pv, plan, fns, binTemp, extrasBase, frame, rctx, stmts, roffs, tbl, codecTemp)
 s = natCallPrintStr(s)
@@ -7846,6 +7852,8 @@ func natStdlibShim(name) {
     // to native builtins already owned by the driver.
     if (name == "str_len") { return "len" }
     if (name == "str_trim") { return "trim" }
+    // S3d-2A: ASCII-only uppercase, a native byte transform (not Unicode).
+    if (name == "str_to_upper") { return "ascii_upper_bytes" }
     return ""
 }
 // Every one-line stdlib wrapper in encoding/crypto is skipped as a user
@@ -8076,6 +8084,12 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMai
     }
     if (natNetCallInStmts(stmts) == 1) {
         return [natNativeRefuseNoLine("networking is not available on the native target: no socket syscalls (only write and exit); build with --target c23 for std.net"), []]
+    }
+    // S3d-2A: a nested concat is not a lowered argument shape for the ASCII
+    // transform. Refuse by name instead of letting the expression walker reach
+    // an unplanned slot (measured: natNativeSlotOff array-index crash).
+    if (natUpperNestedArgInStmts(stmts) == 1) {
+        return [natNativeRefuseNoLine("ascii_upper_bytes argument must be a string literal or local; nested concatenation is not lowered"), []]
     }
     // v1.2.45 package 4: wrappers with no native helper refuse by name rather
     // than becoming a call to an unmarked function label.
@@ -8493,6 +8507,12 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMai
         if (usesBase64Encode == 1) { s = natBase64EncodeHelper(s, b64AlphaOff) }
         if (usesBase64Decode == 1) { s = natBase64DecodeHelper(s, b64dSymOff, b64dLenOff) }
         if (usesSha256 == 1) { s = natSha256HexHelper(s) }
+    }
+    // S3d-2A: emit the transform only for programs that call it. Separate from
+    // the codec block so unrelated string programs keep their exact bytes.
+    if (natNativeUpperSites(body) > 0 || natAstStmtsHasCall(stmts, "str_to_upper") == 1 ||
+        natAstStmtsHasCall(stmts, "ascii_upper_bytes") == 1) {
+        s = natAsciiUpperHelper(s)
     }
     // Then the user functions, in SOURCE ORDER, each in the oracle's own shape: a
     // label, a frame prologue, parameter homing, the body, the `$ret` label, the
@@ -9317,12 +9337,16 @@ func natNativeArenaBytes(stmts, plan) {
         return pushBytes + natArenaHeaderLen()
     }
     int sites = natNativeConcatSites(stmts, plan)
+    int upperSites = natNativeUpperSites(stmts)
+    int upperBytes = 0
+    if (upperSites > 0) { upperBytes = upperSites * (natNativeStrTotalBytes(stmts) + 16) }
     int hexSites = natNativeHexDecodeSites(stmts)
     int b64Sites = natNativeBase64EncodeSites(stmts)
     int b64dSites = natNativeBase64DecodeSites(stmts)
     int shaSites = natNativeSha256Sites(stmts)
-    if (sites == 0 && hexSites == 0 && b64Sites == 0 && b64dSites == 0 && shaSites == 0) { return 0 }
+    if (sites == 0 && upperSites == 0 && hexSites == 0 && b64Sites == 0 && b64dSites == 0 && shaSites == 0) { return 0 }
     int dataBytes = sites * natNativeStrTotalBytes(stmts)
+    if (upperBytes > dataBytes) { dataBytes = upperBytes }
     if (hexSites > 0) {
         int hb = hexSites * (natNativeStrTotalBytes(stmts) + 16)
         if (hb > dataBytes) { dataBytes = hb }
@@ -10359,6 +10383,7 @@ func natNativeCodecSites(stmts) {
 func natNativeCodecIn(e) {
     if (nodeType(e) == NODE_CALL()) {
         if (callFunc(e) == "trim") { return 1 }
+        if (callFunc(e) == "ascii_upper_bytes") { return 1 }
         if (callFunc(e) == "hex_decode_bytes") { return 1 }
         if (callFunc(e) == "base64_encode_bytes") { return 1 }
         if (callFunc(e) == "base64_decode_bytes") { return 1 }
@@ -10939,6 +10964,137 @@ func natEmitTrimCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx, s
     Value rr = natRel32(s, "karkain_trim")
     s = rr[0]
     if (isWin == 1) { s = natAddRegImm32(s, natRegRSP(), 8) }
+    s = natMovRegReg(s, natRegRDI(), natRegRAX())
+    s = natMovRegReg(s, natRegRSI(), natRegRDX())
+    return s
+}
+
+// ============================================================
+// S3d-2A: ASCII uppercase, owned by the native .kark driver.
+// Only bytes 0x61..0x7A are translated (subtract 32); every other byte is
+// copied verbatim and the length is preserved. NOT Unicode case conversion.
+// The RETURN follows the established native string ABI exactly: RAX = pointer,
+// RDX = length. Every caller converts those to RDI/RSI.
+// ============================================================
+
+func natUpperNestedArgIn(e) {
+    if (nodeType(e) == NODE_CALL()) {
+        string nm = callFunc(e)
+        if ((nm == "ascii_upper_bytes" || nm == "str_to_upper") && len(callArgs(e)) > 0) {
+            if (nodeType(callArgs(e)[0]) == NODE_BINARY()) { return 1 }
+        }
+        int k = 0
+        while (k < len(callArgs(e))) {
+            if (natUpperNestedArgIn(callArgs(e)[k]) == 1) { return 1 }
+            k = k + 1
+        }
+        return 0
+    }
+    if (nodeType(e) == NODE_BINARY()) { return natUpperNestedArgIn(binaryLeft(e)) + natUpperNestedArgIn(binaryRight(e)) }
+    return 0
+}
+
+func natUpperNestedArgInStmts(stmts) {
+    int i = 0
+    while (i < len(stmts)) {
+        Value st = stmts[i]
+        if (nodeType(st) == NODE_PRINT()) { if (natUpperNestedArgIn(printVal(st)) == 1) { return 1 } }
+        if (natNativeIsDecl(st)) { if (natUpperNestedArgIn(natNativeDeclValue(st)) == 1) { return 1 } }
+        if (nodeType(st) == NODE_RETURN()) { if (natUpperNestedArgIn(retVal(st)) == 1) { return 1 } }
+        if (nodeType(st) == NODE_EXPR_STMT()) { if (natUpperNestedArgIn(exprStmtExpr(st)) == 1) { return 1 } }
+        if (nodeType(st) == NODE_FUNC_DECL()) { if (natUpperNestedArgInStmts(natNativeBodyStmts(st)) == 1) { return 1 } }
+        i = i + 1
+    }
+    return 0
+}
+
+func natNativeUpperIn(e) {
+    if (nodeType(e) == NODE_CALL()) {
+        if (callFunc(e) == "ascii_upper_bytes") { return 1 }
+        int n = 0
+        int i = 0
+        while (i < len(callArgs(e))) {
+            n = n + natNativeUpperIn(callArgs(e)[i])
+            i = i + 1
+        }
+        return n
+    }
+    if (nodeType(e) == NODE_BINARY()) { return natNativeUpperIn(binaryLeft(e)) + natNativeUpperIn(binaryRight(e)) }
+    if (nodeType(e) == NODE_UNARY()) { return natNativeUpperIn(unaryOperand(e)) }
+    if (nodeType(e) == NODE_INDEX()) { return natNativeUpperIn(indexLeft(e)) + natNativeUpperIn(indexExpr(e)) }
+    return 0
+}
+
+func natNativeUpperSites(stmts) {
+    int n = 0
+    int i = 0
+    while (i < len(stmts)) {
+        Value st = stmts[i]
+        if (nodeType(st) == NODE_PRINT()) { n = n + natNativeUpperIn(printVal(st)) }
+        if (natNativeIsDecl(st)) { n = n + natNativeUpperIn(natNativeDeclValue(st)) }
+        if (nodeType(st) == NODE_RETURN()) { n = n + natNativeUpperIn(retVal(st)) }
+        if (nodeType(st) == NODE_EXPR_STMT()) { n = n + natNativeUpperIn(exprStmtExpr(st)) }
+        i = i + 1
+    }
+    return n
+}
+
+func natAsciiUpperHelper(s) {
+    int frame = 40
+    int offIn = 0
+    int offN = 8
+    int offOut = 16
+    int offI = 24
+    s = natMark(s, "karkain_ascii_upper")
+    s = natSubRegImm32(s, natRegRSP(), frame)
+    s = natStoreStack(s, natRegRDI(), offIn)
+    s = natStoreStack(s, natRegRSI(), offN)
+    s = natLoadStack(s, natRegRAX(), offN)
+    s = natMovRegReg(s, natRegRDI(), natRegRAX())
+    s = natCallAlloc(s)
+    s = natStoreStack(s, natRegRAX(), offOut)
+    s = natXorRegReg(s, natRegRAX())
+    s = natStoreStack(s, natRegRAX(), offI)
+    s = natMark(s, "upper$loop")
+    s = natLoadStack(s, natRegRAX(), offI)
+    s = natLoadStack(s, natRegRCX(), offN)
+    s = natCmpRegReg(s, natRegRAX(), natRegRCX())
+    s = natJge(s, "upper$done")
+    s = natLoadStack(s, natRegR8(), offIn)
+    s = natLoadStack(s, natRegRCX(), offI)
+    s = natLoadScaled8(s, natRegRAX(), natRegR8(), natRegRCX(), 1, 0)
+    s = natCmpRegImm32(s, natRegRAX(), 97)
+    s = natJb(s, "upper$copy")
+    s = natCmpRegImm32(s, natRegRAX(), 122)
+    s = natJa(s, "upper$copy")
+    s = natSubRegImm32(s, natRegRAX(), 32)
+    s = natMark(s, "upper$copy")
+    s = natLoadStack(s, natRegR9(), offOut)
+    s = natStoreScaled8(s, natRegRAX(), natRegR9(), natRegRCX(), 1, 0)
+    s = natLoadStack(s, natRegRAX(), offI)
+    s = natIncReg(s, natRegRAX())
+    s = natStoreStack(s, natRegRAX(), offI)
+    s = natJmp(s, "upper$loop")
+    s = natMark(s, "upper$done")
+    // Established ABI: RAX = output pointer, RDX = length.
+    s = natLoadStack(s, natRegRAX(), offOut)
+    s = natLoadStack(s, natRegRDX(), offN)
+    s = natAddRegImm32(s, natRegRSP(), frame)
+    return natRet(s)
+}
+
+func natEmitAsciiUpperCall(s, e, stmts, plan, roffs, tbl) {
+    Value args = callArgs(e)
+    // natEmitStrValue leaves (ptr, len) in RDI/RSI for the helper's entry.
+    s = natEmitStrValue(s, args[0], stmts, plan, roffs, tbl, [])
+    int isWin = 0
+    if (natStTargetOS(s) == natOSWindows()) { isWin = 1 }
+    if (isWin == 1) { s = natSubRegImm32(s, natRegRSP(), 8) }
+    s = natCall32(s)
+    Value rr = natRel32(s, "karkain_ascii_upper")
+    s = rr[0]
+    if (isWin == 1) { s = natAddRegImm32(s, natRegRSP(), 8) }
+    // Convert the ABI result (RAX/RDX) to the string register pair.
     s = natMovRegReg(s, natRegRDI(), natRegRAX())
     s = natMovRegReg(s, natRegRSI(), natRegRDX())
     return s
