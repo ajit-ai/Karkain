@@ -7,6 +7,10 @@ name: Promotion PR
 on:
   push:
     branches: [develop]
+  # Allows an owner to verify the promotion job after changing the
+  # PROMOTION_TOKEN secret or the repo's Actions PR-creation setting, without
+  # waiting for another merge into develop. No automatic dispatches are added.
+  workflow_dispatch:
 
 permissions:
   contents: read
