@@ -28,6 +28,16 @@ After EVERY Phase completion and successful test run:
 4. Push both branches to origin after merge approval
 
 This ensures `main` always reflects the latest working state.
+
+**Two-PR cadence is compulsory (2026-12-08 clarification).** A feature slice
+uses PR `feature -> develop`; that PR is NOT complete until a separate PR
+`develop -> main` has been opened after it merges. `main` CI does not run on
+a develop-targeted feature PR by design (the workflow triggers PR checks for
+bases `main`/`develop` and push checks for `main`/`develop` only). The
+`develop -> main` promotion PR is the ONLY path that produces a `main` CI
+run and is mandatory before any feature work is called shipped. Never skip,
+batch silently, or bypass it with a direct push to `main`.
+
 NEVER skip this step. This is a hard rule, not optional.
 
 **PRs are mandatory.** Direct merges to `main` without a PR and owner approval
