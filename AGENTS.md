@@ -19,29 +19,51 @@ Three documents are **historical snapshots** and must not be read as current
 status: `docs/audit/NEXT_PHASE_RECOMMENDATION.md`,
 `docs/audit/KARKAIN_IMPLEMENTATION_MATRIX.md` and `ROADMAP.md`.
 
-## Branch Workflow (MANDATORY RULE)
+## Branch Workflow (PERMANENT MANDATORY RULE)
 
-After EVERY Phase completion and successful test run:
-1. Commit all changes to `develop` branch
-2. Create a **Pull Request** from `develop` to `main` (do NOT merge directly)
-3. Wait for owner review and approval before merging
-4. Push both branches to origin after merge approval
+This rule applies to EVERY feature, bug fix, compiler change, runtime change,
+test change, and documentation change. It is not optional and is not waived
+to reduce a commit count or accelerate a release.
 
-This ensures `main` always reflects the latest working state.
+### OpenCode responsibilities (develop and open PRs)
+1. Always start from the latest `develop`; create or reuse a dedicated feature
+   branch. Never implement work directly on `main` or `develop`.
+2. Implement the change, run targeted tests, and validate it locally.
+3. Commit approved changes to the feature branch and push it to origin.
+4. Open a Pull Request from the feature branch into **`develop`** — without
+   asking for separate permission. Automatic CI must run on that PR.
+5. Report the PR URL, branch, commit SHA, changed files, test results, and CI
+   status to the repository owner.
+6. Never merge a feature PR. Never bypass branch protection or required CI.
 
-**Two-PR cadence is compulsory (2026-12-08 clarification).** A feature slice
-uses PR `feature -> develop`; that PR is NOT complete until a separate PR
-`develop -> main` has been opened after it merges. `main` CI does not run on
-a develop-targeted feature PR by design (the workflow triggers PR checks for
-bases `main`/`develop` and push checks for `main`/`develop` only). The
-`develop -> main` promotion PR is the ONLY path that produces a `main` CI
-run and is mandatory before any feature work is called shipped. Never skip,
-batch silently, or bypass it with a direct push to `main`.
+### Owner responsibilities (merge only)
+- Only the repository owner reviews and merges the feature PR into `develop`.
+- Only the repository owner reviews and merges the promotion PR into `main`.
+- `main` is the production branch. OpenCode never pushes to `main` directly.
 
-NEVER skip this step. This is a hard rule, not optional.
+### Automatic develop-to-main promotion
+After a feature PR merges into `develop`, repository automation creates or
+updates **one** open promotion PR from `develop` into `main`:
+- If a promotion PR already exists, reuse/update it — never create duplicates.
+- The promotion PR contains ALL accumulated commits in `develop` not yet in
+  `main`, not just the last feature.
+- Automatic CI runs on the promotion PR; OpenCode reports its URL and status.
+- OpenCode never merges the promotion PR; no auto-merge or bypass is allowed.
 
-**PRs are mandatory.** Direct merges to `main` without a PR and owner approval
-are not permitted. The owner (Ajit Kumar) reviews and merges every PR.
+The automation is `.github/workflows/promotion.yml`. It is triggered only by
+`push` to `develop`, holds `pull-requests: write`, never merges, and is the
+only path that produces a `main` CI run. A develop-targeted feature PR does
+not trigger `main` CI by design.
+
+### Version and release protection
+OpenCode must not independently change `VERSION`, create or move tags, publish
+GitHub releases, declare a GA release, or change the versioning policy. All
+release actions require explicit owner approval.
+
+Opening a PR is NOT merging it. Do not ask for permission to create a feature
+branch, commit, push, open a feature PR, or open/update the promotion PR —
+those are OpenCode duties under this policy. Never weaken a test or CI gate
+to make a PR pass.
 
 ## Documentation Update (MANDATORY RULE)
 
@@ -71,10 +93,12 @@ Work is planned by **version** (`docs/audit/KARKAIN-VERSION-PLAN.md`) but
 executed by **increment** — an increment *is* a phase. The two levels are:
 
 1. **Per increment (every time):** code + gate + audit note + this file's
-   record → commit `develop` → merge `main` → push. The push triggers the
-   full CI matrix (`.github/workflows/ci.yml`, `on: push`) and the GitHub
-   Pages deploy (`.github/workflows/docs.yml`, push to `main`). No
-   long-lived version branch, ever — `main` stays shippable at all times.
+   record → commit to a **feature branch** → push → PR to `develop` →
+   owner merges into `develop` → `.github/workflows/promotion.yml` creates
+   or updates the single `develop -> main` promotion PR → owner merges it.
+   The two `ci.yml` push events (`develop`, then `main`) trigger the full
+   CI matrix and the GitHub Pages deploy (`docs.yml`, push to `main`).
+   No long-lived version branch, ever — `main` stays shippable at all times.
 2. **Per version close (one go):** the whole ceremony —
    `docs/release/vX.Y.Z-CHECKLIST.md` → full QA battery (units, corpus
    both engines, conformance, probes, every gate file, Sphinx `-W` +
