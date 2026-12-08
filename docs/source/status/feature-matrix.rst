@@ -43,13 +43,14 @@ claim more than its gate demonstrates.
      - ``TestPhase146_IndexCallDemotion``,
        ``TestPhase146C_IndexCallDemotionKCC``,
        ``TestPhase146D_Closeout/DemotionIdempotence``
-   * - ``std.generics`` (``Stack[T]``/``Queue[T]``)
+   * - ``std.generics`` (``Stack[T]``/``Queue[T]``/``Deque[T]``/``Set[T]``)
      - Stable
      - Go + kcc
      - ``TestPhase146B_GoldensGoEngine``,
        ``TestPhase146B_KccParity``,
        ``TestPhase146C_StdlibGenericsKCC``,
-       ``TestPhase146D_Closeout/StdlibParity``
+       ``TestPhase146D_Closeout/StdlibParity``,
+       ``TestPhaseV130_GenericCollections_BothEngines``
    * - Unknown-generic rejection (never silent)
      - Stable
      - kcc
