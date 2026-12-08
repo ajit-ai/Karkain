@@ -139,10 +139,10 @@ that property is why the 1.0/1.1 lines shipped at all.
 | v1.1.0 | Toolchain/native foundation | 128–149 | Complete |
 | **v1.2.0** | **Sovereignty I — Off C, Off Go** | **150, 151P0, 151, 152, 154** (165 free-floating) | **In progress** — 152 conditions 2–3 and 154 conditions 5–6 **carried to v1.3.0**; effective gate is conditions 1, 4, 7, 8 |
 | v1.3.0 | Language + library completeness | 155, 156, 158–161 | Planned |
-| v1.4.0 | Tooling/debugging/observability | 153, 157, 163, 164, 175, 176 | Planned |
-| v1.5.0 | Platforms + packaging | 166–172 | Planned |
-| v1.6.0 | Performance/memory/registry | 162, 174, 179* | Planned |
-| v2.0.0 | Breaking layout + hardware | 177, 178, 180 | **Carried / retired** — v1.3.0 is the final release; breaking changes are deferred or folded into v1.3.0 GA if owner-approved |
+| v1.4.0 | Tooling/debugging/observability | 153, 157, 163, 164, 175, 176 | **Historical / non-authoritative** — v1.3.0 is the final language-development release |
+| v1.5.0 | Platforms + packaging | 166–172 | **Historical / non-authoritative** — v1.3.0 is the final language-development release |
+| v1.6.0 | Performance/memory/registry | 162, 174, 179* | **Historical / non-authoritative** — v1.3.0 is the final language-development release |
+| v2.0.0 | **Historical / non-authoritative** — breaking layout + hardware | 177, 178, 180 | **Carried / retired** — v1.3.0 is the final release; breaking changes are deferred or folded into v1.3.0 GA if owner-approved |
 | post-2.0 | Advanced/future | 181-184 | Future (async/await pulled into v1.2.x per owner decision) |
 
 **\* 179** is conditional on an operated registry service. If no service is
