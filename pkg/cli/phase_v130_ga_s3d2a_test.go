@@ -90,7 +90,7 @@ func TestPhaseV130GA_S3D2A_UppercaseCFreeAndParity(t *testing.T) {
 	for _, c := range cases {
 		src := v130S3D2ASource(t, c.name, c.body)
 		_ = os.Remove(log)
-		out, code := v130S3D2ARun(t, cli, []string{"run", src, "--engine", "kcc", "--target", "native-x86_64-windows"}, nativeEnv)
+		out, code := v130S3D2ARun(t, cli, []string{"run", src, "--engine", "kcc", "--target", a1HostTarget()}, nativeEnv)
 		if code != 0 || out != c.want {
 			t.Errorf("%s: native exit=%d stdout=%q want=%q", c.name, code, out, c.want)
 		}
@@ -119,7 +119,7 @@ func TestPhaseV130GA_S3D2A_NestedConcatRefused(t *testing.T) {
 	cli, kcc := v1244Prepare(t)
 	src := v130S3D2ASource(t, "nested", "import std.string\nfunc main() { print(str_to_upper(\"ab\" + \"cd\")) }\n")
 	env := append(os.Environ(), "KARKAIN_KCC="+kcc)
-	out, code := v130S3D2ARun(t, cli, []string{"run", src, "--engine", "kcc", "--target", "native-x86_64-windows"}, env)
+	out, code := v130S3D2ARun(t, cli, []string{"run", src, "--engine", "kcc", "--target", a1HostTarget()}, env)
 	if code == 0 {
 		t.Errorf("nested concat was accepted: %q", out)
 	}
