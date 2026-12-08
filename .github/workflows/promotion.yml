@@ -1,0 +1,78 @@
+name: Promotion PR
+
+# Permanent branch workflow: every merge into develop produces or updates ONE
+# open develop -> main promotion PR. This workflow NEVER merges anything; the
+# repository owner reviews and merges both PRs.
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: promotion-pr-develop-main
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Create or update develop -> main promotion PR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create or update the single promotion PR
+        # GITHUB_TOKEN cannot create a PR when the repository setting
+        # "Allow GitHub Actions to create and approve pull requests" is off;
+        # workflow `permissions:` cannot override that setting. Prefer a
+        # repository secret PROMOTION_TOKEN (PAT/GitHub App token with pull
+        # requests write) when supplied; otherwise fall back to GITHUB_TOKEN,
+        # which still works for commenting on an existing promotion PR.
+        env:
+          GH_TOKEN: ${{ secrets.PROMOTION_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git fetch origin main develop
+          ahead=$(git rev-list --count origin/main..origin/develop)
+          if [ "$ahead" -eq 0 ]; then
+            echo "develop has no commits to promote; nothing to do."
+            exit 0
+          fi
+
+          # Reuse any existing OPEN promotion PR. Never create a duplicate.
+          existing=$(gh pr list --base main --head develop --state open \
+            --json number --jq '.[0].number // empty')
+
+          body_file=$(mktemp)
+          {
+            echo "Automatic \`develop -> main\` promotion PR."
+            echo
+            echo "Base: \`main\` <- Head: \`develop\` ($ahead commits to promote)."
+            echo "This PR contains ALL accumulated changes in develop not yet in main."
+            echo
+            echo "### Accumulated commits"
+            git log --oneline origin/main..origin/develop
+            echo
+            echo "Owner review and merge are required. Automatic CI runs on this PR."
+            echo "No merge, tag, release or version change is performed by automation."
+          } > "$body_file"
+
+          if [ -n "$existing" ]; then
+            if ! gh pr comment "$existing" --body-file "$body_file"; then
+              echo "::error::Cannot update promotion PR #$existing. Set the PROMOTION_TOKEN secret or enable 'Allow GitHub Actions to create and approve pull requests'."
+              exit 1
+            fi
+            echo "Reused existing promotion PR #$existing; no duplicate created."
+          else
+            if ! url=$(gh pr create --base main --head develop \
+              --title "promote: develop -> main (automatic)" \
+              --body-file "$body_file"); then
+              echo "::error::Cannot create the develop -> main promotion PR. GITHUB_TOKEN is blocked by the repository setting. Set PROMOTION_TOKEN (PAT/App token with pull-requests write) or owner-enable Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests'."
+              exit 1
+            fi
+            echo "Created promotion PR: $url"
+          fi
