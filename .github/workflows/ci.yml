@@ -445,6 +445,9 @@ jobs:
       - name: Run v1.3.0 GA S3d-2A uppercase gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3D2A_' -count=1 -timeout 30m
 
+      - name: Run v1.3.0 generics collections gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130_GenericCollections_' -count=1 -timeout 30m
+
       - name: Run v1.3.0 release-document gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130_Docs_' -count=1 -timeout 10m
 
@@ -1062,6 +1065,9 @@ jobs:
 
       - name: Run v1.3.0 GA S3d-2A uppercase gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S3D2A_' -count=1 -timeout 30m
+
+      - name: Run v1.3.0 generics collections gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV130_GenericCollections_' -count=1 -timeout 30m
 
       - name: Run v1.3.0 release-document gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130_Docs_' -count=1 -timeout 10m

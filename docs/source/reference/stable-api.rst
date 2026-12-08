@@ -220,6 +220,9 @@ Stable stdlib modules
    * - ``std.generics``
      - Persistent ``Stack[T]`` / ``Queue[T]`` over plain arrays (12
        functions; new in Phase 146, both engines since Phase 146C).
+       v1.3.0 item 9 adds ``Deque[T]`` (front/back push/pop, front/back
+       reads, len/is_empty) and ``Set[T]`` (contains/add/remove/len/
+       values), both persistent and both-engine gated.
 
 Full stdlib reference: :doc:`/stdlib/index`.
 

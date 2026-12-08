@@ -1,0 +1,30 @@
+// Status: Runnable
+// Engine: both (Go front end + self-hosted kcc)
+// Category: 01 Fundamentals / std.generics
+//
+// v1.3.0 item 9: Deque[T] and Set[T] from std.generics.
+// Both containers are persistent arrays; mutators return a new value.
+// Generics v1 requires explicit type arguments at call sites.
+
+import std.generics
+
+func main() {
+    let d = deque_new()
+    let d1 = deque_push_back[int](d, 1)
+    let d2 = deque_push_front[int](d1, 2)
+    print(deque_front[int](d2))
+    print(deque_back[int](d2))
+    let d3 = deque_pop_front[int](d2)
+    print(deque_front[int](d3))
+    print(deque_len(d2))
+
+    let s = set_new()
+    let s1 = set_add[int](s, 5)
+    let s2 = set_add[int](s1, 7)
+    let s3 = set_add[int](s2, 5)
+    print(set_len(s3))
+    print(set_contains[int](s3, 7))
+    let s4 = set_remove[int](s3, 5)
+    print(set_contains[int](s4, 5))
+    print(set_len(s4))
+}
