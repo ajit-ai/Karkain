@@ -26,8 +26,14 @@ jobs:
           fetch-depth: 0
 
       - name: Create or update the single promotion PR
+        # GITHUB_TOKEN cannot create a PR when the repository setting
+        # "Allow GitHub Actions to create and approve pull requests" is off;
+        # workflow `permissions:` cannot override that setting. Prefer a
+        # repository secret PROMOTION_TOKEN (PAT/GitHub App token with pull
+        # requests write) when supplied; otherwise fall back to GITHUB_TOKEN,
+        # which still works for commenting on an existing promotion PR.
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.PROMOTION_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           git fetch origin main develop
@@ -56,11 +62,17 @@ jobs:
           } > "$body_file"
 
           if [ -n "$existing" ]; then
-            gh pr comment "$existing" --body-file "$body_file"
+            if ! gh pr comment "$existing" --body-file "$body_file"; then
+              echo "::error::Cannot update promotion PR #$existing. Set the PROMOTION_TOKEN secret or enable 'Allow GitHub Actions to create and approve pull requests'."
+              exit 1
+            fi
             echo "Reused existing promotion PR #$existing; no duplicate created."
           else
-            url=$(gh pr create --base main --head develop \
+            if ! url=$(gh pr create --base main --head develop \
               --title "promote: develop -> main (automatic)" \
-              --body-file "$body_file")
+              --body-file "$body_file"); then
+              echo "::error::Cannot create the develop -> main promotion PR. GITHUB_TOKEN is blocked by the repository setting. Set PROMOTION_TOKEN (PAT/App token with pull-requests write) or owner-enable Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests'."
+              exit 1
+            fi
             echo "Created promotion PR: $url"
           fi
