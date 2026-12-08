@@ -1,0 +1,22 @@
+// Status: Runnable
+// Engine: kcc native (C-free) + Go native reference
+// Category: Standard Library v2 / native acceptance
+//
+// Genuine multi-module stdlib program used by TestPhaseV130GA_S3D2D_ and
+// TestPhaseV129_NativeStdlibExample. It imports two std modules and executes
+// through the C-free native path with go/gcc/clang/cl absent from PATH.
+// Only wrappers with native lowering are used; unsupported stdlib wrappers
+// are refused by name by the driver.
+//
+// Run (kcc native): karkain run main.kark --engine kcc --target native-x86_64-<os>
+// Run (go native):  karkain build main.kark --engine go --target native-x86_64-<os> -o out
+
+import std.encoding
+import std.crypto
+
+func main() {
+    print(5)
+    print(hex_decode("61626364"))
+    print(sha256("karkain"))
+    print(base64_encode("roundtrip"))
+}
