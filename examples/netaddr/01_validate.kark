@@ -1,0 +1,25 @@
+// Status: Runnable
+// Engine: both (Go front end + self-hosted kcc, C23 path)
+// Category: networking / address validation
+//
+// v1.2.x NAT-NET: genuine, executable address validation with no sockets and
+// no external network. The integer port validator additionally lowers on the
+// C-free native target on BOTH engines; the string validators are C23-only
+// on kcc (the self-hosted native driver does not lower string parameters).
+
+import std.netaddr
+
+func main() {
+    print(netaddr_valid_port(80))
+    print(netaddr_valid_port(0))
+    print(netaddr_valid_port(65535))
+    print(netaddr_valid_port(65536))
+    print(netaddr_is_ipv4("127.0.0.1"))
+    print(netaddr_is_ipv4("255.255.255.255"))
+    print(netaddr_is_ipv4("256.1.1.1"))
+    print(netaddr_is_ipv4("10.0.0.999"))
+    print(netaddr_is_ipv4("1.2.3"))
+    print(netaddr_valid_host("example.com"))
+    print(netaddr_valid_host("bad..com"))
+    print(netaddr_valid_host(""))
+}
