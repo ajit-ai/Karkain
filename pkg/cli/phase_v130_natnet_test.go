@@ -136,14 +136,9 @@ func TestPhaseNATNetAddr_PortValidatorCFreeBothEngines(t *testing.T) {
 		" print(netaddr_valid_port(65535))\n print(netaddr_valid_port(65536))\n}\n")
 	for _, eng := range []string{"go", "kcc"} {
 		out, code := natNetRun(t, cli, kcc, eng, natNetHostTarget(), src, "", nil)
-		if eng == "kcc" {
-			// The module contains string-taking validators the self-hosted
-			// native driver cannot lower, so the whole module is refused.
-			if code == 0 || !strings.Contains(out, "error[K145]") {
-				t.Errorf("kcc native must refuse the module by name: exit=%d out=%q", code, out)
-			}
-			continue
-		}
+		// Native reachability drops unused stdlib wrappers, so the
+		// string-taking validators in this module no longer block the port
+		// validator. Both engines now execute the module byte-for-byte.
 		if code != 0 || out != natNetPortWant {
 			t.Errorf("%s native: exit=%d stdout=%q want=%q", eng, code, out, natNetPortWant)
 		}

@@ -1327,3 +1327,7 @@ Native KAMA memory foundation (v1.2.x)
      - Stable
      - kcc native
      - ``TestPhaseKAMARuntime_NativeBoundary``
+   * - ``array_max`` / ``array_sum`` / ``array_contains`` on native
+     - Stable (bounded)
+     - kcc native
+     - ``TestPhaseV12StdlibV2_NativeCollections``
