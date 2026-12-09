@@ -101,8 +101,12 @@ func TestPhaseKAMARuntime_NativeRefusedBothEngines(t *testing.T) {
 		if code == 0 || !strings.Contains(out, "K145") {
 			t.Errorf("%s native accepted KAMA runtime: exit=%d out=%q", eng, code, out)
 		}
-		if !strings.Contains(out, "rc_") && !strings.Contains(out, "arena_") {
-			t.Errorf("%s refusal does not name the missing runtime: %q", eng, out)
+		// v1.2.x NAT-KAMA: the self-hosted driver now lowers direct rc_*/arena_*
+		// calls, so the std.kama wrapper (whose size is an identifier) is
+		// refused EARLIER by the literal-size policy. Both phrases name the
+		// native boundary; accepting neither would be a silent fallback.
+		if !strings.Contains(out, "rc_") && !strings.Contains(out, "arena_") && !strings.Contains(out, "KAMA") {
+			t.Errorf("%s refusal does not name the native boundary: %q", eng, out)
 		}
 		if _, err := os.Stat(outPath); err == nil {
 			t.Errorf("%s refusal wrote an image at %s", eng, outPath)

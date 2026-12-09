@@ -491,3 +491,12 @@ gated in v1.2.5a-c / v1.2.6; the wrapper bodies are skipped. ``hex_encode``,
 
 This is a bounded subset, not full native ``stdlib_v2`` support. Gate
 ``TestPhaseV1245D_``; audit ``docs/audit/V1.2.45-NATIVE-STDLIB-SHIM.md``.
+
+Native KAMA boundary
+--------------------
+
+The C-free native backend executes direct ``rc_*`` / ``arena_*`` operations
+from ``.kark`` policy with literal sizes (``TestPhaseNativeKAMA_``). The
+parameterised ``std.kama`` wrappers remain C23-only on that path: their size
+argument is an identifier, which the native driver refuses by name with
+``error[K145]``. No native cycle collector or tracing GC exists.

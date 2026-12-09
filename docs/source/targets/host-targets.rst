@@ -269,3 +269,13 @@ in ``TestNativeMachO`` remain the evidence.
    :doc:`/tools/target` — the ``karkain target`` command.
    :doc:`target-triples` — accepted triple forms and normalization.
    :doc:`cross-compilation` — what builds where, and the honest matrix.
+Native KAMA memory (v1.2.x)
+---------------------------
+
+The C-free native target can execute a bounded memory lifecycle written in
+pure Karkain: reference-counted boxes and region arenas over the image's
+writable segment. The allocator policy is emitted by the self-hosted driver
+from ``.kark``; no C compiler, generated C, C runtime or Go runtime is needed.
+The Go native backend does not lower these builtins and refuses them by name.
+Sizes must be integer literals divisible by 8 and at most 4080 bytes; region
+teardown invalidates allocations but does not return bytes to the OS.

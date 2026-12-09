@@ -1291,3 +1291,31 @@ The planning commands stay analysis-only; the rows below are executable.
      - Stable
      - C23 both engines
      - ``TestPhaseKAMARuntime_AllocationRegression``
+
+Native KAMA memory foundation (v1.2.x)
+--------------------------------------
+
+.. list-table:: Native KAMA matrix
+   :widths: 42 14 18 26
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Paths
+     - Gate
+   * - RC boxes and transitions
+     - Stable (bounded)
+     - kcc C-free native
+     - ``TestPhaseNativeKAMA_NativeExecutionExactBytes``
+   * - Region create/alloc/reset/teardown
+     - Stable (bounded)
+     - kcc C-free native
+     - ``TestPhaseNativeKAMA_NativeExecutionExactBytes``
+   * - Invalid size/arity refusal
+     - Stable
+     - kcc C-free native
+     - ``TestPhaseNativeKAMA_InvalidOperationsRefused``
+   * - C23 reference parity
+     - Stable
+     - Go + kcc C23
+     - ``TestPhaseNativeKAMA_C23ReferenceParity``
