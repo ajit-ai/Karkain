@@ -8282,7 +8282,12 @@ func natReachableFunctions(rawStmts) {
     return kept
 }
 func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMain, wantEntry) {
-    Value stmts = natReachableFunctions(ast[1])
+    Value stmts = ast[1]
+    // Reachability is only sound for a whole-program build. A KOBJ is one
+    // unit of SEPARATE compilation: its callers live in other objects, so
+    // filtering by this unit's own call graph would drop symbols the linker
+    // must resolve (measured: undefined fn_boost / fn_answer).
+    if (wantKOBJ == 0) { stmts = natReachableFunctions(ast[1]) }
     string badWrapper = natStdlibUnsupportedNameInStmts(stmts)
     if (badWrapper != "") {
         return [natNativeRefuseNoLine("stdlib wrapper '" + badWrapper + "' is not lowered by the native driver; use a shimmed wrapper (str_len, str_trim, hex_decode, base64_encode, base64_decode, sha256) or --target c23"), []]
