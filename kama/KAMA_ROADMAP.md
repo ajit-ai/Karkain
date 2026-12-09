@@ -9,7 +9,7 @@ docs, and a CI-measured KIR re-pin if `.kark` changes.
 | 2 | Borrowing and lifetime analysis | 1 | nested scopes, returns, aliases, mutable borrows; accepted and rejected programs |
 | 3 | Escape analysis | 2 | stack/heap/arena/region eligibility; no outliving references |
 | 4 | Deterministic destruction | 2, 3 | exactly-once cleanup on scope exit, early return, `?`, nested values |
-| 5 | Native allocator | 3 | metadata, failure behavior, reproduced `alloc int[n]` defect; no silent `free` change |
+| 5 | Native allocator | 3 | metadata, failure behavior, allocator metadata and failure behaviour; no silent `free` change |
 | 6 | Reference counting + weak refs | 4, 5 | native retain/release/upgrade/invalidation; cycle limits documented |
 | 7 | Arenas + regions | 3, 5 | nested regions, bulk reclamation, invalid escapes refused |
 | 8 | Adaptive allocation planner | 2–7 | safe strategy selection with diagnostics; no semantic drift |

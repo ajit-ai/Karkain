@@ -349,7 +349,7 @@ and `~` (bitwise not).
 - Raw access: `@raw(addr)`, `@raw(addr, val)`
 - Move: `move(x)`
 - Address-of: `@addr(x)` (via `TokenAddr`)
-- Alloc/Free: `alloc<T>(n)`, `free(ptr)`
+- Alloc/Free: `alloc(int, n)`, `free(ptr)`
 - Option/Result: `Some(v)`, `None`, `Ok(v)`, `Err(v)`
 - Enum variant: `Color.Red`, `Ok(42)`
 - Match (expression)
@@ -399,10 +399,30 @@ and identical phrases (exclusive-over-shared, two exclusive, read while
 exclusively borrowed, borrow of a moved local). Borrows introduced in a block
 end with the block. Gate: `TestPhaseV1244D_`.
 
+
+### 5.4 KAMA runtime (measured, v1.2.x)
+
+The KAMA analysis commands (`escape`, `destroy`, `alloc-plan`, `rc-plan`,
+`arena-plan`, `strategy`) are **non-emitting planners**: they produce decisions
+and metadata, not executable memory management. The executable surface is
+`std.kama` (v1.2.x), a pure `.kark` module over the C23 runtime builtins:
+
+- reference-counted boxes: `kama_rc_new`, `kama_rc_get`, `kama_rc_count`,
+  `kama_rc_retain`, `kama_rc_release` (destroys at zero);
+- region arenas: `kama_arena_new`, `kama_arena_alloc`, `kama_arena_capacity`,
+  `kama_arena_used`, `kama_arena_reset`, `kama_arena_free`;
+- null and exhaustion return `0`; individual arena frees are not supported;
+  no tracing garbage collector exists.
+
+The C23 path is byte-equivalent in observable behaviour on both engines and
+gated by `TestPhaseKAMARuntime_`. C-free native targets refuse these builtins
+by name with `error[K145]` and write no image. The real allocation grammar is
+`alloc(int, n)`; the earlier `alloc int[n]` spelling in documentation never
+parsed and is not a compiler defect.
 ### 5.3 Raw memory
 - `@raw(addr)` read, `@raw(addr, val)` write Ã¢â‚¬â€ escapes safety checks, target of
   hardware/FFI access.
-- `alloc<T>(n)` / `free(ptr)` Ã¢â‚¬â€ manual heap management.
+- `alloc(T, n)` / `free(ptr)` Ã¢â‚¬â€ manual heap management.
 - `addr`, `*T` pointer types for C interop.
 
 v1.2.44 slice 5: memory is runtime-managed. `alloc T[n]` builds a managed
