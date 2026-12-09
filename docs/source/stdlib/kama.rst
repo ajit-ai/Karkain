@@ -49,10 +49,13 @@ Engine boundary
 ---------------
 
 On the C23 path the Go reference engine and the self-hosted ``kcc`` engine
-produce identical output (``TestPhaseKAMARuntime_C23BothEngines``). On the
-C-free native targets both engines refuse these builtins by name with
-``error[K145]`` and write no image; the native backend has no RC box or region
-allocator. This is a capability decision, not a silent fallback.
+produce identical output (``TestPhaseKAMARuntime_C23BothEngines``). The
+self-hosted driver also executes these wrappers on the C-free native target,
+with identical bytes and no gcc/go/clang/cl involvement
+(``TestPhaseKAMARuntime_NativeBoundary``). The Go native backend refuses them
+by name with ``error[K145]`` and writes no image; that is a capability
+decision, not a silent fallback. Invalid literal sizes are refused at compile
+time, while runtime-sized values are validated before allocation.
 
 .. note::
 

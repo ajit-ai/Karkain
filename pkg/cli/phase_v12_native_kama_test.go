@@ -149,7 +149,7 @@ func TestPhaseNativeKAMA_InvalidOperationsRefused(t *testing.T) {
 		{"alignment", "func main() { let a = arena_new(9); print(1) }", "multiple of 8"},
 		{"overflow", "func main() { let a = arena_new(8192); print(1) }", "4080"},
 		{"zero", "func main() { let a = arena_new(0); print(1) }", "positive"},
-		{"nonliteral", "func main() { let n = 64; let a = arena_new(n); print(1) }", "integer literal"},
+		{"misaligned_alloc", "func main() { let a = arena_new(64); let p = arena_alloc(a, 9); print(1) }", "multiple of 8"},
 		{"arity", "func main() { let b = rc_new(7); print(rc_retain(b, 2)) }", "rc_retain() takes 1"},
 	}
 	for _, tc := range cases {

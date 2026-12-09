@@ -181,7 +181,8 @@ new runtime, no emitted allocation, no speed target asserted.
 
 The self-hosted driver now emits RC boxes and region arenas through its C-free
 native backend from `.kark` policy (`src/compiler/native_value.kark`). Exact
-execution evidence is gated by `TestPhaseNativeKAMA_`; C23 remains the
-reference oracle. The Go native backend and the std.kama parameterised wrappers
-are still C23/native-refused boundaries. No tracing GC, native cycle collector
-or OS `free` is claimed.
+execution evidence is gated by `TestPhaseNativeKAMA_` (direct builtins) and
+`TestPhaseKAMARuntime_NativeBoundary` (the `std.kama` wrappers, including
+runtime sizes and null handles); C23 remains the reference oracle. The Go
+native backend still refuses these builtins by name. No tracing GC, native
+cycle collector or OS `free` is claimed.
