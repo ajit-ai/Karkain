@@ -1,7 +1,7 @@
 ``std.kama`` — adaptive memory runtime
 =======================================
 
-.. implemented:: Reference counting and region arenas
+Status: :implemented:`Implemented` — reference counting and region arenas.
 
 ``std.kama`` is a pure ``.kark`` surface over the KAMA runtime builtins that
 v1.2.24 and v1.2.25 implemented on the C23 path. Unlike the six KAMA planning
