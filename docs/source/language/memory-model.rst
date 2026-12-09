@@ -135,19 +135,20 @@ safe, and a value remains usable after ``free``. Both engines emit
 
    Indexing the raw ``alloc`` result is a separate, pre-existing defect that
    fails identically on both engines. It is outside this contract.
+
 Native memory foundation (v1.2.x)
 ---------------------------------
 
 Karkain now has four distinct memory layers; they must not be conflated:
 
-* **Compile-time ownership enforcement** â€” the checker rejects invalid
+* **Compile-time ownership enforcement**  -  the checker rejects invalid
   borrow/escape/ownership programs before code generation.
-* **Analysis-only planners** â€” ``escape``, ``destroy``, ``alloc-plan``,
+* **Analysis-only planners**  -  ``escape``, ``destroy``, ``alloc-plan``,
   ``rc-plan``, ``arena-plan`` and ``strategy`` emit decisions and metadata,
   never executable memory management.
-* **C23 executable runtime** â€” ``std.kama`` calls real ``karkain_rc_*`` and
+* **C23 executable runtime**  -  ``std.kama`` calls real ``karkain_rc_*`` and
   ``karkain_region_*`` code on both engines.
-* **C-free native executable runtime** â€” the self-hosted driver emits RC boxes
+* **C-free native executable runtime**  -  the self-hosted driver emits RC boxes
   and region arenas into the writable image segment mapped by the OS loader.
   The bump allocator and all policy live in ``.kark``
   (``src/compiler/native_value.kark``); no generated C, C runtime or Go
