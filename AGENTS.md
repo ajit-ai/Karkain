@@ -38,9 +38,14 @@ change, and documentation change.
 ### Owner responsibilities
 - Only the repository owner reviews and merges the feature PR into `develop`.
 - `main` is the production branch. OpenCode never pushes to `main` directly.
-- Promotion from `develop` to `main` is **owner-controlled and manual**. There
-  is no automatic promotion workflow and OpenCode does not create or update a
-  `develop -> main` promotion PR unless the owner explicitly instructs it.
+- **Automatic promotion is the rule (supersedes the former manual/PR-only
+  rule).** Ajit Kumar merges feature PRs into `develop`; when the `CI/CD` run
+  for that `develop` commit succeeds, `.github/workflows/promotion.yml`
+  fast-forwards `main` to the identical commit automatically. No new commit,
+  tag, release or version change is created by promotion. OpenCode does not
+  create a promotion PR or merge anything by hand. The dated paragraphs below
+  describing owner-controlled manual promotion are historical and retained
+  for audit continuity; they are superseded by this rule.
 
 ### Version and release protection
 OpenCode must not independently change `VERSION`, create or move tags, publish
@@ -5058,3 +5063,5 @@ Also completed: **v1.2.x native std.kama wrappers** (verdict IMPLEMENTED locally
 
 Also completed: **v1.2.x native stdlib_v2 foundation** (verdict PARTIAL - feasible collection subset implemented, full corpus blocked; evidence docs/audit/V1.2-NATIVE-STDLIB-V2-BASELINE.md). Inline native lowering of array_max/array_sum/array_contains over frame arrays, bool literals and reachability filtering make examples/stdlib_v2_native/collections.kark execute C-free with exact stdout 9/26/1/0 and empty tool shims. TestPhaseV12StdlibV2_ PASS 57.849s; accumulator mutation failed the gate and was restored byte-identically. Full stdlib_v2 corpus blocked by nested string transforms faulting the native string emitter; no image written. CI must measure KIR pin; VERSION 1.2.0, no tag/release.
 
+
+Also recorded: **automatic develop-to-main promotion rule** (owner instruction 2026-12-09; evidence docs/audit/AUTO-PROMOTION-RULE.md). Ajit Kumar merges into develop; a successful CI/CD run on that develop commit now fast-forwards main automatically via .github/workflows/promotion.yml, with no new commit/tag/release and a hard non-fast-forward guard. The former manual/PR-only rule is superseded; dated text remains for audit continuity. Gate TestPhasePromotion_ wired in both CI jobs. No version or release change.

@@ -1,0 +1,35 @@
+# Automatic `develop -> main` promotion (owner rule, 2026-12-09)
+
+Status: **IMPLEMENTED locally** (PR pending). Supersedes the earlier
+owner-controlled manual-promotion rule and PR #165, which removed the old
+PR-only promotion workflow.
+
+## Rule
+Ajit Kumar merges feature PRs into `develop`. When the `CI/CD` run for that
+`develop` commit completes successfully, `.github/workflows/promotion.yml`
+fast-forwards `main` to the identical commit. Promotion creates **no new
+commit, tag, release or version change**. It never runs on a red CI, on a
+feature PR, or on a `main` push.
+
+## Safety properties
+- Trigger is `workflow_run` on the `CI/CD` workflow, filtered to
+  `conclusion == success`, `head_branch == develop` and `event == push`.
+- `git merge-base --is-ancestor main develop` is required; a non-fast-forward
+  situation is a hard error, never a history rewrite.
+- If `main == develop`, the job exits successfully without pushing.
+- `contents: write` only; no promotion-PR creation dependency.
+- Git author on the fast-forward is set to Ajit Kumar.
+
+If branch protection on `main` forbids direct pushes, the owner must provide
+`PROMOTION_TOKEN` (App/PAT with contents write and bypass) or relax that
+protection for this dedicated workflow. A green CI alone cannot override
+GitHub branch protection.
+
+## Evidence
+`TestPhasePromotion_` (3 tests) checks the workflow trigger, guards, push
+command and governance text; CI step wired in both required jobs.
+
+## File accounting
+Created: `.github/workflows/promotion.yml`,
+`pkg/cli/phase_promotion_test.go`, this baseline. Modified: `AGENTS.md`,
+`.github/workflows/ci.yml`, `docs/audit/KARKAIN-IMPLEMENTATION-CONTROL.md`.

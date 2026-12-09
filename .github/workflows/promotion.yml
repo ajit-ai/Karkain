@@ -1,0 +1,64 @@
+name: Automatic Promotion
+
+# Owner rule (supersedes the former manual/PR-only rule): every successful
+# merge into develop is promoted to main automatically. Ajit Kumar merges
+# feature PRs into develop; once CI/CD is green on that develop commit, this
+# workflow fast-forwards main to the identical commit. No new commit, tag,
+# release or version change is created by promotion.
+#
+# The trigger is workflow_run, not a bare develop push, so a red CI never
+# promotes. Branch filtering on develop keeps feature-PR runs out.
+
+on:
+  workflow_run:
+    workflows: ["CI/CD"]
+    types: [completed]
+    branches: [develop]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: automatic-promotion-develop-main
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Fast-forward main to the green develop commit
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'develop' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Fast-forward main to origin/develop
+        env:
+          # A repository token with contents:write is sufficient when main
+          # allows direct pushes. If branch protection requires a PR, the
+          # owner must supply PROMOTION_TOKEN (an App/PAT with bypass) or
+          # relax that protection for this dedicated workflow.
+          GH_TOKEN: ${{ secrets.PROMOTION_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "Ajit Kumar"
+          git config user.email "ajit@example.com"
+          git fetch origin main develop
+          main_sha=$(git rev-parse origin/main)
+          dev_sha=$(git rev-parse origin/develop)
+          if [ "$main_sha" = "$dev_sha" ]; then
+            echo "main is already at the green develop commit $dev_sha."
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor "$main_sha" "$dev_sha"; then
+            echo "::error::develop is not a fast-forward of main; refusing to rewrite history."
+            exit 1
+          fi
+          echo "Promoting $dev_sha (green develop) onto main (was $main_sha)."
+          git checkout -B main "$dev_sha"
+          git push origin main:main
+          echo "main is now at $(git rev-parse main)."
