@@ -1227,3 +1227,36 @@ the full module. This is a bounded slice, not full native `stdlib_v2`.
      - Stable
      - kcc native
      - ``TestPhaseV130S_UnsupportedWrappersRefusedByName``
+
+
+Native networking qualification (v1.2.x)
+------------------------------------------
+
+``std.netaddr`` adds address validation in pure Karkain. Sockets stay on
+the C23 path by the frozen v1.2.10 platform decision.
+
+.. list-table:: NAT-NET matrix
+   :widths: 40 14 18 28
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Paths
+     - Gate
+   * - ``netaddr_valid_port`` (int)
+     - Stable (bounded)
+     - C23 both engines; Go native; kcc native int path
+     - ``TestPhaseNATNetAddr_PortValidatorCFreeBothEngines``,
+       ``TestPhaseNATNetAddr_PortValidatorStandaloneCFree``
+   * - string IPv4/host validators
+     - Implemented
+     - C23 both engines; Go native
+     - ``TestPhaseNATNetAddr_C23BothEngines``
+   * - native kcc refusal of string validators
+     - Stable
+     - kcc native
+     - ``TestPhaseNATNetAddr_PortValidatorCFreeBothEngines``
+   * - ``std.net`` sockets on native
+     - Not supported (decision)
+     - C23 only
+     - ``TestPhaseV1245E_``, ``TestPhaseNATNetAddr_SocketsStillRefused``

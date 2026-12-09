@@ -150,6 +150,14 @@ runtime would require a per-OS socket syscall layer (Winsock via the PEB
 bootstrap on Windows, BSD sockets elsewhere) that the native backend does
 not carry. Until that layer exists, networking stays on the C23 path.
 
+Address validation is the one networking-adjacent capability that *is*
+C-free today: ``std.netaddr`` provides ``netaddr_valid_port`` (an
+``int``-only validator that lowers on both engines' native paths) and
+string-based IPv4/host validators that run on C23 on both engines and on the
+Go native backend. The self-hosted native driver refuses the string-taking
+validators by name with ``error[K145]`` and writes no image; the boundary is
+gated by ``TestPhaseNATNetAddr_`` and documented in :doc:`/status/natnet`.
+
 Transport TLS (v1.2.17) follows the same decision: ``https_request``,
 ``https_get`` and ``https_post`` are C23-only (WinHTTP/Schannel on Windows,
 OpenSSL on POSIX). The native target cannot open a socket, so it cannot

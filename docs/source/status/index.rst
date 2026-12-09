@@ -81,6 +81,7 @@ The catalog pages
    beta
    scope
    feature-matrix
+   natnet
    implemented
    experimental
    planned
