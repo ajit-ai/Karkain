@@ -19,7 +19,7 @@ target**; it does not invent syntax.
 | source-located runtime errors | Go C23 runtime and native reporter | `TestPhase100_*` |
 | escape eligibility ledger (`stack` / `escaping` per `var`) | `src/compiler/escape.kark`, `kcc escape` (non-emitting) | `TestKAMASlice3_` (differential vs `parser.MarkVarEscaping`) |
 | exactly-once destruction plan (scope exit / return / `?` / nested) | `src/compiler/destroy.kark`, `kcc destroy` (non-emitting) | `TestKAMASlice4_` (stated plans + exactly-once property) |
-| allocator metadata/failure plan; `alloc int[n]` defect reproduced | `src/compiler/allocator.kark`, `kcc alloc-plan` (non-emitting) | `TestKAMASlice5_` (defect + free-contract differential + stated plans) |
+| allocator metadata/failure plan (non-emitting); real grammar `alloc(int, n)` pinned by a 42 golden | `src/compiler/allocator.kark`, `kcc alloc-plan` (non-emitting) | `TestKAMASlice5_` (defect + free-contract differential + stated plans) |
 | retain/release/upgrade/invalidation plan; cycle limits | `src/compiler/rc_plan.kark`, `kcc rc-plan` (non-emitting) | `TestKAMASlice6_` (C23 parity + native refusal + stated plans) |
 | region nesting, bulk reclamation, invalid-escape plan | `src/compiler/arena_plan.kark`, `kcc arena-plan` (non-emitting) | `TestKAMASlice7_` (C23 parity + native refusal + stated plans) |
 | adaptive strategy selection with reasons | `src/compiler/strategy.kark`, `kcc strategy` (non-emitting) | `TestKAMASlice8_` (stated decisions + no-semantic-drift goldens) |
@@ -47,7 +47,7 @@ part of this contract.
    capabilities only — Slice 4 delivers the exactly-once cleanup PLAN; emitting
    and executing it is a later slice;
 4. native allocator metadata and failure behavior — Slice 5 delivers the plan
-   and re-proves the `alloc int[n]` defect; emitting/executing a native
+   and pins the real `alloc(int, n)` grammar with a 42 golden; emitting/executing a native
    allocator remains a later slice;
 5. native reference counting and weak references — Slice 6 delivers the plan
    and records cycle limits; a native RC runtime and a cycle collector remain

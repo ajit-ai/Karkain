@@ -1260,3 +1260,34 @@ the C23 path by the frozen v1.2.10 platform decision.
      - Not supported (decision)
      - C23 only
      - ``TestPhaseV1245E_``, ``TestPhaseNATNetAddr_SocketsStillRefused``
+
+
+KAMA runtime (v1.2.x)
+----------------------
+
+The planning commands stay analysis-only; the rows below are executable.
+
+.. list-table:: KAMA runtime matrix
+   :widths: 42 14 18 26
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Paths
+     - Gate
+   * - RC boxes (new/get/count/retain/release)
+     - Stable (bounded)
+     - C23 both engines
+     - ``TestPhaseKAMARuntime_C23BothEngines``
+   * - Region arenas (new/alloc/capacity/used/reset/free)
+     - Stable (bounded)
+     - C23 both engines
+     - ``TestPhaseKAMARuntime_C23BothEngines``
+   * - RC/arena on C-free native
+     - Not supported (decision)
+     - refusal on both engines
+     - ``TestPhaseKAMARuntime_NativeRefusedBothEngines``
+   * - ``alloc(int, n)`` regression
+     - Stable
+     - C23 both engines
+     - ``TestPhaseKAMARuntime_AllocationRegression``

@@ -546,3 +546,5 @@ Against the checklist's six-condition amended gate, verified this date:
 **REL-001 is not among these conditions.** It is a risk to condition 8's
 *evidence* quality (a crash during the battery would invalidate that run), not a
 blocker. See `REL-001-CRASH-INVESTIGATION.md` and checklist §2.2.
+
+| 2026-12-09 | **v1.2.x KAMA runtime verification (PR pending).** Added pure `.kark` `stdlib/kama/kama.kark` (11 wrappers over the real RC/arena runtime) and `examples/kama/01_runtime.kark`; `TestPhaseKAMARuntime_` PASS 51.688s (C23 exact output on both engines, native K145 refusal with no image, `alloc(int,n)` 42 regression, wrong-arity rejection, planner-emits-nothing), mutation failed both goldens and was restored byte-identically. Corrected the disproved `alloc int[n]` claim across KAMA/normative docs with explicit correction sections; historical text retained. KAMA classified PARTIAL with bounded runtime capabilities; no native RC/arena, no tracing GC, no cycle collector. No `src/compiler/*.kark` change, KIR pin unaffected. |

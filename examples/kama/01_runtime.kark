@@ -1,0 +1,36 @@
+// Status: Runnable
+// Engine: both (C23 path; Go reference engine + self-hosted kcc)
+// Category: memory / KAMA runtime
+//
+// Exercises the REAL KAMA runtime, not an analysis planner:
+// reference-counted boxes (retain/release destroy at zero) and region arenas
+// (bump allocation, bulk reset, release), plus safe null/boundary handling.
+// No use-after-free and no double release of a destroyed box.
+
+import std.kama
+
+func main() {
+    let b = kama_rc_new(42)
+    print(kama_rc_get(b))
+    print(kama_rc_count(b))
+    print(kama_rc_retain(b))
+    print(kama_rc_count(b))
+    print(kama_rc_release(b))
+    print(kama_rc_release(b))
+
+    print(kama_rc_count(0))
+    print(kama_rc_get(0))
+    print(kama_rc_retain(0))
+    print(kama_rc_release(0))
+
+    let a = kama_arena_new(64)
+    print(kama_arena_capacity(a))
+    kama_arena_alloc(a, 8)
+    print(kama_arena_used(a))
+    kama_arena_reset(a)
+    print(kama_arena_used(a))
+    print(kama_arena_alloc(a, 256))
+    print(kama_arena_used(a))
+    kama_arena_free(a)
+    print(1)
+}

@@ -83,6 +83,9 @@ byte-identical on both engines (Phase 132 API Freeze):
    * - :doc:`std.process <process>`
      - Process management and execution
      - 10
+   * - :doc:`std.kama <kama>`
+     - KAMA runtime: reference-counted boxes and region arenas
+     - 11
 
 ``stdlib/`` also contains ``std.system``, ``std.gpu`` and ``std.async``,
 but these are **not importable**: they use non-canonical syntax (type
@@ -133,6 +136,7 @@ Invariants shared by every implemented module
    testing
    numerics
    net
+   netaddr
    http
    db
    path
@@ -145,6 +149,7 @@ Invariants shared by every implemented module
    config
    process
    os
+   kama
    core
    math
    not-implemented

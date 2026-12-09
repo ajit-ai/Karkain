@@ -86,3 +86,13 @@ no tracing GC was introduced.
 PREPARED, `VERSION` is unchanged, and the owner-only tag/archive/release
 ceremony is outstanding. Slice 10 must not be read as a release-readiness
 claim for anything beyond the KAMA workstream.
+
+## Correction (v1.2.x KAMA runtime verification, 2026-12-09)
+
+An earlier claim in this record — that `alloc int[n]` "counts the allocation as
+zero slots" and reports `array index out of range` — is **withdrawn**. The
+spelling was never valid Karkain. The real grammar is `alloc(int, n)`, and
+`let p = alloc(int, 2); p[0] = 42; print(p[0])` prints `42` on both engines
+(measured again by `TestPhaseKAMARuntime_AllocationRegression`). The historical
+text is retained above so the correction is auditable; no compiler defect is
+reopened and no fix was manufactured.

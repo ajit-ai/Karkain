@@ -109,14 +109,20 @@ larger expressions and call arguments:
 Explicit allocation and free (v1.2.44 slice 5)
 ==============================================
 
-Memory is runtime-managed. ``alloc T[n]`` builds a managed array of ``n`` zero
+Memory is runtime-managed. ``alloc(T, n)`` builds a managed array of ``n`` zero
 slots, and ``free(p)`` is a **no-op cast** in the generated C on both engines:
 
 .. code-block:: karkain
 
-   let p = alloc int[2]
+   let p = alloc(int, 2)
+   p[0] = 42
+   print(p[0])   // 42
    free(p)
-   print(42)   // 42
+   print(42)     // 42
+
+The historical ``alloc T[n]`` spelling in earlier pages was a documentation
+error, not a compiler defect: it never parsed. ``alloc(int, n)`` is the real
+grammar and is pinned by ``TestPhaseKAMARuntime_AllocationRegression``.
 
 This is deliberate (Phase 121): introducing real deallocation would create
 use-after-free and double-free hazards in a language whose containers are

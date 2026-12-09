@@ -182,6 +182,10 @@ Stable stdlib modules
    * - ``std.net``
      - TCP networking plus UDP datagrams (Address/Endpoint/Connection/Listener,
        udp_send_to/udp_send_from/udp_bind_on/udp_recv_from/udp_error; 15 functions).
+   * - ``std.kama``
+     - KAMA runtime: reference-counted boxes and region arenas
+       (11 functions), C23 on both engines; C-free native refuses
+       by name. The KAMA planners are analysis-only.
    * - ``std.netaddr``
      - C-free address validation: ``netaddr_valid_port`` (int; all four
        paths) plus ``netaddr_is_digit`` / ``netaddr_is_ipv4`` /
