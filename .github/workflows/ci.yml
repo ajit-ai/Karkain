@@ -466,6 +466,9 @@ jobs:
       - name: Run v1.2.x NAT-KAMA native memory gate
         run: go test ./pkg/cli/ -run 'TestPhaseNativeKAMA_' -count=1 -timeout 40m
 
+      - name: Run v1.2.x native stdlib_v2 collections gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV12StdlibV2_' -count=1 -timeout 40m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -1095,6 +1098,9 @@ jobs:
 
       - name: Run v1.2.x NAT-KAMA native memory gate
         run: go test ./pkg/cli/ -run 'TestPhaseNativeKAMA_' -count=1 -timeout 40m
+
+      - name: Run v1.2.x native stdlib_v2 collections gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV12StdlibV2_' -count=1 -timeout 40m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
