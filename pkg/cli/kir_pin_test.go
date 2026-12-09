@@ -24,7 +24,11 @@ package cli
 //     src/compiler/native_value.kark. Reported by the Phase 122 job as
 //     `whole-tree kir text = 25256 lines`, `[ok] kir text: 25256 lines`,
 //     `[ok] kir verify: 25256 lines ok`.
+//   - 25360 — CI run for PR #172 (native std.kama wrappers): +104, runtime
+//     size validation/alignment, int-user-call decl/print dispatch and null
+//     RC guards in src/compiler/native_value.kark. Reported as
+//     `[ok] kir text: 25360 lines`, `[ok] kir verify: 25360 lines ok`.
 //
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 25256
+const wholeTreeKIRPin = 25360
