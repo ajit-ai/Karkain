@@ -4701,6 +4701,9 @@ func natNativeScanCall(e, plan, line, fns) {
         }
         return natNativeScanIntExpr(callArgs(e)[0], plan, line, fns, 0)
     }
+    if (natKAMAName(fname) == 1) {
+        return natKAMAScan(e, plan, line, fns)
+    }
     // NATIVE TEST MIGRATION (W08): assert/assert_eq/assert_ne must be native
     // capability, not a C23-only test helper, or a .kark test can never run on
     // the C-free path. Validate arity here so the emitter cannot be reached
@@ -6756,6 +6759,9 @@ func natNativeScanStrEqOperand(e, plan, line) {
 func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
     string fname = callFunc(e)
     int args = callArgs(e)
+    if (natKAMAName(fname) == 1) {
+        return natEmitKAMACall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx)
+    }
     // NATIVE ASSERT: a failed assertion traps with Int3, which is a non-zero
     // process status the native test runner reads as FAIL. Success falls
     // through with RAX holding the first operand, so an assert in an
@@ -7129,7 +7135,13 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                 // reaching the push lowering (and the PE patch guard the refusal
                 // gate pins). A construct the plan accepts as an ARRAY must never
                 // reach the string-call emitter.
-                 if (callFunc(v) == "trim") {
+                 // v1.2.x NAT-KAMA: a builtin that returns one int unit binds
+                 // through the int emitter, never through the generic string
+                 // call arm (which would reference an unmarked fn_<name>).
+                 if (natKAMAName(callFunc(v)) == 1) {
+                     s = natEmitKAMACall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx)
+                     s = natStoreStack(s, natRegRAX(), natNativeSlotOff(plan, idx))
+                 } else if (callFunc(v) == "trim") {
                      s = natEmitTrimCall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx, stmts, roffs, tbl, site, strTemp, codecTemp)
                 } else if (callFunc(v) == "ascii_upper_bytes") {
                     s = natEmitAsciiUpperCall(s, v, stmts, plan, roffs, tbl)
@@ -7144,9 +7156,13 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                  } else {
                      s = natEmitStrCall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx, stmts, roffs, tbl, site, strTemp)
                  }
-                 s = natStoreStack(s, natRegRDI(), natNativeSlotOff(plan, idx))
-                 s = natStoreStack(s, natRegRSI(), natNativeSlotOff(plan, idx) + 8)
-                 site = site + 1
+                 // KAMA returned ONE int unit and already stored it; the
+                 // (ptr,len) pair below belongs only to string-returning calls.
+                 if (natKAMAName(callFunc(v)) == 0) {
+                     s = natStoreStack(s, natRegRDI(), natNativeSlotOff(plan, idx))
+                     s = natStoreStack(s, natRegRSI(), natNativeSlotOff(plan, idx) + 8)
+                     site = site + 1
+                 }
             } else if (nodeType(v) == NODE_ARRAY_LIT()) {
                 s = natArrayValue(s, natNativeSlotOff(plan, idx), arrayLitElems(v))
             } else {
@@ -7283,6 +7299,13 @@ if (nodeType(v) == NODE_STRUCT_LIT()) {
                 if (natNativeIsStrBinary(pv, stmts, plan) == 0) { isIntExpr = 1 }
             }
             if (nodeType(pv) == NODE_UNARY()) { isIntExpr = 1 }
+            // v1.2.x NAT-KAMA: every memory-foundation builtin returns ONE
+            // int unit. Without this, a KAMA call in print position falls
+            // through to the generic string-call arm, which stages a
+            // (ptr,len) pair over the caller's local slot and faults.
+            if (nodeType(pv) == NODE_CALL()) {
+                if (natKAMAName(callFunc(pv)) == 1) { isIntExpr = 1 }
+            }
             if (nodeType(pv) == NODE_SLICE()) {
                 s = natEmitStrSlice(s, pv, fns, binTemp, extrasBase, frame, rctx, strTemp, fnStmts, plan, roffs, tbl)
                 s = natCallPrintStr(s)
@@ -8897,6 +8920,210 @@ func natCallAlloc(s) {
     return s
 }
 
+// ---- v1.2.x NAT-KAMA: native memory foundation (policy in .kark) --------
+//
+// Memory is obtained from the operating system by the loader mapping the
+// image's writable data segment. `alloc` is the Karkain-owned bump allocator
+// over that region; the operations below use it and emit machine code through
+// the self-hosted encoder. No generated C, C runtime or Go runtime is used.
+// A region teardown resets and invalidates its allocations; it does not return
+// bytes to the OS, because the backing store is a static image region.
+
+func natKAMAName(name) {
+    if (name == "rc_new") { return 1 }
+    if (name == "rc_get") { return 1 }
+    if (name == "rc_strong_count") { return 1 }
+    if (name == "rc_retain") { return 1 }
+    if (name == "rc_release") { return 1 }
+    if (name == "arena_new") { return 1 }
+    if (name == "arena_alloc") { return 1 }
+    if (name == "arena_capacity") { return 1 }
+    if (name == "arena_used") { return 1 }
+    if (name == "arena_reset") { return 1 }
+    if (name == "arena_free") { return 1 }
+    return 0
+}
+
+func natKAMAArity(name) {
+    if (name == "arena_alloc") { return 2 }
+    return 1
+}
+
+func natKAMASizeArg(e, line) {
+    if (nodeType(e) != NODE_INT_LIT()) {
+        return natNativeRefuse("KAMA size must be an integer literal", line)
+    }
+    int n = int(intLitVal(e))
+    if (n < 1) { return natNativeRefuse("KAMA size must be positive", line) }
+    if (n > 4080) { return natNativeRefuse("KAMA size exceeds the 4080-byte region", line) }
+    if (n % 8 != 0) { return natNativeRefuse("KAMA size must be a multiple of 8", line) }
+    return ""
+}
+
+func natKAMAScan(e, plan, line, fns) {
+    string kname = callFunc(e)
+    Value kargs = callArgs(e)
+    if (len(kargs) != natKAMAArity(kname)) {
+        return natNativeRefuse(kname + "() takes " + str(natKAMAArity(kname)) +
+            " argument(s)", line)
+    }
+    if (kname == "arena_new" || kname == "arena_alloc") {
+        string sz = natKAMASizeArg(kargs[len(kargs) - 1], line)
+        if (sz != "") { return sz }
+    }
+    int i = 0
+    while (i < len(kargs)) {
+        string bad = natNativeScanIntExpr(kargs[i], plan, line, fns, 0)
+        if (bad != "") { return bad }
+        i = i + 1
+    }
+    return ""
+}
+
+func natKAMAUsedIn(stmts) {
+    if (natAstStmtsHasCall(stmts, "rc_new") == 1) { return 1 }
+    if (natAstStmtsHasCall(stmts, "arena_new") == 1) { return 1 }
+    if (natAstStmtsHasCall(stmts, "arena_alloc") == 1) { return 1 }
+    if (natAstStmtsHasCall(stmts, "rc_retain") == 1) { return 1 }
+    if (natAstStmtsHasCall(stmts, "rc_release") == 1) { return 1 }
+    if (natAstStmtsHasCall(stmts, "rc_get") == 1) { return 1 }
+    if (natAstStmtsHasCall(stmts, "rc_strong_count") == 1) { return 1 }
+    if (natAstStmtsHasCall(stmts, "arena_capacity") == 1) { return 1 }
+    if (natAstStmtsHasCall(stmts, "arena_used") == 1) { return 1 }
+    if (natAstStmtsHasCall(stmts, "arena_reset") == 1) { return 1 }
+    if (natAstStmtsHasCall(stmts, "arena_free") == 1) { return 1 }
+    return 0
+}
+
+func natKAMAUsedProgram(body, fns) {
+    if (natKAMAUsedIn(body) == 1) { return 1 }
+    int i = 0
+    while (i < natNativeFuncCount(fns)) {
+        if (natKAMAUsedIn(natNativeFuncBodyAt(fns, i)) == 1) { return 1 }
+        i = i + 1
+    }
+    return 0
+}
+
+// Every KAMA program reserves one bounded 4096-byte image region. The bump
+// allocator traps with Int3 on exhaustion, so exceeding the bound is loud.
+func natEmitKAMACall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
+    string kname = callFunc(e)
+    Value kargs = callArgs(e)
+
+    if (kname == "rc_new") {
+        s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        s = natMovRegReg(s, natRegRDX(), natRegRAX())
+        s = natMovRegImm32(s, natRegRDI(), 16)
+        s = natCallAlloc(s)
+        s = natStoreBaseOff(s, natRegRDX(), natRegRAX(), 8)
+        s = natMovRegImm32(s, natRegRCX(), 1)
+        s = natStoreBaseOff(s, natRegRCX(), natRegRAX(), 0)
+        return s
+    }
+    if (kname == "rc_get") {
+        s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        return natLoadBaseOff(s, natRegRAX(), natRegRAX(), 8)
+    }
+    if (kname == "rc_strong_count") {
+        s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        return natLoadBaseOff(s, natRegRAX(), natRegRAX(), 0)
+    }
+    if (kname == "rc_retain") {
+        s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        s = natMovRegReg(s, natRegRCX(), natRegRAX())
+        s = natLoadBaseOff(s, natRegRAX(), natRegRCX(), 0)
+        s = natIncReg(s, natRegRAX())
+        s = natStoreBaseOff(s, natRegRAX(), natRegRCX(), 0)
+        return s
+    }
+    if (kname == "rc_release") {
+        s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        s = natMovRegReg(s, natRegRCX(), natRegRAX())
+        s = natLoadBaseOff(s, natRegRAX(), natRegRCX(), 0)
+        s = natDecReg(s, natRegRAX())
+        s = natStoreBaseOff(s, natRegRAX(), natRegRCX(), 0)
+        Value fr = natFresh(s, "kamarls")
+        s = fr[0]
+        string done = fr[1]
+        s = natTestRegReg(s, natRegRAX(), natRegRAX())
+        s = natJnz(s, done)
+        // Exactly-once destruction: zero the payload at the transition to 0.
+        s = natXorRegReg(s, natRegRDX())
+        s = natStoreBaseOff(s, natRegRDX(), natRegRCX(), 8)
+        s = natMark(s, done)
+        return s
+    }
+    if (kname == "arena_new") {
+        int bytes = int(intLitVal(kargs[0]))
+        s = natMovRegImm32(s, natRegRDI(), bytes + 16)
+        s = natCallAlloc(s)
+        s = natMovRegReg(s, natRegRCX(), natRegRAX())
+        s = natAddRegImm32(s, natRegRCX(), 16)
+        s = natStoreBaseOff(s, natRegRCX(), natRegRAX(), 0)
+        s = natAddRegImm32(s, natRegRCX(), bytes)
+        s = natStoreBaseOff(s, natRegRCX(), natRegRAX(), 8)
+        return s
+    }
+    if (kname == "arena_alloc") {
+        // The C23 runtime bump-allocates 16-byte-aligned blocks. Sizes are
+        // compile-time literals divisible by 8, so alignment is decided at
+        // compile time: 8 -> 16, 16 -> 16, 24 -> 32.
+        int bytes = int(intLitVal(kargs[1]))
+        if (bytes % 16 != 0) { bytes = bytes + 8 }
+        s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        s = natMovRegReg(s, natRegRCX(), natRegRAX())
+        s = natLoadBaseOff(s, natRegRAX(), natRegRCX(), 0)
+        s = natMovRegReg(s, natRegR8(), natRegRAX())
+        s = natAddRegImm32(s, natRegRAX(), bytes)
+        s = natLoadBaseOff(s, natRegR9(), natRegRCX(), 8)
+        s = natCmpRegReg(s, natRegRAX(), natRegR9())
+        Value fr = natFresh(s, "kamaok")
+        s = fr[0]
+        string ok = fr[1]
+        Value fd = natFresh(s, "kamadone")
+        s = fd[0]
+        string done = fd[1]
+        s = natJbe(s, ok)
+        s = natXorRegReg(s, natRegRAX())
+        s = natJmp(s, done)
+        s = natMark(s, ok)
+        s = natStoreBaseOff(s, natRegRAX(), natRegRCX(), 0)
+        s = natMovRegReg(s, natRegRAX(), natRegR8())
+        s = natMark(s, done)
+        return s
+    }
+    if (kname == "arena_capacity") {
+        s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        s = natMovRegReg(s, natRegRCX(), natRegRAX())
+        s = natLoadBaseOff(s, natRegRAX(), natRegRCX(), 8)
+        s = natSubRegImm32(s, natRegRAX(), 16)
+        return natSubRegReg(s, natRegRAX(), natRegRCX())
+    }
+    if (kname == "arena_used") {
+        s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        s = natMovRegReg(s, natRegRCX(), natRegRAX())
+        s = natLoadBaseOff(s, natRegRAX(), natRegRCX(), 0)
+        s = natSubRegImm32(s, natRegRAX(), 16)
+        return natSubRegReg(s, natRegRAX(), natRegRCX())
+    }
+    if (kname == "arena_reset") {
+        s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        s = natMovRegReg(s, natRegRCX(), natRegRAX())
+        s = natAddRegImm32(s, natRegRCX(), 16)
+        s = natStoreBaseOff(s, natRegRCX(), natRegRAX(), 0)
+        return natXorRegReg(s, natRegRAX())
+    }
+    if (kname == "arena_free") {
+        s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        s = natMovRegReg(s, natRegRCX(), natRegRAX())
+        s = natAddRegImm32(s, natRegRCX(), 16)
+        s = natStoreBaseOff(s, natRegRCX(), natRegRAX(), 0)
+        s = natStoreBaseOff(s, natRegRCX(), natRegRAX(), 8)
+        return natXorRegReg(s, natRegRAX())
+    }
+    return natNativeRefuse("unhandled KAMA operation " + kname, 0)
+}
 // natRodataSection returns one offset per INPUT entry with first-use interning, so the
 // k-th literal in the program is entry 2+k (0 and 1 are print_int's "-" and "\n").
 // The FIRST match is used, so a repeated literal resolves to the one copy interned.
@@ -9307,6 +9534,9 @@ func natNativeConcatIn(e, stmts, plan) {
 // site count is measured against the kinds that function will actually lower.
 func natNativeProgramArenaBytes(body, mainPlan, fns, tbl, useRegAlloc) {
     int best = natNativeArenaBytes(body, mainPlan)
+    if (natKAMAUsedProgram(body, fns) == 1) {
+        if (4096 > best) { best = 4096 }
+    }
     int fi = 0
     while (fi < natNativeFuncCount(fns)) {
         if (natNativeFuncNameAt(fns, fi) != "main") {

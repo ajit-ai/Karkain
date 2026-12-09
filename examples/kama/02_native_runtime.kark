@@ -1,0 +1,45 @@
+// Status: Runnable
+// Engine: both (C23 path); C-free native path via the self-hosted kcc engine
+// Category: memory / KAMA native foundation
+//
+// Exercises the KAMA memory foundation through kcc's C-free native backend.
+// Memory comes from the writable image segment mapped by the OS loader; the
+// bump allocator and every policy decision below are emitted by .kark code in
+// src/compiler/native_value.kark. No generated C, C compiler, C runtime or Go
+// runtime is used on the native path.
+//
+// Sizes must be integer literals, a multiple of 8 and at most 4080 bytes;
+// violations are refused by name before any image is written.
+
+func main() {
+    let b = rc_new(42)
+    let v = rc_get(b)
+    let c = rc_strong_count(b)
+    let r = rc_retain(b)
+    let c2 = rc_strong_count(b)
+    let d = rc_release(b)
+    let e = rc_release(b)
+    let dead = rc_get(b)
+    print(v)
+    print(c)
+    print(r)
+    print(c2)
+    print(d)
+    print(e)
+    print(dead)
+
+    let a = arena_new(64)
+    let cap = arena_capacity(a)
+    let p1 = arena_alloc(a, 8)
+    let u1 = arena_used(a)
+    let p2 = arena_alloc(a, 16)
+    let u2 = arena_used(a)
+    arena_reset(a)
+    let u3 = arena_used(a)
+    arena_free(a)
+    print(cap)
+    print(u1)
+    print(u2)
+    print(u3)
+    print(1)
+}

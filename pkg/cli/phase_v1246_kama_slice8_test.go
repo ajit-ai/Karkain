@@ -3,8 +3,8 @@
 // `kcc strategy` combines the five earlier KAMA ledgers into one deterministic
 // decision per binding, with a stated reason. This gate pins exact decisions
 // and proves NO semantic drift: every valid fixture still produces the same
-// byte-exact stdout on both C23 engines, and native targets keep refusing the
-// unsupported builtins by name.
+// byte-exact stdout on both C23 engines. Since v1.2.x NAT-KAMA the native
+// target executes rc_*/arena_* fixtures; `alloc` remains a named refusal.
 package cli
 
 import (
@@ -130,24 +130,29 @@ func TestKAMASlice8_NoSemanticDrift(t *testing.T) {
 	}
 }
 
-func TestKAMASlice8_NativeRefusalsUnchanged(t *testing.T) {
+func TestKAMASlice8_NativeBoundaries(t *testing.T) {
 	cli, kcc := v1244Prepare(t)
-	cases := map[string]string{
-		"alloc.kark":  "alloc",
-		"rc.kark":     "rc_",
-		"region.kark": "arena",
-	}
-	for name, phrase := range cases {
+	// v1.2.x NAT-KAMA promoted rc_*/arena_* to real native execution. Keep
+	// the `alloc` refusal (the KIR back end still refuses that operator) and
+	// assert exact native stdout for the two promoted programs.
+	refused := map[string]string{"alloc.kark": "alloc"}
+	executed := map[string]string{"rc.kark": "7\n0", "region.kark": "7"}
+	for name, phrase := range refused {
 		stdout, stderr, code := v1245bRun(t, cli, kcc, "kcc", kamaSlice8Path(t, name), a1HostTarget())
 		combined := v1244Norm(stdout + "\n" + stderr)
 		if code == 0 {
 			t.Errorf("%s: native path accepted the program: %s", name, combined)
 		}
-		// `alloc` is refused by the KIR native backend (K139); rc/arena
-		// builtins are refused by the driver (K145). Both are honest refusals.
 		codeOK := strings.Contains(combined, "error[K145]") || strings.Contains(combined, "error[K139]")
 		if !codeOK || !strings.Contains(combined, phrase) {
 			t.Errorf("%s: native refusal did not name K139/K145 and %q:\n%s", name, phrase, combined)
+		}
+	}
+	for name, want := range executed {
+		stdout, _, code := v1245bRun(t, cli, kcc, "kcc", kamaSlice8Path(t, name), a1HostTarget())
+		out := strings.TrimSpace(v1244Norm(stdout))
+		if code != 0 || out != want {
+			t.Errorf("%s: native exit=%d stdout=%q want=%q", name, code, out, want)
 		}
 	}
 }

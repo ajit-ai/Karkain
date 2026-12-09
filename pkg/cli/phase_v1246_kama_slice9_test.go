@@ -64,14 +64,14 @@ func TestKAMASlice9_NativePathProvenUsed(t *testing.T) {
 	}
 }
 
-func TestKAMASlice9_KAMABuiltinsStayC23Only(t *testing.T) {
+func TestKAMASlice9_NativeBoundary(t *testing.T) {
 	cli, kcc := v1244Prepare(t)
-	cases := map[string]string{
-		"alloc.kark":  "alloc",
-		"rc.kark":     "rc_",
-		"region.kark": "arena",
-	}
-	for name, phrase := range cases {
+	// v1.2.x NAT-KAMA promotes rc_*/arena_* to real native execution. Keep
+	// the `alloc` K139 refusal; assert exact native stdout for the two
+	// promoted fixtures instead of expecting a refusal that no longer exists.
+	refused := map[string]string{"alloc.kark": "alloc"}
+	executed := map[string]string{"rc.kark": "7\n0", "region.kark": "7"}
+	for name, phrase := range refused {
 		srcPath := kamaSlice8Path(t, name)
 		stdout, stderr, code := v1245bRun(t, cli, kcc, "kcc", srcPath, a1HostTarget())
 		combined := v1244Norm(stdout + "\n" + stderr)
@@ -83,6 +83,13 @@ func TestKAMASlice9_KAMABuiltinsStayC23Only(t *testing.T) {
 		}
 		if !strings.Contains(combined, phrase) {
 			t.Errorf("%s: refusal did not name %q:\n%s", name, phrase, combined)
+		}
+	}
+	for name, want := range executed {
+		stdout, _, code := v1245bRun(t, cli, kcc, "kcc", kamaSlice8Path(t, name), a1HostTarget())
+		out := strings.TrimSpace(v1244Norm(stdout))
+		if code != 0 || out != want {
+			t.Errorf("%s: native exit=%d stdout=%q want=%q", name, code, out, want)
 		}
 	}
 }
