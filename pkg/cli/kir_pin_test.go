@@ -33,6 +33,10 @@ package cli
 //     src/compiler/native_value.kark. Reported as
 //     `[ok] kir text: 25642 lines`, `[ok] kir verify: 25642 lines ok`.
 //
+//   - 25644 — CI run 48288799100 (PR #173 KOBJ fix): +2, the wantKOBJ guard
+//     in src/compiler/native_value.kark. Reported as
+//     `[ok] kir text: 25644 lines`, `[ok] kir verify: 25644 lines ok`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 25642
+const wholeTreeKIRPin = 25644
