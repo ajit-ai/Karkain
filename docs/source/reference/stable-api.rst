@@ -495,8 +495,9 @@ This is a bounded subset, not full native ``stdlib_v2`` support. Gate
 Native KAMA boundary
 --------------------
 
-The C-free native backend executes direct ``rc_*`` / ``arena_*`` operations
-from ``.kark`` policy with literal sizes (``TestPhaseNativeKAMA_``). The
-parameterised ``std.kama`` wrappers remain C23-only on that path: their size
-argument is an identifier, which the native driver refuses by name with
-``error[K145]``. No native cycle collector or tracing GC exists.
+The C-free native backend executes both direct ``rc_*`` / ``arena_*``
+operations and the parameterised ``std.kama`` wrappers from ``.kark`` policy
+(``TestPhaseNativeKAMA_`` and ``TestPhaseKAMARuntime_NativeBoundary``). A
+runtime size is validated before allocation; a bad value traps and an invalid
+literal is refused at compile time with ``error[K145]``. Null RC handles
+return ``0`` on every path. No native cycle collector or tracing GC exists.

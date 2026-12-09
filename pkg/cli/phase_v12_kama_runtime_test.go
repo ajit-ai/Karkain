@@ -92,25 +92,30 @@ func TestPhaseKAMARuntime_C23BothEngines(t *testing.T) {
 	}
 }
 
-func TestPhaseKAMARuntime_NativeRefusedBothEngines(t *testing.T) {
+func TestPhaseKAMARuntime_NativeBoundary(t *testing.T) {
 	cli, kcc := v1244Prepare(t)
 	src := filepath.Join(repoRoot(t), "examples", "kama", "01_runtime.kark")
-	for _, eng := range []string{"go", "kcc"} {
-		outPath := filepath.Join(t.TempDir(), "kama_"+eng+".exe")
-		out, code := kamaRuntimeRun(t, cli, kcc, eng, kamaRuntimeTarget(), src, outPath)
-		if code == 0 || !strings.Contains(out, "K145") {
-			t.Errorf("%s native accepted KAMA runtime: exit=%d out=%q", eng, code, out)
-		}
-		// v1.2.x NAT-KAMA: the self-hosted driver now lowers direct rc_*/arena_*
-		// calls, so the std.kama wrapper (whose size is an identifier) is
-		// refused EARLIER by the literal-size policy. Both phrases name the
-		// native boundary; accepting neither would be a silent fallback.
-		if !strings.Contains(out, "rc_") && !strings.Contains(out, "arena_") && !strings.Contains(out, "KAMA") {
-			t.Errorf("%s refusal does not name the native boundary: %q", eng, out)
-		}
-		if _, err := os.Stat(outPath); err == nil {
-			t.Errorf("%s refusal wrote an image at %s", eng, outPath)
-		}
+
+	// v1.2.x native std.kama: the self-hosted driver now lowers runtime-sized
+	// arena calls and int-returning user calls, so the wrappers execute on the
+	// C-free target. Failing shims prove no external tool was involved.
+	dir := t.TempDir()
+	log := filepath.Join(dir, "tools.log")
+	shims := natNetShims(t, dir, log)
+	out, code := natNetRun(t, cli, kcc, "kcc", kamaRuntimeTarget(), src, "", []string{"PATH=" + shims})
+	if code != 0 || out != kamaRuntimeWant {
+		t.Errorf("kcc native wrappers: exit=%d stdout=%q want=%q", code, out, kamaRuntimeWant)
+	}
+	if traced := natNetReadLog(t, log); strings.TrimSpace(traced) != "" {
+		t.Errorf("native path invoked an external tool: %s", traced)
+	}
+
+	// The Go native backend still refuses these builtins by name.
+	out, code = kamaRuntimeRun(t, cli, kcc, "go", kamaRuntimeTarget(), src, "")
+	// Which builtin is named first depends on scan order; require a KAMA
+	// builtin name rather than a specific one, and still require non-zero.
+	if code == 0 || (!strings.Contains(out, "rc_") && !strings.Contains(out, "arena_")) {
+		t.Errorf("Go native must refuse a KAMA builtin by name: exit=%d out=%q", code, out)
 	}
 }
 

@@ -1319,3 +1319,11 @@ Native KAMA memory foundation (v1.2.x)
      - Stable
      - Go + kcc C23
      - ``TestPhaseNativeKAMA_C23ReferenceParity``
+   * - ``std.kama`` wrappers on C-free native
+     - Stable (bounded)
+     - kcc native
+     - ``TestPhaseKAMARuntime_NativeBoundary``
+   * - Null RC handle on native
+     - Stable
+     - kcc native
+     - ``TestPhaseKAMARuntime_NativeBoundary``

@@ -7141,6 +7141,13 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                  if (natKAMAName(callFunc(v)) == 1) {
                      s = natEmitKAMACall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx)
                      s = natStoreStack(s, natRegRAX(), natNativeSlotOff(plan, idx))
+                 } else if (natNativeFuncIndex(fns, callFunc(v)) >= 0) {
+                     // A user function returns ONE int unit. The generic
+                     // string-call arm below staged a (ptr,len) pair and
+                     // never materialised the int argument, so std.kama's
+                     // wrappers passed garbage instead of their parameter.
+                     s = natEmitIntCall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx)
+                     s = natStoreStack(s, natRegRAX(), natNativeSlotOff(plan, idx))
                  } else if (callFunc(v) == "trim") {
                      s = natEmitTrimCall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx, stmts, roffs, tbl, site, strTemp, codecTemp)
                 } else if (callFunc(v) == "ascii_upper_bytes") {
@@ -7158,7 +7165,7 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                  }
                  // KAMA returned ONE int unit and already stored it; the
                  // (ptr,len) pair below belongs only to string-returning calls.
-                 if (natKAMAName(callFunc(v)) == 0) {
+                 if (natKAMAName(callFunc(v)) == 0 && natNativeFuncIndex(fns, callFunc(v)) < 0) {
                      s = natStoreStack(s, natRegRDI(), natNativeSlotOff(plan, idx))
                      s = natStoreStack(s, natRegRSI(), natNativeSlotOff(plan, idx) + 8)
                      site = site + 1
@@ -7305,6 +7312,7 @@ if (nodeType(v) == NODE_STRUCT_LIT()) {
             // (ptr,len) pair over the caller's local slot and faults.
             if (nodeType(pv) == NODE_CALL()) {
                 if (natKAMAName(callFunc(pv)) == 1) { isIntExpr = 1 }
+                if (natNativeFuncIndex(fns, callFunc(pv)) >= 0) { isIntExpr = 1 }
             }
             if (nodeType(pv) == NODE_SLICE()) {
                 s = natEmitStrSlice(s, pv, fns, binTemp, extrasBase, frame, rctx, strTemp, fnStmts, plan, roffs, tbl)
@@ -8949,15 +8957,19 @@ func natKAMAArity(name) {
     return 1
 }
 
-func natKAMASizeArg(e, line) {
-    if (nodeType(e) != NODE_INT_LIT()) {
-        return natNativeRefuse("KAMA size must be an integer literal", line)
+// A literal size is checked here (a bad literal is a program error). An
+// identifier is accepted as an int expression; its VALUE is validated by the
+// emitted code at run time, which is what lets std.kama's wrappers pass a
+// parameter through to the builtin.
+func natKAMASizeArg(e, plan, line, fns) {
+    if (nodeType(e) == NODE_INT_LIT()) {
+        int n = int(intLitVal(e))
+        if (n < 1) { return natNativeRefuse("KAMA size must be positive", line) }
+        if (n > 4080) { return natNativeRefuse("KAMA size exceeds the 4080-byte region", line) }
+        if (n % 8 != 0) { return natNativeRefuse("KAMA size must be a multiple of 8", line) }
+        return ""
     }
-    int n = int(intLitVal(e))
-    if (n < 1) { return natNativeRefuse("KAMA size must be positive", line) }
-    if (n > 4080) { return natNativeRefuse("KAMA size exceeds the 4080-byte region", line) }
-    if (n % 8 != 0) { return natNativeRefuse("KAMA size must be a multiple of 8", line) }
-    return ""
+    return natNativeScanIntExpr(e, plan, line, fns, 0)
 }
 
 func natKAMAScan(e, plan, line, fns) {
@@ -8968,7 +8980,7 @@ func natKAMAScan(e, plan, line, fns) {
             " argument(s)", line)
     }
     if (kname == "arena_new" || kname == "arena_alloc") {
-        string sz = natKAMASizeArg(kargs[len(kargs) - 1], line)
+        string sz = natKAMASizeArg(kargs[len(kargs) - 1], plan, line, fns)
         if (sz != "") { return sz }
     }
     int i = 0
@@ -9023,22 +9035,71 @@ func natEmitKAMACall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
     }
     if (kname == "rc_get") {
         s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
-        return natLoadBaseOff(s, natRegRAX(), natRegRAX(), 8)
+        Value fl = natFresh(s, "rcgetlive")
+        s = fl[0]
+        string live = fl[1]
+        Value fd = natFresh(s, "rcgetdone")
+        s = fd[0]
+        string done = fd[1]
+        s = natTestRegReg(s, natRegRAX(), natRegRAX())
+        s = natJnz(s, live)
+        s = natXorRegReg(s, natRegRAX())
+        s = natJmp(s, done)
+        s = natMark(s, live)
+        s = natLoadBaseOff(s, natRegRAX(), natRegRAX(), 8)
+        s = natMark(s, done)
+        return s
     }
     if (kname == "rc_strong_count") {
         s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
-        return natLoadBaseOff(s, natRegRAX(), natRegRAX(), 0)
+        Value fl = natFresh(s, "rccntlive")
+        s = fl[0]
+        string live = fl[1]
+        Value fd = natFresh(s, "rccntdone")
+        s = fd[0]
+        string done = fd[1]
+        s = natTestRegReg(s, natRegRAX(), natRegRAX())
+        s = natJnz(s, live)
+        s = natXorRegReg(s, natRegRAX())
+        s = natJmp(s, done)
+        s = natMark(s, live)
+        s = natLoadBaseOff(s, natRegRAX(), natRegRAX(), 0)
+        s = natMark(s, done)
+        return s
     }
     if (kname == "rc_retain") {
         s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        Value fl = natFresh(s, "rcretlive")
+        s = fl[0]
+        string live = fl[1]
+        Value fd = natFresh(s, "rcretdone")
+        s = fd[0]
+        string done = fd[1]
+        s = natTestRegReg(s, natRegRAX(), natRegRAX())
+        s = natJnz(s, live)
+        s = natXorRegReg(s, natRegRAX())
+        s = natJmp(s, done)
+        s = natMark(s, live)
         s = natMovRegReg(s, natRegRCX(), natRegRAX())
         s = natLoadBaseOff(s, natRegRAX(), natRegRCX(), 0)
         s = natIncReg(s, natRegRAX())
         s = natStoreBaseOff(s, natRegRAX(), natRegRCX(), 0)
+        s = natMark(s, done)
         return s
     }
     if (kname == "rc_release") {
         s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        Value fl = natFresh(s, "rcrellive")
+        s = fl[0]
+        string live = fl[1]
+        Value fz = natFresh(s, "rcrelnull")
+        s = fz[0]
+        string nullDone = fz[1]
+        s = natTestRegReg(s, natRegRAX(), natRegRAX())
+        s = natJnz(s, live)
+        s = natXorRegReg(s, natRegRAX())
+        s = natJmp(s, nullDone)
+        s = natMark(s, live)
         s = natMovRegReg(s, natRegRCX(), natRegRAX())
         s = natLoadBaseOff(s, natRegRAX(), natRegRCX(), 0)
         s = natDecReg(s, natRegRAX())
@@ -9052,44 +9113,96 @@ func natEmitKAMACall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
         s = natXorRegReg(s, natRegRDX())
         s = natStoreBaseOff(s, natRegRDX(), natRegRCX(), 8)
         s = natMark(s, done)
+        s = natMark(s, nullDone)
         return s
     }
     if (kname == "arena_new") {
-        int bytes = int(intLitVal(kargs[0]))
-        s = natMovRegImm32(s, natRegRDI(), bytes + 16)
+        // The size may be a runtime value (std.kama passes a parameter).
+        // Validate it before requesting memory; a bad value traps, and the
+        // allocator itself traps if the compile-time region is exhausted.
+        s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        s = natMovRegReg(s, natRegR9(), natRegRAX())
+        Value fr = natFresh(s, "kamanewbad")
+        s = fr[0]
+        string bad = fr[1]
+        Value fk = natFresh(s, "kamanewok")
+        s = fk[0]
+        string ok = fk[1]
+        Value fd = natFresh(s, "kamanewdone")
+        s = fd[0]
+        string done = fd[1]
+        s = natTestRegReg(s, natRegRAX(), natRegRAX())
+        s = natJz(s, bad)
+        s = natMovRegImm32(s, natRegRCX(), 4080)
+        s = natCmpRegReg(s, natRegRCX(), natRegRAX())
+        s = natJa(s, ok)
+        s = natJmp(s, bad)
+        s = natMark(s, ok)
+        s = natMovRegImm32(s, natRegRCX(), 7)
+        s = natAndRegReg(s, natRegRCX(), natRegRAX())
+        s = natTestRegReg(s, natRegRCX(), natRegRCX())
+        s = natJnz(s, bad)
+        s = natMovRegReg(s, natRegR8(), natRegRAX())
+        s = natAddRegImm32(s, natRegR8(), 16)
+        s = natMovRegReg(s, natRegRDI(), natRegR8())
         s = natCallAlloc(s)
         s = natMovRegReg(s, natRegRCX(), natRegRAX())
         s = natAddRegImm32(s, natRegRCX(), 16)
         s = natStoreBaseOff(s, natRegRCX(), natRegRAX(), 0)
-        s = natAddRegImm32(s, natRegRCX(), bytes)
+        s = natAddRegReg(s, natRegRCX(), natRegR9())
         s = natStoreBaseOff(s, natRegRCX(), natRegRAX(), 8)
+        s = natJmp(s, done)
+        s = natMark(s, bad)
+        s = natInt3(s)
+        s = natMark(s, done)
         return s
     }
     if (kname == "arena_alloc") {
-        // The C23 runtime bump-allocates 16-byte-aligned blocks. Sizes are
-        // compile-time literals divisible by 8, so alignment is decided at
-        // compile time: 8 -> 16, 16 -> 16, 24 -> 32.
-        int bytes = int(intLitVal(kargs[1]))
-        if (bytes % 16 != 0) { bytes = bytes + 8 }
+        // Runtime size from std.kama's parameter. Validate it, then round to
+        // the C23 runtime's 16-byte bump alignment before moving the cursor.
         s = natEmitIntExpr(s, kargs[0], plan, fns, binTemp, extrasBase, frame, depth, rctx)
         s = natMovRegReg(s, natRegRCX(), natRegRAX())
-        s = natLoadBaseOff(s, natRegRAX(), natRegRCX(), 0)
-        s = natMovRegReg(s, natRegR8(), natRegRAX())
-        s = natAddRegImm32(s, natRegRAX(), bytes)
-        s = natLoadBaseOff(s, natRegR9(), natRegRCX(), 8)
-        s = natCmpRegReg(s, natRegRAX(), natRegR9())
-        Value fr = natFresh(s, "kamaok")
+        s = natEmitIntExpr(s, kargs[1], plan, fns, binTemp, extrasBase, frame, depth, rctx)
+        Value fr = natFresh(s, "kamaallocbad")
         s = fr[0]
-        string ok = fr[1]
+        string bad = fr[1]
+        Value fk = natFresh(s, "kamaallocok")
+        s = fk[0]
+        string sizeOK = fk[1]
+        Value fl = natFresh(s, "kamalimitok")
+        s = fl[0]
+        string limitOK = fl[1]
         Value fd = natFresh(s, "kamadone")
         s = fd[0]
         string done = fd[1]
-        s = natJbe(s, ok)
+        s = natTestRegReg(s, natRegRAX(), natRegRAX())
+        s = natJz(s, bad)
+        s = natMovRegImm32(s, natRegR10(), 4080)
+        s = natCmpRegReg(s, natRegR10(), natRegRAX())
+        s = natJa(s, sizeOK)
+        s = natJmp(s, bad)
+        s = natMark(s, sizeOK)
+        s = natMovRegImm32(s, natRegR10(), 7)
+        s = natAndRegReg(s, natRegR10(), natRegRAX())
+        s = natTestRegReg(s, natRegR10(), natRegR10())
+        s = natJnz(s, bad)
+        s = natAddRegImm32(s, natRegRAX(), 15)
+        s = natMovRegImm64(s, natRegR10(), 0 - 16)
+        s = natAndRegReg(s, natRegRAX(), natRegR10())
+        s = natLoadBaseOff(s, natRegR8(), natRegRCX(), 0)
+        s = natMovRegReg(s, natRegR11(), natRegR8())
+        s = natAddRegReg(s, natRegR8(), natRegRAX())
+        s = natLoadBaseOff(s, natRegR10(), natRegRCX(), 8)
+        s = natCmpRegReg(s, natRegR8(), natRegR10())
+        s = natJbe(s, limitOK)
         s = natXorRegReg(s, natRegRAX())
         s = natJmp(s, done)
-        s = natMark(s, ok)
-        s = natStoreBaseOff(s, natRegRAX(), natRegRCX(), 0)
-        s = natMovRegReg(s, natRegRAX(), natRegR8())
+        s = natMark(s, limitOK)
+        s = natStoreBaseOff(s, natRegR8(), natRegRCX(), 0)
+        s = natMovRegReg(s, natRegRAX(), natRegR11())
+        s = natJmp(s, done)
+        s = natMark(s, bad)
+        s = natInt3(s)
         s = natMark(s, done)
         return s
     }

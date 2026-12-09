@@ -152,8 +152,10 @@ Karkain now has four distinct memory layers; they must not be conflated:
   and region arenas into the writable image segment mapped by the OS loader.
   The bump allocator and all policy live in ``.kark``
   (``src/compiler/native_value.kark``); no generated C, C runtime or Go
-  runtime is required. Native sizes must be integer literals divisible by 8
-  and at most 4080 bytes; violations are refused by name with ``error[K145]``.
+  runtime is required. The ``std.kama`` wrappers also execute there: their
+  runtime size is validated before allocation (positive, divisible by 8, at
+  most 4080 bytes) and a bad literal is refused at compile time with
+  ``error[K145]``. A null RC handle returns ``0`` on every path.
 
 Region teardown resets and invalidates allocations; it does **not** return
 bytes to the operating system, because the backing store is a static image

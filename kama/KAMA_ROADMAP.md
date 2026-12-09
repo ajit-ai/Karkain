@@ -22,6 +22,7 @@ language-development series is created.
 ## v1.2.x native memory foundation (measured)
 
 RC boxes and region arenas execute on the C-free native target from `.kark`
-policy; gate `TestPhaseNativeKAMA_`. `std.kama` wrappers with parameterised
-sizes remain C23-only on the self-hosted native driver (literal-only size
-policy). Native cycle collection and tracing GC are not implemented.
+policy; gates `TestPhaseNativeKAMA_` and
+`TestPhaseKAMARuntime_NativeBoundary`. The `std.kama` wrappers also execute
+there: runtime sizes are validated before allocation and null handles return
+0. Native cycle collection and tracing GC are not implemented.
