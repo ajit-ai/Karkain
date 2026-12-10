@@ -19,13 +19,12 @@ Three documents are **historical snapshots** and must not be read as current
 status: `docs/audit/NEXT_PHASE_RECOMMENDATION.md`,
 `docs/audit/KARKAIN_IMPLEMENTATION_MATRIX.md` and `ROADMAP.md`.
 
-## Branch Workflow (PERMANENT MANDATORY RULE)
+## Branch Workflow (MANDATORY RULE)
 
-This rule applies to EVERY feature, bug fix, compiler change, runtime change,
-test change, and documentation change. It is not optional and is not waived
-to reduce a commit count or accelerate a release.
+Applies to every feature, bug fix, compiler change, runtime change, test
+change, and documentation change.
 
-### OpenCode responsibilities (develop and open PRs)
+### OpenCode responsibilities (feature PRs)
 1. Always start from the latest `develop`; create or reuse a dedicated feature
    branch. Never implement work directly on `main` or `develop`.
 2. Implement the change, run targeted tests, and validate it locally.
@@ -36,24 +35,17 @@ to reduce a commit count or accelerate a release.
    status to the repository owner.
 6. Never merge a feature PR. Never bypass branch protection or required CI.
 
-### Owner responsibilities (merge only)
+### Owner responsibilities
 - Only the repository owner reviews and merges the feature PR into `develop`.
-- Only the repository owner reviews and merges the promotion PR into `main`.
 - `main` is the production branch. OpenCode never pushes to `main` directly.
-
-### Automatic develop-to-main promotion
-After a feature PR merges into `develop`, repository automation creates or
-updates **one** open promotion PR from `develop` into `main`:
-- If a promotion PR already exists, reuse/update it — never create duplicates.
-- The promotion PR contains ALL accumulated commits in `develop` not yet in
-  `main`, not just the last feature.
-- Automatic CI runs on the promotion PR; OpenCode reports its URL and status.
-- OpenCode never merges the promotion PR; no auto-merge or bypass is allowed.
-
-The automation is `.github/workflows/promotion.yml`. It is triggered only by
-`push` to `develop`, holds `pull-requests: write`, never merges, and is the
-only path that produces a `main` CI run. A develop-targeted feature PR does
-not trigger `main` CI by design.
+- **Automatic promotion is the rule (supersedes the former manual/PR-only
+  rule).** Ajit Kumar merges feature PRs into `develop`; when the `CI/CD` run
+  for that `develop` commit succeeds, `.github/workflows/promotion.yml`
+  fast-forwards `main` to the identical commit automatically. No new commit,
+  tag, release or version change is created by promotion. OpenCode does not
+  create a promotion PR or merge anything by hand. The dated paragraphs below
+  describing owner-controlled manual promotion are historical and retained
+  for audit continuity; they are superseded by this rule.
 
 ### Version and release protection
 OpenCode must not independently change `VERSION`, create or move tags, publish
@@ -61,10 +53,8 @@ GitHub releases, declare a GA release, or change the versioning policy. All
 release actions require explicit owner approval.
 
 Opening a PR is NOT merging it. Do not ask for permission to create a feature
-branch, commit, push, open a feature PR, or open/update the promotion PR —
-those are OpenCode duties under this policy. Never weaken a test or CI gate
-to make a PR pass.
-
+branch, commit, push, or open a feature PR into `develop` — those are OpenCode
+duties under this policy. Never weaken a test or CI gate to make a PR pass.
 ## Documentation Update (MANDATORY RULE)
 
 Every implementation change MUST include documentation updates in the same
@@ -94,8 +84,8 @@ executed by **increment** — an increment *is* a phase. The two levels are:
 
 1. **Per increment (every time):** code + gate + audit note + this file's
    record → commit to a **feature branch** → push → PR to `develop` →
-   owner merges into `develop` → `.github/workflows/promotion.yml` creates
-   or updates the single `develop -> main` promotion PR → owner merges it.
+   owner merges into `develop`. Promotion to `main` is a separate,
+   owner-controlled manual PR; no automation creates it.
    The two `ci.yml` push events (`develop`, then `main`) trigger the full
    CI matrix and the GitHub Pages deploy (`docs.yml`, push to `main`).
    No long-lived version branch, ever — `main` stays shippable at all times.
@@ -5058,3 +5048,20 @@ Also completed: **v1.3.0 GA S3d-1 — NAT-STDLIB branch retirement and gap measu
 Also recorded: **v1.3.0 GA S3d-2 — native string helpers (PARTIAL, owner review; evidence `docs/audit/V1.3.0-GA-S3D2-BASELINE.md`)**. Measured: concat works C-free through the public native target with an empty go/gcc/clang/cl shim log; C23 positive control fires the shims and exits 6. `str_to_upper` is refused by name; public-CLI string equality produced no image. Added gate `TestPhaseV130GA_S3D2_` (PASS 73.538s, mutation FAIL then restored PASS 64.027s) and CI step in both jobs. No .kark change, KIR pin stays 24904. Condition 2 remains UNMET; uppercase needs its own authorized helper slice with arena-size proof, helper emission, call lowering and kind inference.
 
 Also recorded: **v1.3.0 GA S3d-2C — CLI-level string equality** (verdict COMPLETE locally, uncommitted; evidence `docs/audit/V1.3.0-GA-S3D2C-BASELINE.md`). Measured: equality works through the public native CLI with the accepted integer-print source form and an empty go/gcc/clang/cl shim log; the earlier failure was `print("yes")` inside a branch, a separate boundary pinned by name. Added `TestPhaseV130GA_S3D2C_` (8 equality cases with reference parity, C-free proof, positive control; PASS 122.210s; mutation FAIL then restored PASS 74.543s) and CI step in both jobs. No `.kark` change; KIR pin stays 25052. Condition 2 remains UNMET: genuine C-free stdlib_v2 acceptance is still open. No commit, push, PR, tag or VERSION change.
+
+Also completed: **v1.3.0 GA S3d-2D — genuine C-free stdlib_v2 acceptance** (verdict IMPLEMENTED; evidence `docs/audit/V1.3.0-GA-S3D2D-BASELINE.md`). Added `examples/stdlib_v2_native/main.kark` (also fixes the stale v1.2.9 gate path), `TestPhaseV130GA_S3D2D_` and CI step in both jobs. Multi-module program executes natively with empty go/gcc/clang/cl shim log and matches the Go reference byte-for-byte; C23 positive control fires the shims. Gate PASS 37.208s before and 79.343s after example realignment; mutation verified; combined S3D2D_|V129_ PASS 79.343s. No .kark change, KIR pin stays 25052. Condition 2 remains PARTIAL: full stdlib_v2 corpus is not native yet. No VERSION/tag/release change.
+Also completed: **v1.3.0 item 9 - Deque[T] / Set[T]** (verdict IMPLEMENTED locally, PR pending; evidence docs/audit/V1.3.0-GENERICS-COLLECTIONS-BASELINE.md). Added persistent Deque/Set to stdlib/generics/generics.kark and examples/generics/06_deque_set.kark; gate TestPhaseV130_GenericCollections_ proves both-engine exact output (2/1/1/2/2/true/false/1) and the explicit-type-argument refusal, PASS 89.170s, mutation FAIL then restored PASS 48.340s; existing generics gates PASS 64.009s. Grammar correction: generic functions require func name[T](...); missing type args refused K002/K115. KIR pin expected to move, CI must measure; VERSION/tag/release unchanged.
+
+Also corrected: **v1.3.0 generics collections KIR pin** — PR #168 CI run 48092914626 proved the whole-tree KIR pin remains 25052 because it covers src/compiler/*.kark, not stdlib/generics.kark. No re-pin was needed.
+Also completed: **v1.2.x NAT-NET native networking qualification** (verdict IMPLEMENTED locally, PR pending; evidence docs/audit/V1.2-NATNET-BASELINE.md). Added pure .kark stdlib/netaddr/netaddr.kark (int port validator C-free on both engines; string IPv4/host validators C23 on kcc and Go-native), examples/netaddr/01_validate.kark, gate TestPhaseNATNetAddr_ (exact C23/native goldens, kcc-native by-name refusal, frozen socket refusal re-proven, PATH-shim independence) PASS 94.942s with TestPhaseV1245E_|TestPhaseV1210_, NAT-QUAL gate PASS 83.870s. Four grammar defects found and fixed in the module: generic funcs require func name[T](...); kcc || does not short-circuit; Go native rejects || in conditions; final IPv4 octet needed <=255 validation. Frozen v1.2.10 socket-refusal decision NOT weakened; no new Go/C dependency; VERSION 1.2.0; no tag/release; KIR unchanged (no src/compiler/*.kark change).
+
+Also completed: **v1.2.x KAMA runtime verification** (verdict PARTIAL — real RC/arena runtime on C23 both engines, analysis-only planners, native refuses by name; evidence docs/audit/V1.2-KAMA-RUNTIME-BASELINE.md). Added stdlib/kama/kama.kark (11 pure-.kark wrappers) and examples/kama/01_runtime.kark; gate TestPhaseKAMARuntime_ PASS 51.688s with exact 16-line C23 stdout on both engines, native K145 refusal/no image, alloc(int,n) 42 regression, wrong-arity rejection and planner-emits-no-artifact; mutation failed both goldens and restored byte-identically. Corrected stale `alloc int[n]` claims with explicit correction sections, not by rewriting history. No src/compiler change, KIR pin unaffected; VERSION 1.2.0, no tag/release.
+
+Also completed: **v1.2.x NAT-KAMA native memory foundation** (verdict IMPLEMENTED locally with bounded native surface; evidence docs/audit/V1.2-NATIVE-KAMA-BASELINE.md). Added native RC/arena lowering in src/compiler/native_value.kark (.kark policy over the loader-mapped writable image segment), examples/kama/02_native_runtime.kark, TestPhaseNativeKAMA_ (native exact bytes with empty go/gcc shim logs, C23 parity on both engines, repeated lifecycle, five K145 refusal cases, Go-native boundary) PASS 47.468s; mutation rc_retain inc->dec failed the exact-byte gate and was restored byte-identically; combined with existing KAMA/NAT-QUAL/Runtime gates PASS 88.836s. std.kama parameterised wrappers remain C23-only on native; Go native refuses rc_*; no OS free, tracing GC or cycle collector. src/compiler changed so CI must measure the KIR pin; VERSION 1.2.0, no tag/release.
+
+Also completed: **v1.2.x native std.kama wrappers** (verdict IMPLEMENTED locally; evidence docs/audit/V1.2-NATIVE-STDKAMA-BASELINE.md). Runtime arena size validation, runtime 16-byte alignment, int-user-call dispatch in let/print position and null RC guards in src/compiler/native_value.kark make the shipped std.kama wrappers execute on the C-free native target with exact C23 parity and empty tool shims (TestPhaseKAMARuntime_NativeBoundary). Gates PASS 78.516s and the full KAMA/native family PASS 249.748s; rc_get null-guard mutation failed the native gate and was restored byte-identically. Go native still refuses; no cycle collector or tracing GC. CI must measure KIR pin; VERSION 1.2.0, no tag/release.
+
+Also completed: **v1.2.x native stdlib_v2 foundation** (verdict PARTIAL - feasible collection subset implemented, full corpus blocked; evidence docs/audit/V1.2-NATIVE-STDLIB-V2-BASELINE.md). Inline native lowering of array_max/array_sum/array_contains over frame arrays, bool literals and reachability filtering make examples/stdlib_v2_native/collections.kark execute C-free with exact stdout 9/26/1/0 and empty tool shims. TestPhaseV12StdlibV2_ PASS 57.849s; accumulator mutation failed the gate and was restored byte-identically. Full stdlib_v2 corpus blocked by nested string transforms faulting the native string emitter; no image written. CI must measure KIR pin; VERSION 1.2.0, no tag/release.
+
+
+Also recorded: **automatic develop-to-main promotion rule** (owner instruction 2026-12-09; evidence docs/audit/AUTO-PROMOTION-RULE.md). Ajit Kumar merges into develop; a successful CI/CD run on that develop commit now fast-forwards main automatically via .github/workflows/promotion.yml, with no new commit/tag/release and a hard non-fast-forward guard. The former manual/PR-only rule is superseded; dated text remains for audit continuity. Gate TestPhasePromotion_ wired in both CI jobs. No version or release change.

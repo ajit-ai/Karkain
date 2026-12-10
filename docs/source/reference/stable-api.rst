@@ -182,6 +182,15 @@ Stable stdlib modules
    * - ``std.net``
      - TCP networking plus UDP datagrams (Address/Endpoint/Connection/Listener,
        udp_send_to/udp_send_from/udp_bind_on/udp_recv_from/udp_error; 15 functions).
+   * - ``std.kama``
+     - KAMA runtime: reference-counted boxes and region arenas
+       (11 functions), C23 on both engines; C-free native refuses
+       by name. The KAMA planners are analysis-only.
+   * - ``std.netaddr``
+     - C-free address validation: ``netaddr_valid_port`` (int; all four
+       paths) plus ``netaddr_is_digit`` / ``netaddr_is_ipv4`` /
+       ``netaddr_valid_host`` (string; C23 on kcc, Go native lowers them).
+       All validators return 1/0.
    * - ``std.http``
      - HTTP/1.1 client/server building blocks (Request/Response, 20 functions)
        plus ``https_get`` / ``https_post`` / ``https_last_error`` (C23 TLS,
@@ -220,6 +229,9 @@ Stable stdlib modules
    * - ``std.generics``
      - Persistent ``Stack[T]`` / ``Queue[T]`` over plain arrays (12
        functions; new in Phase 146, both engines since Phase 146C).
+       v1.3.0 item 9 adds ``Deque[T]`` (front/back push/pop, front/back
+       reads, len/is_empty) and ``Set[T]`` (contains/add/remove/len/
+       values), both persistent and both-engine gated.
 
 Full stdlib reference: :doc:`/stdlib/index`.
 
@@ -479,3 +491,13 @@ gated in v1.2.5a-c / v1.2.6; the wrapper bodies are skipped. ``hex_encode``,
 
 This is a bounded subset, not full native ``stdlib_v2`` support. Gate
 ``TestPhaseV1245D_``; audit ``docs/audit/V1.2.45-NATIVE-STDLIB-SHIM.md``.
+
+Native KAMA boundary
+--------------------
+
+The C-free native backend executes both direct ``rc_*`` / ``arena_*``
+operations and the parameterised ``std.kama`` wrappers from ``.kark`` policy
+(``TestPhaseNativeKAMA_`` and ``TestPhaseKAMARuntime_NativeBoundary``). A
+runtime size is validated before allocation; a bad value traps and an invalid
+literal is refused at compile time with ``error[K145]``. Null RC handles
+return ``0`` on every path. No native cycle collector or tracing GC exists.

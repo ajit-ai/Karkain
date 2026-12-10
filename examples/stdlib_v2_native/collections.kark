@@ -1,0 +1,18 @@
+// Status: Runnable
+// Engine: self-hosted kcc, C-free native target (also C23 on both engines)
+// Category: stdlib_v2 / native collections
+//
+// The stdlib collection wrappers take arrays, which the native user-call ABI
+// cannot pass. The self-hosted driver lowers these three directly from .kark
+// policy over the caller's frame array; no C compiler, generated C, C runtime
+// or Go runtime is involved.
+
+import std.collections
+
+func main() {
+    int[] scores = [3, 7, 2, 9, 5]
+    print(array_max(scores))
+    print(array_sum(scores))
+    print(array_contains(scores, 7))
+    print(array_contains(scores, 4))
+}

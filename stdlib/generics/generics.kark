@@ -96,3 +96,133 @@ int queue_len(int[] q) {
 bool queue_is_empty(int[] q) {
     return len(q) == 0
 }
+
+// ---- v1.3.0 item 9: Deque[T] and Set[T] ---------------------------------
+// Both containers are persistent arrays: every mutator returns a NEW value
+// and never changes its input, matching Stack[T]/Queue[T] above.
+
+// deque_new returns an empty deque.
+int[] deque_new() {
+    return []
+}
+
+// deque_push_front[T] returns d with v at the front.
+func deque_push_front[T](d, v) {
+    let out = []
+    push(out, v)
+    int i = 0
+    while (i < len(d)) {
+        push(out, d[i])
+        i = i + 1
+    }
+    return out
+}
+
+// deque_push_back[T] returns d with v at the back.
+func deque_push_back[T](d, v) {
+    let out = []
+    int i = 0
+    while (i < len(d)) {
+        push(out, d[i])
+        i = i + 1
+    }
+    push(out, v)
+    return out
+}
+
+// deque_pop_front[T] returns d without its front element (empty stays empty).
+func deque_pop_front[T](d) {
+    let out = []
+    int i = 1
+    while (i < len(d)) {
+        push(out, d[i])
+        i = i + 1
+    }
+    return out
+}
+
+// deque_pop_back[T] returns d without its back element (empty stays empty).
+func deque_pop_back[T](d) {
+    let out = []
+    int i = 0
+    while (i < len(d) - 1) {
+        push(out, d[i])
+        i = i + 1
+    }
+    return out
+}
+
+// deque_front[T] returns the front element (runtime error on empty deque).
+func deque_front[T](d) {
+    return d[0]
+}
+
+// deque_back[T] returns the back element (runtime error on empty deque).
+func deque_back[T](d) {
+    return d[len(d) - 1]
+}
+
+// deque_len reports the element count.
+int deque_len(int[] d) {
+    return len(d)
+}
+
+// deque_is_empty reports whether the deque holds no elements.
+bool deque_is_empty(int[] d) {
+    return len(d) == 0
+}
+
+// set_new returns an empty set.
+int[] set_new() {
+    return []
+}
+
+// set_contains[T] reports whether v is a member (linear scan, C-runtime parity).
+func set_contains[T](s, v) {
+    int i = 0
+    while (i < len(s)) {
+        if (s[i] == v) { return true }
+        i = i + 1
+    }
+    return false
+}
+
+// set_add[T] returns s with v added; duplicates are not inserted.
+func set_add[T](s, v) {
+    if (set_contains[T](s, v)) { return s }
+    let out = []
+    int i = 0
+    while (i < len(s)) {
+        push(out, s[i])
+        i = i + 1
+    }
+    push(out, v)
+    return out
+}
+
+// set_remove[T] returns s without v (first match only).
+func set_remove[T](s, v) {
+    let out = []
+    int i = 0
+    while (i < len(s)) {
+        if (s[i] != v) { push(out, s[i]) }
+        i = i + 1
+    }
+    return out
+}
+
+// set_len reports the distinct-element count.
+int set_len(int[] s) {
+    return len(s)
+}
+
+// set_values[T] returns a fresh copy of the set's elements in insertion order.
+func set_values[T](s) {
+    let out = []
+    int i = 0
+    while (i < len(s)) {
+        push(out, s[i])
+        i = i + 1
+    }
+    return out
+}

@@ -177,3 +177,12 @@ new runtime, no emitted allocation, no speed target asserted.
 - Existing RC/arena `.kark` runtimes still emit C23 text (recorded in the file
   map); native RC/arena/region work is Slices 6-7.
 - Escape analysis remains Go-only (Slice 3).
+## v1.2.x native memory foundation
+
+The self-hosted driver now emits RC boxes and region arenas through its C-free
+native backend from `.kark` policy (`src/compiler/native_value.kark`). Exact
+execution evidence is gated by `TestPhaseNativeKAMA_` (direct builtins) and
+`TestPhaseKAMARuntime_NativeBoundary` (the `std.kama` wrappers, including
+runtime sizes and null handles); C23 remains the reference oracle. The Go
+native backend still refuses these builtins by name. No tracing GC, native
+cycle collector or OS `free` is claimed.

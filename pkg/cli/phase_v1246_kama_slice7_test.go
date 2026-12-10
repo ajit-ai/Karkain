@@ -1,9 +1,10 @@
 // Package cli — KAMA Slice 7: arena / region plan.
 //
-// The C23 bulk-reclamation contract is re-measured on both engines and the
-// native path is asserted to refuse arena programs by name. `kcc arena-plan`
-// is a NON-EMITTING ledger: nested regions, bulk reclamation and invalid
-// escapes are recorded, not executed.
+// The C23 bulk-reclamation contract is re-measured on both engines. Since
+// v1.2.x NAT-KAMA the native path EXECUTES the basic arena lifecycle (the
+// former refusal was promoted, not deleted); `kcc arena-plan` itself remains
+// a NON-EMITTING ledger: nested regions, bulk reclamation and invalid escapes
+// are recorded there, not executed by the planner.
 package cli
 
 import (
@@ -64,19 +65,22 @@ func TestKAMASlice7_C23BulkReclamation(t *testing.T) {
 	}
 }
 
-func TestKAMASlice7_NativeRefusesArena(t *testing.T) {
+func TestKAMASlice7_NativeExecutesArena(t *testing.T) {
 	cli, kcc := v1244Prepare(t)
 	path := kamaSlice7Path(t, "basic.kark")
-	stdout, stderr, code := v1245bRun(t, cli, kcc, "kcc", path, a1HostTarget())
-	combined := v1244Norm(stdout + "\n" + stderr)
-	if code == 0 {
-		t.Errorf("native path accepted an arena program: %s", combined)
+	stdout, _, code := v1245bRun(t, cli, kcc, "kcc", path, a1HostTarget())
+	// v1245bRun's second return already folds stdout into its combined text;
+	// adding stdout again duplicated the golden. Use the program's own stdout.
+	out := v1244Norm(stdout)
+	// Promoted by v1.2.x NAT-KAMA: the self-hosted native driver now lowers
+	// arena_new/alloc/reset/used/free. The old assertion expected a K145
+	// refusal; measuring the promoted capability is strictly stronger.
+	if code != 0 {
+		t.Fatalf("native arena lifecycle failed: exit=%d out=%s", code, out)
 	}
-	if !strings.Contains(combined, "error[K145]") {
-		t.Errorf("native refusal did not name K145:\n%s", combined)
-	}
-	if !strings.Contains(combined, "arena") {
-		t.Errorf("native refusal did not name the construct:\n%s", combined)
+	want := "128\n16\n0\n32\n42"
+	if strings.TrimSpace(out) != want {
+		t.Errorf("native arena stdout = %q, want %q", strings.TrimSpace(out), want)
 	}
 }
 

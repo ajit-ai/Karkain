@@ -1,0 +1,76 @@
+// Karkain Adaptive Memory Architecture — runtime surface (pure .kark).
+//
+// This module is a thin, canonical Karkain surface over the REAL runtime
+// builtins that v1.2.24/v1.2.25 implemented on the C23 path. It is not a
+// planner and not an analysis ledger: every function here calls a builtin
+// that allocates, retains, releases, resets or frees memory at run time.
+//
+// Scope, measured by TestPhaseKAMARuntime_:
+//   * C23 (Go reference engine and self-hosted kcc): all functions execute
+//     with identical observable results.
+//   * C-free native targets: the builtins are refused by name with K145 on
+//     both engines; no image is written. The native backend has no RC box
+//     or region allocator, so this is a capability boundary, not a bug.
+//
+// No tracing GC is implemented or implied. Region reset frees the whole
+// region at once; individual frees are not supported by the runtime.
+// RC boxes are manually retained/released through this surface.
+
+// kama_rc_new allocates a reference-counted box holding an int payload.
+int kama_rc_new(int value) {
+    return rc_new(value)
+}
+
+// kama_rc_get reads the payload (0 for a dead or null box).
+int kama_rc_get(int box) {
+    return rc_get(box)
+}
+
+// kama_rc_count is the current STRONG count (0 for a dead or null box).
+int kama_rc_count(int box) {
+    return rc_strong_count(box)
+}
+
+// kama_rc_retain increments the strong count; returns the new count.
+int kama_rc_retain(int box) {
+    return rc_retain(box)
+}
+
+// kama_rc_release decrements the strong count and destroys at zero.
+// A box MUST NOT be used again after its count reaches 0.
+int kama_rc_release(int box) {
+    return rc_release(box)
+}
+
+// kama_arena_new creates a bump-allocated region of at least `bytes`.
+int kama_arena_new(int bytes) {
+    return arena_new(bytes)
+}
+
+// kama_arena_alloc bump-allocates 16-byte-aligned bytes; 0 on exhaustion.
+int kama_arena_alloc(int region, int bytes) {
+    return arena_alloc(region, bytes)
+}
+
+// kama_arena_capacity reports the region's total capacity in bytes.
+int kama_arena_capacity(int region) {
+    return arena_capacity(region)
+}
+
+// kama_arena_used reports bytes consumed so far; reset restores it to 0.
+int kama_arena_used(int region) {
+    return arena_used(region)
+}
+
+// kama_arena_reset invalidates every allocation and rewinds the cursor.
+int kama_arena_reset(int region) {
+    arena_reset(region)
+    return 0
+}
+
+// kama_arena_free releases the region and its backing memory.
+// The region MUST NOT be used again after this call.
+int kama_arena_free(int region) {
+    arena_free(region)
+    return 0
+}

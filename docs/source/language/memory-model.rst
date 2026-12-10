@@ -109,14 +109,20 @@ larger expressions and call arguments:
 Explicit allocation and free (v1.2.44 slice 5)
 ==============================================
 
-Memory is runtime-managed. ``alloc T[n]`` builds a managed array of ``n`` zero
+Memory is runtime-managed. ``alloc(T, n)`` builds a managed array of ``n`` zero
 slots, and ``free(p)`` is a **no-op cast** in the generated C on both engines:
 
 .. code-block:: karkain
 
-   let p = alloc int[2]
+   let p = alloc(int, 2)
+   p[0] = 42
+   print(p[0])   // 42
    free(p)
-   print(42)   // 42
+   print(42)     // 42
+
+The historical ``alloc T[n]`` spelling in earlier pages was a documentation
+error, not a compiler defect: it never parsed. ``alloc(int, n)`` is the real
+grammar and is pinned by ``TestPhaseKAMARuntime_AllocationRegression``.
 
 This is deliberate (Phase 121): introducing real deallocation would create
 use-after-free and double-free hazards in a language whose containers are
@@ -129,3 +135,28 @@ safe, and a value remains usable after ``free``. Both engines emit
 
    Indexing the raw ``alloc`` result is a separate, pre-existing defect that
    fails identically on both engines. It is outside this contract.
+
+Native memory foundation (v1.2.x)
+---------------------------------
+
+Karkain now has four distinct memory layers; they must not be conflated:
+
+* **Compile-time ownership enforcement**  -  the checker rejects invalid
+  borrow/escape/ownership programs before code generation.
+* **Analysis-only planners**  -  ``escape``, ``destroy``, ``alloc-plan``,
+  ``rc-plan``, ``arena-plan`` and ``strategy`` emit decisions and metadata,
+  never executable memory management.
+* **C23 executable runtime**  -  ``std.kama`` calls real ``karkain_rc_*`` and
+  ``karkain_region_*`` code on both engines.
+* **C-free native executable runtime**  -  the self-hosted driver emits RC boxes
+  and region arenas into the writable image segment mapped by the OS loader.
+  The bump allocator and all policy live in ``.kark``
+  (``src/compiler/native_value.kark``); no generated C, C runtime or Go
+  runtime is required. The ``std.kama`` wrappers also execute there: their
+  runtime size is validated before allocation (positive, divisible by 8, at
+  most 4080 bytes) and a bad literal is refused at compile time with
+  ``error[K145]``. A null RC handle returns ``0`` on every path.
+
+Region teardown resets and invalidates allocations; it does **not** return
+bytes to the operating system, because the backing store is a static image
+region. No tracing garbage collector exists.

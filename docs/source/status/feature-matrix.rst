@@ -43,13 +43,14 @@ claim more than its gate demonstrates.
      - ``TestPhase146_IndexCallDemotion``,
        ``TestPhase146C_IndexCallDemotionKCC``,
        ``TestPhase146D_Closeout/DemotionIdempotence``
-   * - ``std.generics`` (``Stack[T]``/``Queue[T]``)
+   * - ``std.generics`` (``Stack[T]``/``Queue[T]``/``Deque[T]``/``Set[T]``)
      - Stable
      - Go + kcc
      - ``TestPhase146B_GoldensGoEngine``,
        ``TestPhase146B_KccParity``,
        ``TestPhase146C_StdlibGenericsKCC``,
-       ``TestPhase146D_Closeout/StdlibParity``
+       ``TestPhase146D_Closeout/StdlibParity``,
+       ``TestPhaseV130_GenericCollections_BothEngines``
    * - Unknown-generic rejection (never silent)
      - Stable
      - kcc
@@ -1226,3 +1227,107 @@ the full module. This is a bounded slice, not full native `stdlib_v2`.
      - Stable
      - kcc native
      - ``TestPhaseV130S_UnsupportedWrappersRefusedByName``
+
+
+Native networking qualification (v1.2.x)
+------------------------------------------
+
+``std.netaddr`` adds address validation in pure Karkain. Sockets stay on
+the C23 path by the frozen v1.2.10 platform decision.
+
+.. list-table:: NAT-NET matrix
+   :widths: 40 14 18 28
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Paths
+     - Gate
+   * - ``netaddr_valid_port`` (int)
+     - Stable (bounded)
+     - C23 both engines; Go native; kcc native int path
+     - ``TestPhaseNATNetAddr_PortValidatorCFreeBothEngines``,
+       ``TestPhaseNATNetAddr_PortValidatorStandaloneCFree``
+   * - string IPv4/host validators
+     - Implemented
+     - C23 both engines; Go native
+     - ``TestPhaseNATNetAddr_C23BothEngines``
+   * - native kcc refusal of string validators
+     - Stable
+     - kcc native
+     - ``TestPhaseNATNetAddr_PortValidatorCFreeBothEngines``
+   * - ``std.net`` sockets on native
+     - Not supported (decision)
+     - C23 only
+     - ``TestPhaseV1245E_``, ``TestPhaseNATNetAddr_SocketsStillRefused``
+
+
+KAMA runtime (v1.2.x)
+----------------------
+
+The planning commands stay analysis-only; the rows below are executable.
+
+.. list-table:: KAMA runtime matrix
+   :widths: 42 14 18 26
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Paths
+     - Gate
+   * - RC boxes (new/get/count/retain/release)
+     - Stable (bounded)
+     - C23 both engines
+     - ``TestPhaseKAMARuntime_C23BothEngines``
+   * - Region arenas (new/alloc/capacity/used/reset/free)
+     - Stable (bounded)
+     - C23 both engines
+     - ``TestPhaseKAMARuntime_C23BothEngines``
+   * - RC/arena on C-free native
+     - Not supported (decision)
+     - refusal on both engines
+     - ``TestPhaseKAMARuntime_NativeRefusedBothEngines``
+   * - ``alloc(int, n)`` regression
+     - Stable
+     - C23 both engines
+     - ``TestPhaseKAMARuntime_AllocationRegression``
+
+Native KAMA memory foundation (v1.2.x)
+--------------------------------------
+
+.. list-table:: Native KAMA matrix
+   :widths: 42 14 18 26
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Paths
+     - Gate
+   * - RC boxes and transitions
+     - Stable (bounded)
+     - kcc C-free native
+     - ``TestPhaseNativeKAMA_NativeExecutionExactBytes``
+   * - Region create/alloc/reset/teardown
+     - Stable (bounded)
+     - kcc C-free native
+     - ``TestPhaseNativeKAMA_NativeExecutionExactBytes``
+   * - Invalid size/arity refusal
+     - Stable
+     - kcc C-free native
+     - ``TestPhaseNativeKAMA_InvalidOperationsRefused``
+   * - C23 reference parity
+     - Stable
+     - Go + kcc C23
+     - ``TestPhaseNativeKAMA_C23ReferenceParity``
+   * - ``std.kama`` wrappers on C-free native
+     - Stable (bounded)
+     - kcc native
+     - ``TestPhaseKAMARuntime_NativeBoundary``
+   * - Null RC handle on native
+     - Stable
+     - kcc native
+     - ``TestPhaseKAMARuntime_NativeBoundary``
+   * - ``array_max`` / ``array_sum`` / ``array_contains`` on native
+     - Stable (bounded)
+     - kcc native
+     - ``TestPhaseV12StdlibV2_NativeCollections``

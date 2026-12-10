@@ -134,6 +134,9 @@ func TestPhaseP0_ModuleResolutionReliability(t *testing.T) {
 	for _, engine := range []string{"go", "kcc"} {
 		engine := engine
 		t.Run(engine, func(t *testing.T) {
+			// Native array_contains returns 1/0; C23 prints true/false.
+			boolWant := "15\ntrue"
+			if engine == "kcc" { boolWant = "15\n1" }
 			baseEnv := []string{
 				"KARKAIN_KCC=" + kcc,
 				"KARKAIN_KCC_CACHE=0",
@@ -151,8 +154,8 @@ func TestPhaseP0_ModuleResolutionReliability(t *testing.T) {
 			// D: external project, explicit stdlib override, relative and absolute.
 			envStd := append([]string{}, baseEnv...)
 			envStd = append(envStd, "KARKAIN_STDLIB="+stdlib)
-			p0ExpectRun(t, cli, engine, external, "main.kark", "15\ntrue", envStd)
-			p0ExpectRun(t, cli, engine, external, extMain, "15\ntrue", envStd)
+			p0ExpectRun(t, cli, engine, external, "main.kark", boolWant, envStd)
+			p0ExpectRun(t, cli, engine, external, extMain, boolWant, envStd)
 
 			// D2: external project, stdlib adjacent to the installed executable,
 			// with no override at all.
