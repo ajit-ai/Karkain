@@ -38,14 +38,31 @@ change, and documentation change.
 ### Owner responsibilities
 - Only the repository owner reviews and merges the feature PR into `develop`.
 - `main` is the production branch. OpenCode never pushes to `main` directly.
-- **Automatic promotion is the rule (supersedes the former manual/PR-only
-  rule).** Ajit Kumar merges feature PRs into `develop`; when the `CI/CD` run
-  for that `develop` commit succeeds, `.github/workflows/promotion.yml`
-  merges the green `develop` commit into `main` automatically. No source change,
-  tag, release or version change is created by promotion. OpenCode does not
-  create a promotion PR or merge anything by hand. The dated paragraphs below
-  describing owner-controlled manual promotion are historical and retained
-  for audit continuity; they are superseded by this rule.
+- **Automatic promotion is the only normal promotion process.** Ajit Kumar
+  merges feature PRs into `develop`; when the `CI/CD` push run for THAT exact
+  commit succeeds, `.github/workflows/promotion.yml` merges that commit into
+  `main` with a history-preserving merge commit attributed to the owner. No
+  force-push, reset, history rewrite, separate promotion PR, source change,
+  tag, release or version change is part of normal promotion. The dated
+  paragraphs below describing owner-controlled manual promotion are historical
+  and superseded by this rule.
+
+### Mandatory OpenCode post-merge promotion verification
+After the owner merges a feature PR into `develop`, OpenCode MUST:
+1. Wait for the `CI/CD` push run on that exact develop commit and confirm it
+   completed with `conclusion == success`.
+2. Confirm the `Automatic Promotion` workflow ran for that same commit and
+   completed with `conclusion == success`.
+3. Confirm `main` contains that promoted commit (the promotion merge commit's
+   second parent is the develop commit).
+4. Record both branch SHAs (`develop` and `main`) and the promotion workflow
+   run URL in the increment's evidence/audit record.
+5. If promotion is missing or failed, classify it as a **P0 repository
+   workflow blocker**. Do not silently defer it and do not claim the task's
+   delivery is complete until promotion is verified.
+6. At the beginning of every new task, check for any successful develop CI
+   commit that is not yet contained in `main`; report and resolve it before
+   starting new implementation work.
 
 ### Version and release protection
 OpenCode must not independently change `VERSION`, create or move tags, publish
@@ -84,8 +101,9 @@ executed by **increment** — an increment *is* a phase. The two levels are:
 
 1. **Per increment (every time):** code + gate + audit note + this file's
    record → commit to a **feature branch** → push → PR to `develop` →
-   owner merges into `develop`. Promotion to `main` is a separate,
-   owner-controlled manual PR; no automation creates it.
+   owner merges into `develop`. Promotion to `main` is automatic after the
+   post-merge `CI/CD` push run on that exact develop commit succeeds; no
+   separate promotion PR is created in the normal flow.
    The two `ci.yml` push events (`develop`, then `main`) trigger the full
    CI matrix and the GitHub Pages deploy (`docs.yml`, push to `main`).
    No long-lived version branch, ever — `main` stays shippable at all times.
