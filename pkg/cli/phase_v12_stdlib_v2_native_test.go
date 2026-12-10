@@ -8,7 +8,9 @@ import (
 	"testing"
 )
 
-const stdlibV2CollWant = "9\n26\n1\n0\n"
+// v1.2.48: the native driver now prints bool-valued calls as the C23 words,
+// so this golden matches the C23 reference below rather than pinning 1/0.
+const stdlibV2CollWant = "9\n26\ntrue\nfalse\n"
 
 func stdlibV2CollRun(t *testing.T, cli, kcc, engine, target, src, shimPath string) (string, int) {
 	t.Helper()
@@ -36,9 +38,9 @@ func TestPhaseV12StdlibV2_NativeCollections(t *testing.T) {
 func TestPhaseV12StdlibV2_C23ReferenceParity(t *testing.T) {
 	cli, kcc := v1244Prepare(t)
 	src := filepath.Join(repoRoot(t), "examples", "stdlib_v2_native", "collections.kark")
-	// The native value model renders booleans as 1/0; the C23 Value printer
-	// renders true/false. This is an observable engine difference, not a bug,
-	// and both goldens are pinned so neither side is silently changed.
+	// v1.2.48 closed the old 1/0-vs-true/false difference: native and C23 now
+	// print identical words. Both goldens remain pinned so neither side can
+	// silently change; the corrected row asserts the stronger parity.
 	c23Want := "9\n26\ntrue\nfalse\n"
 	for _, eng := range []string{"go", "kcc"} {
 		out, code := natNetRun(t, cli, kcc, eng, "c23", src, "", nil)
