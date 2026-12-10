@@ -18,7 +18,7 @@ feature PR, or on a `main` push.
   situation is a hard error, never a history rewrite.
 - If `main == develop`, the job exits successfully without pushing.
 - `contents: write` only; no promotion-PR creation dependency.
-- Git author on the fast-forward is set to Ajit Kumar.
+- Git author on the promotion merge is set to Ajit Kumar <ajitjava2@gmail.com>, matching the owner's real PR merge commits.
 
 If branch protection on `main` forbids direct pushes, the owner must provide
 `PROMOTION_TOKEN` (App/PAT with contents write and bypass) or relax that
@@ -41,3 +41,10 @@ merge commit, which is not an ancestor of `develop`; the strict fast-forward
 guard refused. Promotion now performs `git merge --no-edit <develop>` on
 `main` and pushes the result, with the merge commit attributed to Ajit Kumar.
 No history is rewritten and no source is dropped.
+
+## Author attribution correction (2026-12-10)
+
+The first workflow used `ajit@example.com`, which does not match the owner's
+real commit author (`ajitjava2@gmail.com`). It is corrected so promotion merge
+commits are attributed identically to owner-merged PRs. Merge-based history is
+unchanged.

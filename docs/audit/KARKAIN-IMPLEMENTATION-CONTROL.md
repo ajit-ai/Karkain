@@ -562,3 +562,5 @@ blocker. See `REL-001-CRASH-INVESTIGATION.md` and checklist §2.2.
 
 | 2026-12-10 | **Automatic promotion merge correction (PR pending).** First live promotion run failed because main contained a prior PR merge commit not on develop, so the fast-forward guard refused. Promotion now merges the green develop commit into main with owner attribution and fails loudly on conflict; governance gate updated. |
 
+| 2026-12-10 | **Promotion author correction (PR pending).** Owner chose to keep merge-based history; promotion merge author email corrected from ajit@example.com to the real ajitjava2@gmail.com, with governance gate asserting the exact identity. |
+

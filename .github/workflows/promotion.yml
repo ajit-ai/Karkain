@@ -46,7 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           git config user.name "Ajit Kumar"
-          git config user.email "ajit@example.com"
+          git config user.email "ajitjava2@gmail.com"
           git fetch origin main develop
           main_sha=$(git rev-parse origin/main)
           dev_sha=$(git rev-parse origin/develop)
