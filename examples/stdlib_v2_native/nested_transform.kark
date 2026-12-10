@@ -1,0 +1,14 @@
+// Status: Runnable
+// Engine: self-hosted kcc, C-free native target (also C23 on both engines)
+// Category: stdlib_v2 / native string transforms
+//
+// A nested string transform is now a real native operation: the inner
+// str_trim result is staged and passed to str_to_upper without a C compiler,
+// generated C, C runtime or Go runtime.
+
+import std.string
+
+func main() {
+    print(str_to_upper(str_trim("  karkain  ")))
+    print(str_concat("hello ", str_to_upper(str_trim("  karkain  "))))
+}

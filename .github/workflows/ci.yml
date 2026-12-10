@@ -469,6 +469,9 @@ jobs:
       - name: Run v1.2.x native stdlib_v2 collections gate
         run: go test ./pkg/cli/ -run 'TestPhaseV12StdlibV2_' -count=1 -timeout 40m
 
+      - name: Run v1.2.x nested string transform gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV12NestedXform_' -count=1 -timeout 40m
+
       - name: Run automatic promotion governance gate
         run: go test ./pkg/cli/ -run 'TestPhasePromotion_' -count=1 -timeout 10m
 
@@ -1104,6 +1107,9 @@ jobs:
 
       - name: Run v1.2.x native stdlib_v2 collections gate
         run: go test ./pkg/cli/ -run 'TestPhaseV12StdlibV2_' -count=1 -timeout 40m
+
+      - name: Run v1.2.x nested string transform gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV12NestedXform_' -count=1 -timeout 40m
 
       - name: Run automatic promotion governance gate
         run: go test ./pkg/cli/ -run 'TestPhasePromotion_' -count=1 -timeout 10m

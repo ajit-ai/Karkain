@@ -7103,7 +7103,7 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
     // v1.2.3: the int-expression context bundled as one value for the string
     // value emitter, because a byte index's index is an ordinary int expression
     // evaluated by the same walker the int path uses.
-    Value ictx = [fns, binTemp, extrasBase, frame, rctx]
+    Value ictx = [fns, binTemp, extrasBase, frame, rctx, strTemp, codecTemp]
     // sidx walks the LITERALS' offset list in lockstep with the literals the
     // program binds. Lockstep is what makes a literal's recorded offset agree
     // with the list the linker interns; recomputing an offset from the
@@ -7174,7 +7174,7 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                  } else if (callFunc(v) == "trim") {
                      s = natEmitTrimCall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx, stmts, roffs, tbl, site, strTemp, codecTemp)
                 } else if (callFunc(v) == "ascii_upper_bytes") {
-                    s = natEmitAsciiUpperCall(s, v, stmts, plan, roffs, tbl)
+                    s = natEmitAsciiUpperCall(s, v, stmts, plan, roffs, tbl, ictx)
                 } else if (callFunc(v) == "hex_decode_bytes") {
                     s = natEmitHexDecodeCall(s, v, plan, fns, binTemp, extrasBase, frame, rctx, stmts, roffs, tbl, codecTemp)
                 } else if (callFunc(v) == "base64_encode_bytes") {
@@ -7399,7 +7399,7 @@ s = natEmitTrimCall(s, pv, plan, fns, binTemp, extrasBase, frame, 0, rctx, stmts
 s = natCallPrintStr(s)
 site = site + 1
 } else if (callFunc(pv) == "ascii_upper_bytes") {
-s = natEmitAsciiUpperCall(s, pv, stmts, plan, roffs, tbl)
+s = natEmitAsciiUpperCall(s, pv, stmts, plan, roffs, tbl, ictx)
 s = natCallPrintStr(s)
 } else if (callFunc(pv) == "hex_decode_bytes") {
 s = natEmitHexDecodeCall(s, pv, plan, fns, binTemp, extrasBase, frame, rctx, stmts, roffs, tbl, codecTemp)
@@ -9573,6 +9573,24 @@ func natEmitStrValue(s, expr, stmts, plan, roffs, tbl, ictx) {
             natRodataOffsetFor(s, stringLitVal(expr), roffs))
         return natMovRegImm32(s, natRegRSI(), len(stringLitVal(expr)))
     }
+  // A nested string transform: str_to_upper(str_trim(x)) reaches here as a
+  // CALL node. The previous fallback called identName on it, indexed the
+  // slot plan with garbage, and faulted before emitting an image.
+  if (nodeType(expr) == NODE_CALL()) {
+      string nm = callFunc(expr)
+      int st = 0
+      int ct = 0
+      if (len(ictx) > 6) { st = ictx[5] }
+      if (len(ictx) > 6) { ct = ictx[6] }
+      if (nm == "str_trim" || nm == "trim") {
+          return natEmitTrimCall(s, expr, plan, ictx[0], ictx[1], ictx[2],
+              ictx[3], 0, ictx[4], stmts, roffs, tbl, 0, st, ct)
+      }
+      if (nm == "ascii_upper_bytes" || nm == "str_to_upper") {
+          return natEmitAsciiUpperCall(s, expr, stmts, plan, roffs, tbl, ictx)
+      }
+      return natNativeRefuse("nested string call '" + nm + "' is not lowered here", 0)
+  }
 int off = natNativeSlotOff(plan, natNativeSlotIndex(plan, identName(expr)))
   s = natLoadStack(s, natRegRDI(), off)
   return natLoadStack(s, natRegRSI(), off + 8)
@@ -9766,6 +9784,7 @@ func natNativeStrKind(e, stmts, plan) {
         if (nm == "base64_encode" || nm == "base64_encode_bytes") { return 1 }
         if (nm == "hex_decode" || nm == "hex_decode_bytes") { return 1 }
         if (nm == "ascii_upper_bytes" || nm == "str_trim") { return 1 }
+        if (nm == "str_to_upper" || nm == "str_to_lower") { return 1 }
         if (nm == "sha256_hex" || nm == "sha256") { return 1 }
         return 0 - 2
     }
@@ -11736,10 +11755,12 @@ func natAsciiUpperHelper(s) {
     return natRet(s)
 }
 
-func natEmitAsciiUpperCall(s, e, stmts, plan, roffs, tbl) {
+func natEmitAsciiUpperCall(s, e, stmts, plan, roffs, tbl, ictx) {
     Value args = callArgs(e)
-    // natEmitStrValue leaves (ptr, len) in RDI/RSI for the helper's entry.
-    s = natEmitStrValue(s, args[0], stmts, plan, roffs, tbl, [])
+    // Thread the caller's context through a nested string argument: the
+    // argument may itself be a transform call, which needs strTemp/codecTemp
+    // to stage its own result.
+    s = natEmitStrValue(s, args[0], stmts, plan, roffs, tbl, ictx)
     int isWin = 0
     if (natStTargetOS(s) == natOSWindows()) { isWin = 1 }
     if (isWin == 1) { s = natSubRegImm32(s, natRegRSP(), 8) }
