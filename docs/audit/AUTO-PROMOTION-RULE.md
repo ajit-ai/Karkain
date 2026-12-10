@@ -48,3 +48,16 @@ The first workflow used `ajit@example.com`, which does not match the owner's
 real commit author (`ajitjava2@gmail.com`). It is corrected so promotion merge
 commits are attributed identically to owner-merged PRs. Merge-based history is
 unchanged.
+
+## P0 policy enforcement (2026-12-10)
+
+Automatic promotion is the only normal process. OpenCode must, after each
+owner merge into develop, wait for that commit's green CI/CD push run, verify
+Automatic Promotion succeeded for the exact same commit, verify main contains
+it, record both SHAs and the workflow URL, and classify any missing/failed
+promotion as a P0 repository workflow blocker. At every new task start it must
+check for successful-but-unpromoted develop commits. See
+`docs/audit/P0-PROMOTION-POLICY.md` for the live measured blocker and owner
+steps. The workflow now pins `workflow_run.head_sha` instead of blindly taking
+`origin/develop`, preserves history by merging, never force-pushes, and fails
+loudly on conflict or if the promoted commit is absent from the merge result.

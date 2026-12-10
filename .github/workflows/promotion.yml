@@ -1,13 +1,13 @@
 name: Automatic Promotion
 
-# Owner rule (supersedes the former manual/PR-only rule): every successful
-# merge into develop is promoted to main automatically. Ajit Kumar merges
-# feature PRs into develop; once CI/CD is green on that develop commit, this
-# workflow fast-forwards main to the identical commit. No new commit, tag,
-# release or version change is created by promotion.
+# Owner rule: after Ajit Kumar merges a feature PR into develop and the
+# CI/CD push run for THAT exact commit succeeds, this workflow merges that
+# commit into main. It is the only normal promotion process; no separate
+# promotion PR is created. The merge preserves shared history: no force-push,
+# no reset, no history rewrite. A conflict or failed push is a hard failure.
 #
-# The trigger is workflow_run, not a bare develop push, so a red CI never
-# promotes. Branch filtering on develop keeps feature-PR runs out.
+# workflow_run (not a bare push) guarantees a red CI never promotes, and the
+# branch/event guards keep feature-PR runs and main pushes out.
 
 on:
   workflow_run:
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   promote:
-    name: Fast-forward main to the green develop commit
+    name: Merge the green develop commit into main
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'develop' &&
@@ -36,33 +36,34 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Merge the green develop commit into main
+      - name: Merge the exact green develop commit into main
         env:
-          # A repository token with contents:write is sufficient when main
-          # allows direct pushes. If branch protection requires a PR, the
-          # owner must supply PROMOTION_TOKEN (an App/PAT with bypass) or
-          # relax that protection for this dedicated workflow.
+          # PROMOTION_TOKEN is an App/PAT with contents:write when branch
+          # protection forbids the default GITHUB_TOKEN from pushing to main.
           GH_TOKEN: ${{ secrets.PROMOTION_TOKEN || secrets.GITHUB_TOKEN }}
+          PROMOTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           git config user.name "Ajit Kumar"
           git config user.email "ajitjava2@gmail.com"
-          git fetch origin main develop
+          git fetch origin main
+          git fetch origin "$PROMOTED_SHA"
+          dev_sha=$(git rev-parse "$PROMOTED_SHA")
           main_sha=$(git rev-parse origin/main)
-          dev_sha=$(git rev-parse origin/develop)
-          if [ "$main_sha" = "$dev_sha" ]; then
-            echo "main is already at the green develop commit $dev_sha."
+          if git merge-base --is-ancestor "$dev_sha" "$main_sha"; then
+            echo "main already contains promoted commit $dev_sha; nothing to do."
             exit 0
           fi
-          # main may legitimately contain prior promotion merge commits that
-          # are not on develop, so a strict fast-forward is not the invariant.
-          # Merge instead: no history rewrite, and the merge commit is
-          # attributed to the repository owner.
-          echo "Promoting $dev_sha (green develop) into main (was $main_sha)."
+          echo "Promoting exact green develop commit $dev_sha into main (was $main_sha)."
           git checkout -B main "$main_sha"
           if ! git merge --no-edit "$dev_sha"; then
-            echo "::error::promotion merge conflict; owner intervention required."
+            echo "::error::promotion merge conflict for $dev_sha; owner intervention required."
             exit 1
           fi
+          if ! git merge-base --is-ancestor "$dev_sha" HEAD; then
+            echo "::error::promoted commit $dev_sha is not contained in the merge result."
+            exit 1
+          fi
+          # Deliberately NO --force: shared history is never rewritten.
           git push origin main:main
-          echo "main is now at $(git rev-parse main)."
+          echo "main is now at $(git rev-parse main), containing $dev_sha."
