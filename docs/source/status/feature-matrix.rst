@@ -1064,8 +1064,10 @@ Atomic surface (v1.2.45 package 1)
 ``@atomic_fetch_sub``, ``@atomic_exchange`` and ``@atomic_cas`` emit C11
 stdatomic calls on both C23 engines with identical operation and memory-order
 spelling. Native targets refuse by name with ``error[K145]`` (the v1.2.13
-platform decision is preserved). This is an emission-level contract: no
-executable concurrent litmus program is claimed yet.
+platform decision is preserved). Since v1.2.50 the operations index a bounded
+shared cell array (64 slots, the first argument's int value) and return a
+``Value``, so atomic programs compile and EXECUTE; the litmus rows below pin
+exact values on both engines.
 
 .. list-table:: Atomic matrix
    :widths: 30 12 12 46
@@ -1087,6 +1089,14 @@ executable concurrent litmus program is claimed yet.
      - Stable
      - Go, kcc
      - ``TestPhaseV1245A_NativeRefusalBothEngines``
+   * - Executed RMW litmus sequence (load/store/add/sub/exchange/cas values)
+     - Stable (C23)
+     - Go, kcc
+     - ``TestPhaseV1250_RMWSequenceExecutesBothEngines``
+   * - Cross-thread visibility with spawn/join happens-before
+     - Stable (C23)
+     - Go, kcc
+     - ``TestPhaseV1250_CrossThreadVisibility``
 
 Race model (v1.2.45 package 2)
 ==============================

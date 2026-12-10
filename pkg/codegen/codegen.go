@@ -909,6 +909,15 @@ func (g *Generator) generateCHeader() string {
 
 // Phase 70: Atomics (memory orderings, atomic load/store/rmw).
 #include <stdatomic.h>
+// v1.2.50: executable atomic cells. @atomic_* indexes this bounded, shared
+// array with the first argument's int Value; operations return a Value so a
+// litmus program can print them. 64 slots is the documented v1 surface.
+static inline volatile _Atomic(int)* karkain_atomic_cell(long long idx) {
+    static _Atomic(int) cells[64];
+    long long k = idx % 64;
+    if (k < 0) { k = k + 64; }
+    return &cells[k];
+}
 // Phase 70: Portable SIMD intrinsics surface (vector lane types).
 #if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
 #include <immintrin.h>
@@ -3506,24 +3515,26 @@ func (g *Generator) genAtomicExpr(node *parser.AtomicOp) string {
 		}
 		return "0"
 	}
-	ptr := gen(0)
+	// v1.2.50: the first argument is an int Value naming a bounded cell, not
+	// a raw C pointer. Casting the Value itself produced C that could not
+	// compile, which is why the earlier qualification gate inspected text only.
+	ptr := fmt.Sprintf("karkain_atomic_cell((long long)%s.intVal)", gen(0))
+	ival := func(i int) string { return fmt.Sprintf("(int)(%s.intVal)", gen(i)) }
 	switch node.Op {
 	case "load":
-		return fmt.Sprintf("atomic_load_explicit((volatile _Atomic(int)*(%s)), %s)", ptr, order)
+		return fmt.Sprintf("make_int(atomic_load_explicit(%s, %s))", ptr, order)
 	case "store":
-		return fmt.Sprintf("atomic_store_explicit((volatile _Atomic(int)*(%s)), (int)(%s), %s)", ptr, gen(1), order)
+		return fmt.Sprintf("(atomic_store_explicit(%s, %s, %s), make_int(0))", ptr, ival(1), order)
 	case "fetch_add":
-		return fmt.Sprintf("atomic_fetch_add_explicit((volatile _Atomic(int)*(%s)), (int)(%s), %s)", ptr, gen(1), order)
+		return fmt.Sprintf("make_int(atomic_fetch_add_explicit(%s, %s, %s))", ptr, ival(1), order)
 	case "fetch_sub":
-		return fmt.Sprintf("atomic_fetch_sub_explicit((volatile _Atomic(int)*(%s)), (int)(%s), %s)", ptr, gen(1), order)
+		return fmt.Sprintf("make_int(atomic_fetch_sub_explicit(%s, %s, %s))", ptr, ival(1), order)
 	case "exchange":
-		return fmt.Sprintf("atomic_exchange_explicit((volatile _Atomic(int)*(%s)), (int)(%s), %s)", ptr, gen(1), order)
+		return fmt.Sprintf("make_int(atomic_exchange_explicit(%s, %s, %s))", ptr, ival(1), order)
 	case "cas":
-		// cmp is a Value holding a pointer to expected; simplify to a known
-		// comparison helper used by the runtime.
-		return fmt.Sprintf("karkain_atomic_cas((volatile _Atomic(int)*(%s)), (int)(%s), (int)(%s), %s)", ptr, gen(1), gen(2), order)
+		return fmt.Sprintf("make_int(karkain_atomic_cas(%s, %s, %s, %s))", ptr, ival(1), ival(2), order)
 	default:
-		return "0"
+		return "make_int(0)"
 	}
 }
 
