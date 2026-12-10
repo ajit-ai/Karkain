@@ -37,6 +37,10 @@ package cli
 //     in src/compiler/native_value.kark. Reported as
 //     `[ok] kir text: 25644 lines`, `[ok] kir verify: 25644 lines ok`.
 //
+//   - 25659 — CI run 48483857724 (PR #176, nested string transforms): +15,
+//     the nested CALL arm and context threading in native_value.kark.
+//     Reported as `[ok] kir text: 25659 lines`, `[ok] kir verify: 25659 lines ok`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 25644
+const wholeTreeKIRPin = 25659
