@@ -562,8 +562,12 @@ engine for these builtins is post-106 (its parser already accepts `@simd_*`).
 - v1.2.45 package 1: `@atomic_load/store/fetch_add/fetch_sub/exchange/cas`
   are a C23-only surface on both engines, emitting C11 stdatomic calls with
   identical memory-order spelling (default `seq_cst`). Native targets refuse
-  with `error[K145]` naming `atomic`; gate `TestPhaseV1245A_`. No
-  executable concurrent litmus program is claimed yet.- `join_timeout(task, ms)` returns `true` when the task completed within the
+  with `error[K145]` naming `atomic`; gate `TestPhaseV1245A_`.
+- v1.2.50: the first argument of every `@atomic_*` operation is an int naming
+  one of **64 bounded shared cells** (`idx % 64`), and each operation returns
+  an int `Value` (a `store` returns `0`). Programs using atomics therefore
+  compile and execute; executed litmus goldens are gated by `TestPhaseV1250_`.
+- `join_timeout(task, ms)` returns `true` when the task completed within the
   budget and `false` on timeout. A timeout **does not cancel** the task, which
   keeps running and stays joinable; `0` is a non-blocking completion check;
   negative timeouts and non-task handles are rejected safely. Timing uses a
