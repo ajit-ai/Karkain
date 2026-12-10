@@ -486,8 +486,10 @@ func handlePackageCommand(args []string) int {
 		}
 		// v1.3.0 condition 4 slice 1: kcc owns dependency listing. The Go
 		// implementation below stays the --engine go reference path.
+		// v1.2.51: --tree and --outdated are lowered by kcc too, so the flags
+		// are forwarded rather than interpreted here.
 		if cli.EngineFromEnv() == cli.EngineKCC {
-			result := cli.KCCPkgDepsCommand(os.Stdout, projectDir)
+			result := cli.KCCPkgDepsCommandArgs(os.Stdout, projectDir, rest)
 			if result.Message != "" {
 				fmt.Print(result.Message)
 			}
@@ -513,11 +515,20 @@ func handlePackageCommand(args []string) int {
 			}
 		}
 		if treeMode {
+			// v1.2.51: sorted and with real UTF-8 connectors. The previous
+			// map-ordered loop was not byte-stable across runs and its
+			// connectors were mojibake, so no engine could match it.
 			fmt.Printf("%s@%s\n", manifest.Name, manifest.Version)
-			for name, dep := range manifest.Dependencies {
-				connector := "Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ "
-				if name == lastDepKey(manifest.Dependencies) {
-					connector = "Ã¢â€â€Ã¢â€â‚¬Ã¢â€â‚¬ "
+			treeNames := make([]string, 0, len(manifest.Dependencies))
+			for name := range manifest.Dependencies {
+				treeNames = append(treeNames, name)
+			}
+			sort.Strings(treeNames)
+			for i, name := range treeNames {
+				dep := manifest.Dependencies[name]
+				connector := "├── "
+				if i == len(treeNames)-1 {
+					connector = "└── "
 				}
 				fmt.Printf("%s%s %s@%s (%s)\n", connector, name, name, dep.Version, dep.Source)
 			}
@@ -525,7 +536,13 @@ func handlePackageCommand(args []string) int {
 		}
 		if outdatedMode {
 			fmt.Println("Checking for newer versions...")
-			for name, dep := range manifest.Dependencies {
+			outNames := make([]string, 0, len(manifest.Dependencies))
+			for name := range manifest.Dependencies {
+				outNames = append(outNames, name)
+			}
+			sort.Strings(outNames)
+			for _, name := range outNames {
+				dep := manifest.Dependencies[name]
 				if dep.Source != "registry" {
 					continue
 				}

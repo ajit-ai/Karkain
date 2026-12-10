@@ -802,6 +802,12 @@ func emitC11Preamble(state) {
     emitLine(state, "#include <dirent.h>")
     // v1.2.45 package 1: C11 atomics mirror the Go front end's preamble.
     emitLine(state, "#include <stdatomic.h>")
+    emitLine(state, "static inline volatile _Atomic(int)* karkain_atomic_cell(long long idx) {")
+    emitLine(state, "    static _Atomic(int) cells[64];")
+    emitLine(state, "    long long k = idx % 64;")
+    emitLine(state, "    if (k < 0) { k = k + 64; }")
+    emitLine(state, "    return &cells[k];")
+    emitLine(state, "}")
     // v1.2.34 signal control: the generated runtime has its own includes
     // stripped, so signal()/raise() must be declared by the preamble.
     emitLine(state, "#include <signal.h>")
@@ -1250,37 +1256,59 @@ func codegenAtomicOrder(order) {
     return "memory_order_seq_cst"
 }
 
+// v1.2.50: the first argument names a bounded atomic cell (an int Value), not
+// a raw C pointer, matching pkg/codegen/codegen.go. Operations return a Value
+// so a litmus program can print them.
 func emitC11Atomic(state, node) {
     string op = atomicOpName(node)
     Value args = atomicOpArgs(node)
     string ord = codegenAtomicOrder(atomicOpOrder(node))
-    string open = "atomic_" + op + "_explicit((volatile _Atomic(int)*("
-    if (op == "cas") { open = "karkain_atomic_cas((volatile _Atomic(int)*(" }
     if (op != "load" && op != "store" && op != "fetch_add" &&
         op != "fetch_sub" && op != "exchange" && op != "cas") {
-        emit(state, "0")
+        emit(state, "make_int(0)")
         return
     }
-    if (len(args) < 1) { emit(state, "0"); return }
-    emit(state, open)
-    emitC11Expr(state, args[0])
-    emit(state, "))")
+    if (len(args) < 1) { emit(state, "make_int(0)"); return }
     if (op == "load") {
-        emit(state, ", " + ord + ")")
+        emit(state, "make_int(atomic_load_explicit(")
+        emit(state, "karkain_atomic_cell((long long)")
+        emitC11Expr(state, args[0])
+        emit(state, ".intVal), ")
+        emit(state, ord)
+        emit(state, "))")
         return
     }
-    if (len(args) < 2) { emit(state, ", " + ord + ")"); return }
+    if (op == "store") {
+        emit(state, "(atomic_store_explicit(")
+        emit(state, "karkain_atomic_cell((long long)")
+        emitC11Expr(state, args[0])
+        emit(state, ".intVal), (int)(")
+        emitC11Expr(state, args[1])
+        emit(state, ".intVal), ")
+        emit(state, ord)
+        emit(state, "), make_int(0))")
+        return
+    }
+    if (len(args) < 2) { emit(state, "make_int(0)"); return }
+    emit(state, "make_int(")
+    if (op == "cas") {
+        emit(state, "karkain_atomic_cas(")
+    } else {
+        emit(state, "atomic_" + op + "_explicit(")
+    }
+    emit(state, "karkain_atomic_cell((long long)")
+    emitC11Expr(state, args[0])
+    emit(state, ".intVal), (int)(")
+    emitC11Expr(state, args[1])
+    emit(state, ".intVal)")
     if (op == "cas") {
         emit(state, ", (int)(")
-        emitC11Expr(state, args[1])
-        emit(state, "), (int)(")
         if (len(args) > 2) { emitC11Expr(state, args[2]) }
-        emit(state, "), " + ord + ")")
-        return
+        emit(state, ".intVal)")
     }
-    emit(state, ", (int)(")
-    emitC11Expr(state, args[1])
-    emit(state, "), " + ord + ")")
+    emit(state, ", ")
+    emit(state, ord)
+    emit(state, "))")
 }
 
 func emitC11Expr(state, node) {

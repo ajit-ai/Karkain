@@ -74,12 +74,17 @@ func TestPhaseV1245A_C23EmissionMatchesGo(t *testing.T) {
 	cases := []struct {
 		name, expr, want string
 	}{
-		{"load_relaxed", `@atomic_load(p, "relaxed")`, `atomic_load_explicit((volatile _Atomic(int)*(p)), memory_order_relaxed)`},
-		{"store_release", `@atomic_store(p, 7, "release")`, `atomic_store_explicit((volatile _Atomic(int)*(p)), (int)(make_int(7)), memory_order_release)`},
-		{"fetch_add", `@atomic_fetch_add(p, 2, "acq_rel")`, `atomic_fetch_add_explicit((volatile _Atomic(int)*(p)), (int)(make_int(2)), memory_order_acq_rel)`},
-		{"fetch_sub", `@atomic_fetch_sub(p, 3, "seq_cst")`, `atomic_fetch_sub_explicit((volatile _Atomic(int)*(p)), (int)(make_int(3)), memory_order_seq_cst)`},
-		{"exchange_acquire", `@atomic_exchange(p, 4, "acquire")`, `atomic_exchange_explicit((volatile _Atomic(int)*(p)), (int)(make_int(4)), memory_order_acquire)`},
-		{"cas", `@atomic_cas(p, 1, 2, "acq_rel")`, `karkain_atomic_cas((volatile _Atomic(int)*(p)), (int)(make_int(1)), (int)(make_int(2)), memory_order_acq_rel)`},
+		// v1.2.50: the first argument names a bounded atomic cell (an int
+		// Value) and the operations return a Value, so the emitted text is
+		// compilable and the same program can execute. The assertions keep
+		// the original intent: operation and memory order, identical on both
+		// engines.
+		{"load_relaxed", `@atomic_load(p, "relaxed")`, `make_int(atomic_load_explicit(karkain_atomic_cell((long long)p.intVal), memory_order_relaxed))`},
+		{"store_release", `@atomic_store(p, 7, "release")`, `(atomic_store_explicit(karkain_atomic_cell((long long)p.intVal), (int)(make_int(7).intVal), memory_order_release), make_int(0))`},
+		{"fetch_add", `@atomic_fetch_add(p, 2, "acq_rel")`, `make_int(atomic_fetch_add_explicit(karkain_atomic_cell((long long)p.intVal), (int)(make_int(2).intVal), memory_order_acq_rel))`},
+		{"fetch_sub", `@atomic_fetch_sub(p, 3, "seq_cst")`, `make_int(atomic_fetch_sub_explicit(karkain_atomic_cell((long long)p.intVal), (int)(make_int(3).intVal), memory_order_seq_cst))`},
+		{"exchange_acquire", `@atomic_exchange(p, 4, "acquire")`, `make_int(atomic_exchange_explicit(karkain_atomic_cell((long long)p.intVal), (int)(make_int(4).intVal), memory_order_acquire))`},
+		{"cas", `@atomic_cas(p, 1, 2, "acq_rel")`, `make_int(karkain_atomic_cas(karkain_atomic_cell((long long)p.intVal), (int)(make_int(1).intVal), (int)(make_int(2).intVal), memory_order_acq_rel))`},
 	}
 	for _, tc := range cases {
 		tc := tc

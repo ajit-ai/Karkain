@@ -7,11 +7,19 @@ import "io"
 // listing live in src/compiler/main.kark; this Go side only locates kcc and
 // routes, with no second implementation of the package listing.
 func KCCPkgDepsCommand(w io.Writer, projectDir string) CommandResult {
+	return KCCPkgDepsCommandArgs(w, projectDir, nil)
+}
+
+// KCCPkgDepsCommandArgs is the flag-carrying form: v1.2.51 moves --tree and
+// --outdated into the self-hosted engine, so the flags travel to kcc rather
+// than being interpreted by a second Go implementation.
+func KCCPkgDepsCommandArgs(w io.Writer, projectDir string, flags []string) CommandResult {
 	bin, err := kccBinaryPath(w)
 	if err != nil {
 		return CommandResult{ExitCode: ExitEnv, Message: err.Error()}
 	}
-	out, code := runKCC(bin, "pkg-deps", projectDir)
+	args := append([]string{"pkg-deps", projectDir}, flags...)
+	out, code := runKCC(bin, args...)
 	if code != 0 {
 		return CommandResult{ExitCode: ExitFailure, Message: out}
 	}

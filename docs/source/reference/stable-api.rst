@@ -354,8 +354,13 @@ Stable diagnostic expectations
 * ``@atomic_*`` (``load``, ``store``, ``fetch_add``, ``fetch_sub``,
   ``exchange``, ``cas``) is a C23-only surface on both engines since v1.2.45
   package 1. The trailing ordering string is optional (default ``seq_cst``).
-  Native targets refuse with ``error[K145]`` naming ``atomic``; gate
-  ``TestPhaseV1245A_``. Audit: ``docs/audit/V1.2.45-ATOMIC-QUALIFICATION.md``.
+  Since **v1.2.50** the first argument is an int naming one of **64 bounded
+  shared cells** (``idx % 64``) and every operation returns an int ``Value``,
+  so atomic programs compile and run. Native targets refuse with
+  ``error[K145]`` naming ``atomic``; gates ``TestPhaseV1245A_`` and
+  ``TestPhaseV1250_``. Audits:
+  ``docs/audit/V1.2.45-ATOMIC-QUALIFICATION.md``,
+  ``docs/audit/V1.2.50-ATOMIC-LITMUS.md``.
 * Concurrency race model (v1.2.45 package 2): ``join(task)``, channel
   ``send``→``receive``, ``wait_all()`` and actor delivery establish ordering;
   two tasks are unordered merely by being spawned, and unsynchronized shared
