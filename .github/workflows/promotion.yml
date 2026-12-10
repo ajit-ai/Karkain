@@ -36,7 +36,7 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Fast-forward main to origin/develop
+      - name: Merge the green develop commit into main
         env:
           # A repository token with contents:write is sufficient when main
           # allows direct pushes. If branch protection requires a PR, the
@@ -54,11 +54,15 @@ jobs:
             echo "main is already at the green develop commit $dev_sha."
             exit 0
           fi
-          if ! git merge-base --is-ancestor "$main_sha" "$dev_sha"; then
-            echo "::error::develop is not a fast-forward of main; refusing to rewrite history."
+          # main may legitimately contain prior promotion merge commits that
+          # are not on develop, so a strict fast-forward is not the invariant.
+          # Merge instead: no history rewrite, and the merge commit is
+          # attributed to the repository owner.
+          echo "Promoting $dev_sha (green develop) into main (was $main_sha)."
+          git checkout -B main "$main_sha"
+          if ! git merge --no-edit "$dev_sha"; then
+            echo "::error::promotion merge conflict; owner intervention required."
             exit 1
           fi
-          echo "Promoting $dev_sha (green develop) onto main (was $main_sha)."
-          git checkout -B main "$dev_sha"
           git push origin main:main
           echo "main is now at $(git rev-parse main)."

@@ -560,3 +560,5 @@ blocker. See `REL-001-CRASH-INVESTIGATION.md` and checklist §2.2.
 
 | 2026-12-10 | **v1.2.x native string arrays (PR pending).** Added native-only KindStringArray and compile-time str_split over literal input/delimiter: segment table stored as (ptr,len) views in the frame element area, len() and string-element print wired. examples/stdlib_v2_native/string_split.kark executes C-free with exact stdout 2/alpha/beta and empty tool shims; TestPhaseV12StringArray_ PASS 57.402s, emitter-count mutation failed the gate and was restored byte-identically (SHA-256 4CE4347B...784). Full corpus still refused because str_split input is a runtime hex_decode call (K145), pinned by a boundary test. src/compiler changed, so CI must measure the KIR pin; no value predicted locally. |
 
+| 2026-12-10 | **Automatic promotion merge correction (PR pending).** First live promotion run failed because main contained a prior PR merge commit not on develop, so the fast-forward guard refused. Promotion now merges the green develop commit into main with owner attribution and fails loudly on conflict; governance gate updated. |
+

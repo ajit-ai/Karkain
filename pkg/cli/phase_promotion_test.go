@@ -23,7 +23,8 @@ func TestPhasePromotion_WorkflowIsAutomatic(t *testing.T) {
 		"head_branch == 'develop'",
 		"event == 'push'",
 		"git push origin main:main",
-		"merge-base --is-ancestor",
+		"git merge --no-edit \"$dev_sha\"",
+		"no history rewrite",
 		"git config user.name \"Ajit Kumar\"",
 	} {
 		if !strings.Contains(w, want) {
