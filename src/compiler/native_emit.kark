@@ -642,7 +642,16 @@ func natNewEmitter(unused) {
     // needs the same list the linker interned, and threading it through every
     // lowering call would touch far more code than this additive slot. An empty
     // list keeps every main-only program byte-identical.
-    return [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], 0, [], 0, []]
+    // Slot 20: the two rodata OFFSETS of "true"/"false", used by print_bool.
+    // Empty when the program never prints a bool-valued call, so no existing
+    // image moves a byte. Additive by the same rule as slot 19.
+    return [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], 0, [], 0, [], []]
+}
+
+func natStBoolOff(s) { return s[20] }
+func natSetBoolOff(s, trueOff, falseOff) {
+    s[20] = [trueOff, falseOff]
+    return s
 }
 
 func natStGlobalLits(s) { return s[19] }
