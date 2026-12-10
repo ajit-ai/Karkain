@@ -564,3 +564,5 @@ blocker. See `REL-001-CRASH-INVESTIGATION.md` and checklist §2.2.
 
 | 2026-12-10 | **Promotion author correction (PR pending).** Owner chose to keep merge-based history; promotion merge author email corrected from ajit@example.com to the real ajitjava2@gmail.com, with governance gate asserting the exact identity. |
 
+| 2026-12-10 | **P0 mandatory promotion policy (PR pending).** AGENTS contradiction removed; automatic promotion after green post-merge develop CI is the only normal process, with mandatory OpenCode verification and P0 classification on failure. Workflow pins workflow_run.head_sha, merges history-safely, never force-pushes, and fails loudly on conflict. Live state: develop a6c0ee1 green CI #1242 unpromoted; promotion #9 failed on main old fast-forward workflow - P0 blocker. Companion owner bootstrap into main required. |
+
