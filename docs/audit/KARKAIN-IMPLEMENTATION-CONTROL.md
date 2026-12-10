@@ -144,6 +144,21 @@ They are proposed, not started; no existing number was renumbered.
 
 **Continuation decision (2026-11-28):** the owner accepted exactly ten numbered implementation iterations, `v1.2.37`–`v1.2.46`, after which the v1.2.x implementation line ends and the owner-only **v1.3.0 GA** ceremony remains. This is a plan record, not authorization to implement every row at once; the normal one-slice-at-a-time gate rule still applies. PR #75 (the direct `kcc run` Winsock/stdout corrective) was merged into `main` at `b8bf065` before this continuation began.
 
+**Owner numbering decision (2026-12-10, v1.2.47):** the owner assigned the ten remaining **v1.3.0 GA prerequisite** items to increments `v1.2.47`–`v1.2.56`. All ten are v1.3.0 GA work; they stay on the v1.2.x line only because the owner decided active implementation remains there. This supersedes-in-part the 2026-11-28 sentence above ("the v1.2.x implementation line ends"): the line continues through v1.2.56, and there is no eleventh item and no separate v1.3.0 implementation queue. `VERSION` stays `1.2.0` until the authorized release-prep slice. The queue, the GA-condition mapping and the definition of done are in `docs/audit/V1.2.X-REMAINING-WORK-PLAN.md` §3–§6; the mechanical gate `TestPhaseV1247_` asserts the numbering record is present and encoding-clean.
+
+| ID | Item | Status | Evidence / gate |
+|----|------|--------|-----------------|
+| v1.2.47 | Status reconciliation + owner numbering | `implemented, PR pending owner review` | Reconciles stale rows in §4.4/§5.1 and the v1.3.0 checklist against measured PR/CI state; fixes the mojibake in `V1.2.X-REMAINING-WORK-PLAN.md`; gate `TestPhaseV1247_` reads all three authorities and asserts the v1.2.47-v1.2.56 record plus CI wiring |
+| v1.2.48 | Runtime split / full no-C `stdlib_v2` | `proposed` | Native `str_split` over a produced string so `examples/stdlib_v2/main.kark` builds and executes with `gcc`/`clang`/`cl` absent; current WIP on `impl/v12-runtime-split` is unmerged |
+| v1.2.49 | OS stdlib executable gates | `proposed` | `std.time`, `std.random`, `std.log`, `std.system` — no executing both-engine gates yet |
+| v1.2.50 | Atomic litmus goldens | `proposed` | C11 emission is gated; executable litmus programs are not; native refusal preserved |
+| v1.2.51 | PM ownership | `proposed` | `--tree`, `--outdated` and remaining PM commands still Go-owned |
+| v1.2.52 | Native networking platform decision | `proposed` — **owner decision required** | No platform may be claimed before a no-C `std.net` program executes there |
+| v1.2.53 | Self-bootstrap proof | `proposed` — host-capacity blocked | Fast pin-contract half green; full `stage2 == stage3` proof unmet |
+| v1.2.54 | Full QA battery | `proposed` | No single all-green `scripts/qa/run-full-qa.ps1` run exists |
+| v1.2.55 | Version identity + docs flip | `proposed` | Only after all ten GA conditions are green; `VERSION` flip remains owner-authorized |
+| v1.2.56 | Final promotion + owner release ceremony | `proposed` — owner-only | Exact develop commit promoted; tag, release, archives, Pages, post-publish verification |
+
 ### 4.3 Later versions (planned, not baselined)
 
 | ID | Item | Status | Notes |
@@ -172,6 +187,16 @@ authorised increment.
 lowest-numbered open item. In particular D6 is explicitly not promoted below.
 
 ### 5.1 Current recommendation
+
+> **Current state (2026-12-10, supersedes the 2026-12-07 banner below for
+> v1.3.0 GA work):** `main` = `70dc92a`, `develop` = `df6e79e` (2 ahead — PR
+> #182 merged into `develop`; CI #1248 on `df6e79e` still in progress, so
+> promotion is **not** yet verified for that commit). `VERSION` = `1.2.0`; no
+> v1.3.0 tag, release or version flip. The owner numbered the ten remaining
+> **v1.3.0 GA prerequisite** increments `v1.2.47`-`v1.2.56` in §4.4; the next
+> slice is **v1.2.47** (status reconciliation, implemented with this record).
+> Rule 10 still applies: each later slice needs its own baseline, gate, PR,
+> owner review and verified promotion before it is started.
 
 > **Current state (2026-12-07, supersedes the stale paragraphs below for
 > v1.3.0 GA work):** S1 (PR #141), S2-A (#142), S2-B partial (#147), S2-C
@@ -565,4 +590,6 @@ blocker. See `REL-001-CRASH-INVESTIGATION.md` and checklist §2.2.
 | 2026-12-10 | **Promotion author correction (PR pending).** Owner chose to keep merge-based history; promotion merge author email corrected from ajit@example.com to the real ajitjava2@gmail.com, with governance gate asserting the exact identity. |
 
 | 2026-12-10 | **P0 mandatory promotion policy (PR pending).** AGENTS contradiction removed; automatic promotion after green post-merge develop CI is the only normal process, with mandatory OpenCode verification and P0 classification on failure. Workflow pins workflow_run.head_sha, merges history-safely, never force-pushes, and fails loudly on conflict. Live state: develop a6c0ee1 green CI #1242 unpromoted; promotion #9 failed on main old fast-forward workflow - P0 blocker. Companion owner bootstrap into main required. |
+
+| 2026-12-10 | **v1.2.x remaining work plan (PROPOSED, documentation only).** Owner asked for the GA gap list to be recorded as future v1.2.x work. Added docs/audit/V1.2.X-REMAINING-WORK-PLAN.md with working labels, ordering, GA-condition mapping, owner decisions, and definition of done. No increment number invented, no code/gate change, VERSION 1.2.0 unchanged. |
 
