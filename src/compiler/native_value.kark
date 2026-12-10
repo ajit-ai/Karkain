@@ -10139,6 +10139,10 @@ func natNativeStrKind(e, stmts, plan) {
         // call such as base64_decode(base64_encode(x)) is classified as an
         // int expression and refused before emission.
         if (nm == "base64_encode" || nm == "base64_encode_bytes") { return 1 }
+        // The decode arm was missing: base64_decode_bytes(base64_encode_bytes(x))
+        // was classified as a non-string and refused by the codec-argument
+        // validation in natNativeScanDecl before any emission could happen.
+        if (nm == "base64_decode" || nm == "base64_decode_bytes") { return 1 }
         if (nm == "hex_decode" || nm == "hex_decode_bytes") { return 1 }
         if (nm == "ascii_upper_bytes" || nm == "str_trim") { return 1 }
         if (nm == "str_to_upper" || nm == "str_to_lower") { return 1 }
