@@ -134,9 +134,12 @@ func TestPhaseP0_ModuleResolutionReliability(t *testing.T) {
 	for _, engine := range []string{"go", "kcc"} {
 		engine := engine
 		t.Run(engine, func(t *testing.T) {
-			// Native array_contains returns 1/0; C23 prints true/false.
+			// v1.2.48: the native driver now prints a bool-valued call as the
+			// C23 word (true/false), so both engines must emit the SAME golden.
+			// This row previously pinned the native 1/0 divergence; it is
+			// corrected to the stronger parity assertion, not deleted, when
+			// the divergence closed.
 			boolWant := "15\ntrue"
-			if engine == "kcc" { boolWant = "15\n1" }
 			baseEnv := []string{
 				"KARKAIN_KCC=" + kcc,
 				"KARKAIN_KCC_CACHE=0",

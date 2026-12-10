@@ -149,7 +149,7 @@ They are proposed, not started; no existing number was renumbered.
 | ID | Item | Status | Evidence / gate |
 |----|------|--------|-----------------|
 | v1.2.47 | Status reconciliation + owner numbering | `implemented, PR pending owner review` | Reconciles stale rows in §4.4/§5.1 and the v1.3.0 checklist against measured PR/CI state; fixes the mojibake in `V1.2.X-REMAINING-WORK-PLAN.md`; gate `TestPhaseV1247_` reads all three authorities and asserts the v1.2.47-v1.2.56 record plus CI wiring |
-| v1.2.48 | Runtime split / full no-C `stdlib_v2` | `proposed` | Native `str_split` over a produced string so `examples/stdlib_v2/main.kark` builds and executes with `gcc`/`clang`/`cl` absent; current WIP on `impl/v12-runtime-split` is unmerged |
+| v1.2.48 | Runtime split / full no-C `stdlib_v2` | `implemented, gates green locally; PR pending owner review` | Native `str_split` over a codec-produced string local, nested codec calls and C23 bool-word printing. The unmodified `examples/stdlib_v2/main.kark` builds and executes C-free with an empty gcc/go shim log and byte-exact stdout against both C23 engines; five runtime-input boundary cases and two by-name refusals are gated. Evidence `docs/audit/V1.2.48-RUNTIME-SPLIT-BASELINE.md`; gate `TestPhaseV1248_` with a dedicated CI step. KIR pin not predicted locally; CI must re-measure |
 | v1.2.49 | OS stdlib executable gates | `proposed` | `std.time`, `std.random`, `std.log`, `std.system` — no executing both-engine gates yet |
 | v1.2.50 | Atomic litmus goldens | `proposed` | C11 emission is gated; executable litmus programs are not; native refusal preserved |
 | v1.2.51 | PM ownership | `proposed` | `--tree`, `--outdated` and remaining PM commands still Go-owned |

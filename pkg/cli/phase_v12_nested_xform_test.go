@@ -39,15 +39,18 @@ func TestPhaseV12NestedXform_C23ReferenceParity(t *testing.T) {
 	}
 }
 
-func TestPhaseV12NestedXform_FullCorpusBlockerIsNamed(t *testing.T) {
+func TestPhaseV12NestedXform_FullCorpusNowNative(t *testing.T) {
 	cli, kcc := v1244Prepare(t)
 	src := filepath.Join(repoRoot(t), "examples", "stdlib_v2", "main.kark")
+	// v1.2.48 closed the blocker this row used to pin: runtime-input str_split,
+	// nested codec calls and bool printing all lower natively now. The row is
+	// rewritten to assert the stronger state, not deleted.
 	out, code := natNetRun(t, cli, kcc, "kcc", nativeKAMATarget(), src, "", nil)
-	if code == 0 {
-		t.Error("full stdlib_v2 corpus must not be claimed native until str_split is lowered")
+	if code != 0 {
+		t.Fatalf("full stdlib_v2 must build and run natively; exit=%d out=%q", code, out)
 	}
-	if !strings.Contains(out, "str_split") || !strings.Contains(out, "error[K145]") {
-		t.Errorf("blocker is not named precisely: exit=%d out=%q", code, out)
+	if out != stdlibV2Golden {
+		t.Errorf("full corpus golden mismatch:\nwant %q\ngot  %q", stdlibV2Golden, out)
 	}
 }
 

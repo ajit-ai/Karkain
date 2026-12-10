@@ -1339,3 +1339,19 @@ Native KAMA memory foundation (v1.2.x)
      - Stable (bounded)
      - kcc native
      - ``TestPhaseV12StringArray_NativeExecution``
+   * - ``str_split`` over a codec-produced string local on native
+     - Stable (bounded: one-byte literal delimiter)
+     - kcc native
+     - ``TestPhaseV1248_RuntimeInputBoundaries``
+   * - Nested ``base64_decode(base64_encode(...))`` / ``hex_decode`` on native
+     - Stable (bounded)
+     - kcc native
+     - ``TestPhaseV1248_FullNoCStdlibV2``
+   * - Bool ``array_contains`` printing on native
+     - Stable (C23 word parity)
+     - kcc native
+     - ``TestPhaseV1248_FullNoCStdlibV2``
+   * - Full ``stdlib_v2`` build-and-run with no C/Go toolchain in PATH
+     - Stable (bounded)
+     - kcc native
+     - ``TestPhaseV1248_FullNoCStdlibV2``
