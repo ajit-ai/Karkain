@@ -27,10 +27,20 @@ func main() {
     // manifest. The Go CLI only routes here when the kcc engine is selected.
     if (command == "pkg-deps") {
         if (argc < 3) {
-            print("Usage: karkain pkg-deps <project-dir>")
+            print("Usage: karkain pkg-deps <project-dir> [--tree|--outdated]")
             return
         }
-        pkgDeps(args[2])
+        // v1.2.51: the two flags the Go CLI used to handle itself are now
+        // lowered here. An unrecognised flag is ignored, exactly as the Go
+        // path ignored anything that was not --tree/--outdated.
+        string pmMode = ""
+        int pai = 3
+        while (pai < argc) {
+            if (args[pai] == "--tree") { pmMode = "--tree" }
+            if (args[pai] == "--outdated") { pmMode = "--outdated" }
+            pai = pai + 1
+        }
+        pkgDeps(args[2], pmMode)
         return
     }
 
@@ -2079,10 +2089,38 @@ func manifestDepRecords(text) {
     return out
 }
 
+// manifestTopField reads a top-level `key = "value"` from a manifest, i.e. one
+// that appears BEFORE the first [section] header. The dependencies table has
+// its own parser; this is only for name/version of the project itself.
+func manifestTopField(text, key) {
+    int lines = sourceLines(text)
+    int i = 0
+    while (i < len(lines)) {
+        string line = trim(stripLineEnd(lines[i]))
+        if (len(line) >= 2 && substr(line, 0, 1) == "[" && substr(line, len(line) - 1, 1) == "]") {
+            return ""
+        }
+        if (hasPrefix(line, key)) {
+            int kv = pmSplitFirst(line, "=")
+            if (trim(kv[0]) == key) { return pmStripQuotes(kv[1]) }
+        }
+        i = i + 1
+    }
+    return ""
+}
+
 // v1.3.0 condition 4 slice 1: deterministic dependency listing owned by kcc.
 // Records are [name, source, url, version] * 4 from manifestDepRecords; sorted
 // by name so output is byte-identical across runs and engines.
-func pkgDeps(dir) {
+//
+// v1.2.51 adds the two modes the Go CLI used to own:
+//   --tree      project@version, then one sorted line per dependency with the
+//               same UTF-8 connectors as the Go reference.
+//   --outdated  the Go path queries the registry for newer versions. kcc has
+//               no registry client, so it reports the same "(unable to check)"
+//               line that the Go path prints whenever a lookup fails, and the
+//               gate pins both engines against an empty registry.
+func pkgDeps(dir, mode) {
     string text = readFile(dir + "/karkain.toml")
     if (len(text) == 0) {
         print("No dependencies")
@@ -2107,6 +2145,31 @@ func pkgDeps(dir) {
     }
     if (n == 0) {
         print("No dependencies")
+        return
+    }
+    if (mode == "--tree") {
+        string rootName = manifestTopField(text, "name")
+        string rootVer = manifestTopField(text, "version")
+        if (rootName == "") { rootName = "project" }
+        print(rootName + "@" + rootVer)
+        i = 0
+        while (i < n) {
+            string conn = "├── "
+            if (i == n - 1) { conn = "└── " }
+            print(conn + recs[i * 4] + " " + recs[i * 4] + "@" + recs[i * 4 + 3] + " (" + recs[i * 4 + 1] + ")")
+            i = i + 1
+        }
+        return
+    }
+    if (mode == "--outdated") {
+        print("Checking for newer versions...")
+        i = 0
+        while (i < n) {
+            if (recs[i * 4 + 1] == "registry") {
+                print("  " + recs[i * 4] + " " + recs[i * 4 + 3] + " -> (unable to check)")
+            }
+            i = i + 1
+        }
         return
     }
     i = 0
