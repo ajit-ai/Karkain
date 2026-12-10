@@ -39,15 +39,17 @@ func TestPhaseV12StringArray_C23ReferenceParity(t *testing.T) {
 	}
 }
 
-func TestPhaseV12StringArray_FullCorpusBlockerIsNamed(t *testing.T) {
+func TestPhaseV12StringArray_FullCorpusNowNative(t *testing.T) {
 	cli, kcc := v1244Prepare(t)
 	src := filepath.Join(repoRoot(t), "examples", "stdlib_v2", "main.kark")
+	// v1.2.48 closed the "non-literal split input" blocker this row pinned.
+	// Rewritten to assert full-corpus native execution, not deleted.
 	out, code := natNetRun(t, cli, kcc, "kcc", nativeKAMATarget(), src, "", nil)
-	if code == 0 {
-		t.Error("full stdlib_v2 corpus must not be claimed native until non-literal split input is lowered")
+	if code != 0 {
+		t.Fatalf("full stdlib_v2 must build and run natively; exit=%d out=%q", code, out)
 	}
-	if !strings.Contains(out, "str_split") || !strings.Contains(out, "error[K145]") {
-		t.Errorf("blocker is not named precisely: exit=%d out=%q", code, out)
+	if out != stdlibV2Golden {
+		t.Errorf("full corpus golden mismatch:\nwant %q\ngot  %q", stdlibV2Golden, out)
 	}
 }
 

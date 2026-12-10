@@ -139,7 +139,10 @@ func TestPhaseV126_RefusalsAreByName(t *testing.T) {
 		{"two_args", "func main() { print(sha256_hex(\"a\", \"b\")) }\n", "sha256_hex"},
 		{"int_arg", "func main() { let n = 5 print(sha256_hex(n)) }\n", "requires a string argument"},
 		{"return_string", "func main() { return sha256_hex(\"x\") }\n", "`return` of a string"},
-		{"nested_codec_arg", "func main() { print(sha256_hex(hex_decode_bytes(\"616263\"))) }\n", "requires a string argument"},
+		// v1.2.48: nested codec arguments now lower, so this row was
+		// REPLACED (not deleted) by a boundary that still refuses by name:
+		// a string returned by a user function is not a provable codec arg.
+		{"user_fn_arg", "func f() { return \"x\" }\nfunc main() { print(sha256_hex(f())) }\n", "requires a string argument"},
 	}
 	for _, c := range cases {
 		c := c
