@@ -566,3 +566,5 @@ blocker. See `REL-001-CRASH-INVESTIGATION.md` and checklist §2.2.
 
 | 2026-12-10 | **P0 mandatory promotion policy (PR pending).** AGENTS contradiction removed; automatic promotion after green post-merge develop CI is the only normal process, with mandatory OpenCode verification and P0 classification on failure. Workflow pins workflow_run.head_sha, merges history-safely, never force-pushes, and fails loudly on conflict. Live state: develop a6c0ee1 green CI #1242 unpromoted; promotion #9 failed on main old fast-forward workflow - P0 blocker. Companion owner bootstrap into main required. |
 
+| 2026-12-10 | **v1.2.x remaining work plan (PROPOSED, documentation only).** Owner asked for the GA gap list to be recorded as future v1.2.x work. Added docs/audit/V1.2.X-REMAINING-WORK-PLAN.md with working labels, ordering, GA-condition mapping, owner decisions, and definition of done. No increment number invented, no code/gate change, VERSION 1.2.0 unchanged. |
+
