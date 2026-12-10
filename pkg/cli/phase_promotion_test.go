@@ -26,6 +26,7 @@ func TestPhasePromotion_WorkflowIsAutomatic(t *testing.T) {
 		"git merge --no-edit \"$dev_sha\"",
 		"no history rewrite",
 		"git config user.name \"Ajit Kumar\"",
+		"git config user.email \"ajitjava2@gmail.com\"",
 	} {
 		if !strings.Contains(w, want) {
 			t.Errorf("promotion workflow is missing %q", want)
