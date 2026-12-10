@@ -57,6 +57,21 @@ func natKindStringArray() { return 6 }
 // The native string-array subset accepts literals only, so the count is
 // exact and the frame area can be sized without a runtime allocator.
 // Compile-time segment table for a literal split: flat [start, length, ...].
+// Upper bound on segments when the input is produced at run time: a
+// hex_decode(literal) yields len(literal)/2 bytes, so at most that many
+// delimiters plus one segment. The frame area is sized from this bound.
+func natStrSplitMaxSegments(arg) {
+    if (nodeType(arg) == NODE_STRING_LIT()) { return 1 }
+    if (nodeType(arg) == NODE_CALL()) {
+        if (callFunc(arg) == "hex_decode") {
+            Value ha = callArgs(arg)
+            if (len(ha) == 1 && nodeType(ha[0]) == NODE_STRING_LIT()) {
+                return len(stringLitVal(ha[0])) / 2 + 1
+            }
+        }
+    }
+    return 0
+}
 func natStrSplitSegments(s, d) {
     Value out = []
     int dl = len(d)
@@ -4062,7 +4077,9 @@ func natNativePlanFor(params, stmts, tbl) {
         if (callFunc(v) == "str_split") {
             k = natKindStringArray()
             Value sa = callArgs(v)
-            ne = 2 * natStrSplitCount(stringLitVal(sa[0]), stringLitVal(sa[1]))
+            int maxSeg = natStrSplitMaxSegments(sa[0])
+            if (nodeType(sa[0]) == NODE_STRING_LIT()) { maxSeg = natStrSplitCount(stringLitVal(sa[0]), stringLitVal(sa[1])) }
+            ne = 2 * maxSeg
         }
     }
   plan = appendArray(plan, next)
