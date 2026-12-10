@@ -1355,3 +1355,15 @@ Native KAMA memory foundation (v1.2.x)
      - Stable (bounded)
      - kcc native
      - ``TestPhaseV1248_FullNoCStdlibV2``
+   * - ``std.time`` pure duration formatting
+     - Stable (bounded; shell-backed clock functions excluded)
+     - Go + kcc C23
+     - ``TestPhaseV1249_OSStdlibBothEngines``
+   * - ``std.random`` pure seeded values
+     - Stable (bounded; no persistent seed state)
+     - Go + kcc C23
+     - ``TestPhaseV1249_SeededDeterminism``
+   * - ``std.log`` / ``std.system`` deterministic surfaces
+     - Stable (bounded; host-dependent APIs excluded)
+     - Go + kcc C23
+     - ``TestPhaseV1249_OSStdlibBothEngines``

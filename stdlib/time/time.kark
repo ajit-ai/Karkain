@@ -1,4 +1,20 @@
 // Karkain Standard Library - Time Module
+//
+// The shell-backed functions below are host-dependent. These two PURE helpers
+// format a caller-supplied duration with integer arithmetic only, so they are
+// deterministic on every engine and every host; v1.2.49 gates this surface.
+
+string time_pad2(int v) {
+    if (v < 10) { return "0" + str(v) }
+    return str(v)
+}
+
+string time_duration(int totalSeconds) {
+    int s = totalSeconds % 60
+    int m = (totalSeconds % 3600) / 60
+    int h = totalSeconds / 3600
+    return time_pad2(h) + ":" + time_pad2(m) + ":" + time_pad2(s)
+}
 
 string time_now() {
     return system("powershell -c [DateTimeOffset]::Now.ToUnixTimeSeconds()")

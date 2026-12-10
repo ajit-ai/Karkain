@@ -454,18 +454,23 @@ not claim a gate.
      - ``TestPhaseV1234_OsctlBothEngines``; importing it **alone** fails on
        both engines because ``env_get_or`` needs ``std.env`` first
    * - ``std.time``
-     - UNVERIFIED
-     - PowerShell-backed and nondeterministic; no executing gate
+     - VERIFIED (pure surface)
+     - ``TestPhaseV1249_OSStdlibBothEngines`` gates ``time_duration`` /
+       ``time_pad2`` on both engines; shell-backed clock functions remain
+       host-dependent boundaries
    * - ``std.random``
-     - UNVERIFIED
-     - ``random_shuffle`` is a no-op and ``random_seed`` ignores its argument
+     - VERIFIED (pure surface)
+     - ``TestPhaseV1249_SeededDeterminism`` gates ``random_seeded(seed,n)``
+       on both engines; ``random_seed`` (no persistent state) and
+       ``random_shuffle`` (identity) remain named defects
    * - ``std.log``
-     - UNVERIFIED
-     - depends on shell-backed ``std.time``; no executing gate
+     - VERIFIED (pure surface)
+     - ``TestPhaseV1249_OSStdlibBothEngines`` gates ``log_format`` and the
+       four level writers; ``log_with_time`` remains host-dependent
    * - ``std.system``
-     - UNVERIFIED
-     - import resolves, but APIs are not gated and the source declares
-       ``import "libc"``
+     - VERIFIED (pure surface)
+     - ``TestPhaseV1249_OSStdlibBothEngines`` gates ``get_args()`` on both
+       engines; shell/host-dependent APIs remain named boundaries
    * - ``std.gpu``
      - SOURCE ONLY
      - not importable on either engine; no runtime backing

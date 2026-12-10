@@ -1,4 +1,17 @@
 // Karkain Standard Library - Random Module
+//
+// The shell-backed functions below are host-dependent (and therefore not
+// usable in a deterministic both-engine gate). The language has no module-level
+// mutable state, so `random_seed(s)` cannot persist a generator state. The
+// PURE seeded helper below gives reproducible values without global state;
+// this is the deterministic surface v1.2.49 gates.
+
+int random_seeded(int seed, int n) {
+    if (n <= 0) { return 0 }
+    int x = (seed * 1103515245 + 12345) % 2147483647
+    if (x < 0) { x = 0 - x }
+    return x % n
+}
 
 int random_int_range(int min, int max) {
     string r = system("powershell -c Get-Random -Minimum " + str(min) + " -Maximum " + str(max + 1))
