@@ -46,6 +46,13 @@ package cli
 //     src/compiler/native_value.kark. Reported as
 //     `[ok] kir text: 25759 lines`, `[ok] kir verify: 25759 lines ok`.
 //
+//   - 25938 — CI run 48551473946 (PR #184, v1.2.48 runtime split): +179,
+//     runtime-input str_split, nested codec dispatch, bool-word printing,
+//     codecTemp context threading and the base64_decode classification arm in
+//     src/compiler/native_value.kark and native_emit.kark. Reported by the
+//     failed pin assertion as `[ok] kir text: 25938 lines` and
+//     `[ok] kir verify: 25938 lines ok`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 25759
+const wholeTreeKIRPin = 25938
