@@ -7,7 +7,7 @@ PR-only promotion workflow.
 ## Rule
 Ajit Kumar merges feature PRs into `develop`. When the `CI/CD` run for that
 `develop` commit completes successfully, `.github/workflows/promotion.yml`
-fast-forwards `main` to the identical commit. Promotion creates **no new
+merges the green `develop` commit into `main`. Promotion creates **no new
 commit, tag, release or version change**. It never runs on a red CI, on a
 feature PR, or on a `main` push.
 
@@ -33,3 +33,11 @@ command and governance text; CI step wired in both required jobs.
 Created: `.github/workflows/promotion.yml`,
 `pkg/cli/phase_promotion_test.go`, this baseline. Modified: `AGENTS.md`,
 `.github/workflows/ci.yml`, `docs/audit/KARKAIN-IMPLEMENTATION-CONTROL.md`.
+
+## Correction after first live run (2026-12-10)
+
+Run #5 of `Automatic Promotion` failed because `main` contained the PR #175
+merge commit, which is not an ancestor of `develop`; the strict fast-forward
+guard refused. Promotion now performs `git merge --no-edit <develop>` on
+`main` and pushes the result, with the merge commit attributed to Ajit Kumar.
+No history is rewritten and no source is dropped.

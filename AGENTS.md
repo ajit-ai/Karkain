@@ -41,7 +41,7 @@ change, and documentation change.
 - **Automatic promotion is the rule (supersedes the former manual/PR-only
   rule).** Ajit Kumar merges feature PRs into `develop`; when the `CI/CD` run
   for that `develop` commit succeeds, `.github/workflows/promotion.yml`
-  fast-forwards `main` to the identical commit automatically. No new commit,
+  merges the green `develop` commit into `main` automatically. No source change,
   tag, release or version change is created by promotion. OpenCode does not
   create a promotion PR or merge anything by hand. The dated paragraphs below
   describing owner-controlled manual promotion are historical and retained
