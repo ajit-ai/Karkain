@@ -52,23 +52,31 @@
     },
     {
       "module": "std.time",
-      "status": "UNVERIFIED",
-      "note": "Import resolves on both engines, but functions shell out to PowerShell and are nondeterministic; no executing gate checks the documented surface."
+      "status": "VERIFIED",
+      "gate_file": "pkg/cli/phase_v1249_os_gates_test.go",
+      "gate_pattern": "TestPhaseV1249_OSStdlibBothEngines",
+      "note": "v1.2.49 gates the pure deterministic time_duration/time_pad2 surface on both engines. Host-dependent PowerShell-backed functions (time_now, time_format, time_today, time_sleep, time_measure) remain named boundaries; CI's Test job is ubuntu-latest where PowerShell is absent."
     },
     {
       "module": "std.random",
-      "status": "UNVERIFIED",
-      "note": "Import resolves, but random_shuffle returns its input unchanged and random_seed ignores its argument (functional no-ops in source); no executing gate."
+      "status": "VERIFIED",
+      "gate_file": "pkg/cli/phase_v1249_os_gates_test.go",
+      "gate_pattern": "TestPhaseV1249_OSStdlibBothEngines",
+      "note": "v1.2.49 adds and gates the PURE random_seeded(seed,n) helper: same seed repeats, different seeds differ, n=0 returns 0, identical on both engines. The language has no module-level mutable state, so random_seed(s) cannot persist a generator state; it and the shell-backed random_int_range/random_float_01/random_choice remain named boundaries. random_shuffle is still an identity function (documented defect, not claimed)."
     },
     {
       "module": "std.log",
-      "status": "UNVERIFIED",
-      "note": "Import resolves, but the module depends on shell-backed std.time; no executing gate."
+      "status": "VERIFIED",
+      "gate_file": "pkg/cli/phase_v1249_os_gates_test.go",
+      "gate_pattern": "TestPhaseV1249_OSStdlibBothEngines",
+      "note": "log_format plus log_info/log_warn/log_error/log_debug execute with exact bytes on both engines. log_with_time remains host-dependent through std.time.time_now and is not claimed."
     },
     {
       "module": "std.system",
-      "status": "UNVERIFIED",
-      "note": "Import resolves, but the module declares import \"libc\" and no executing gate checks its documented APIs."
+      "status": "VERIFIED",
+      "gate_file": "pkg/cli/phase_v1249_os_gates_test.go",
+      "gate_pattern": "TestPhaseV1249_OSStdlibBothEngines",
+      "note": "get_args() (empty) executes on both engines with an exact golden. Shell/host-dependent APIs (get_env, set_env, platform_name, current_dir, file predicates, filesystem mutations, temp_dir, sleep) remain named boundaries; no C-interop claim is made."
     },
     {
       "module": "std.gpu",
