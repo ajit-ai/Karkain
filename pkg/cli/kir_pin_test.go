@@ -53,6 +53,11 @@ package cli
 //     failed pin assertion as `[ok] kir text: 25938 lines` and
 //     `[ok] kir verify: 25938 lines ok`.
 //
+//   - 25960 — CI run 48585199985 (PR #186, v1.2.50 atomic litmus): +22,
+//     the atomic cell accessor and the Value-returning emission in
+//     src/compiler/codegen.kark. Reported by the failed pin assertion as
+//     `[ok] kir text: 25960 lines` and `[ok] kir verify: 25960 lines ok`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 25938
+const wholeTreeKIRPin = 25960
