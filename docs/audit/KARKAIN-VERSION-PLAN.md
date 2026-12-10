@@ -450,6 +450,17 @@ any of them. They gate native/PM work, so they open 1.3.0 as increment 155.
   **154+ are proposals** — a number is assigned only when an increment is
   scheduled, and renumbering is allowed only before its baseline note is
   written.
+* **Owner numbering decision (2026-12-10, v1.2.47):** the ten remaining
+  **v1.3.0 GA prerequisite** increments are `v1.2.47`–`v1.2.56`: v1.2.47
+  status reconciliation, v1.2.48 runtime split, v1.2.49 OS gates, v1.2.50
+  atomic litmus, v1.2.51 PM ownership, v1.2.52 net decision, v1.2.53
+  self-bootstrap proof, v1.2.54 QA battery, v1.2.55 release prep, v1.2.56 GA
+  closeout. They carry v1.2.x numbers because active implementation stays on
+  that line; all ten are GA work, and no post-v1.2.56 language increment is
+  authorized. This does not
+  change `VERSION` (still `1.2.0`) and does not open v1.3.0. The queue and the
+  GA-condition mapping are in `docs/audit/V1.2.X-REMAINING-WORK-PLAN.md` §3;
+  status is in `KARKAIN-IMPLEMENTATION-CONTROL.md` §4.4. 181–184 stay reserved.
 * Ride-along, unnumbered housekeeping (the L-0/L-6 rule): doc and bucket drift
   fixes, `AGENTS.md` records, the `std.generics` documentation gap, the
   `std.db` documented-vs-real function-count mismatch, and the promote-or-cut
