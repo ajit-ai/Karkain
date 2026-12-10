@@ -1331,3 +1331,11 @@ Native KAMA memory foundation (v1.2.x)
      - Stable (bounded)
      - kcc native
      - ``TestPhaseV12StdlibV2_NativeCollections``
+   * - Nested ``str_trim`` / ``str_to_upper`` on native
+     - Stable (bounded)
+     - kcc native
+     - ``TestPhaseV12NestedXform_NativeExecution``
+   * - ``str_split`` with literal input on native
+     - Stable (bounded)
+     - kcc native
+     - ``TestPhaseV12StringArray_NativeExecution``

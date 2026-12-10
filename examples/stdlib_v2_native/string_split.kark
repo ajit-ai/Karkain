@@ -1,0 +1,16 @@
+// Status: Runnable
+// Engine: self-hosted kcc, C-free native target (also C23 on both engines)
+// Category: stdlib_v2 / native string arrays
+//
+// str_split with literal input and delimiter lowers to a native string array:
+// the header is (base, count) and each element is a (ptr, len) view into the
+// interned literal. No C compiler, generated C, C runtime or Go runtime.
+
+import std.string
+
+func main() {
+    string[] parts = str_split("alpha-beta", "-")
+    print(len(parts))
+    print(parts[0])
+    print(parts[1])
+}

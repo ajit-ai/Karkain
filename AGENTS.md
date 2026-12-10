@@ -38,14 +38,31 @@ change, and documentation change.
 ### Owner responsibilities
 - Only the repository owner reviews and merges the feature PR into `develop`.
 - `main` is the production branch. OpenCode never pushes to `main` directly.
-- **Automatic promotion is the rule (supersedes the former manual/PR-only
-  rule).** Ajit Kumar merges feature PRs into `develop`; when the `CI/CD` run
-  for that `develop` commit succeeds, `.github/workflows/promotion.yml`
-  fast-forwards `main` to the identical commit automatically. No new commit,
-  tag, release or version change is created by promotion. OpenCode does not
-  create a promotion PR or merge anything by hand. The dated paragraphs below
-  describing owner-controlled manual promotion are historical and retained
-  for audit continuity; they are superseded by this rule.
+- **Automatic promotion is the only normal promotion process.** Ajit Kumar
+  merges feature PRs into `develop`; when the `CI/CD` push run for THAT exact
+  commit succeeds, `.github/workflows/promotion.yml` merges that commit into
+  `main` with a history-preserving merge commit attributed to the owner. No
+  force-push, reset, history rewrite, separate promotion PR, source change,
+  tag, release or version change is part of normal promotion. The dated
+  paragraphs below describing owner-controlled manual promotion are historical
+  and superseded by this rule.
+
+### Mandatory OpenCode post-merge promotion verification
+After the owner merges a feature PR into `develop`, OpenCode MUST:
+1. Wait for the `CI/CD` push run on that exact develop commit and confirm it
+   completed with `conclusion == success`.
+2. Confirm the `Automatic Promotion` workflow ran for that same commit and
+   completed with `conclusion == success`.
+3. Confirm `main` contains that promoted commit (the promotion merge commit's
+   second parent is the develop commit).
+4. Record both branch SHAs (`develop` and `main`) and the promotion workflow
+   run URL in the increment's evidence/audit record.
+5. If promotion is missing or failed, classify it as a **P0 repository
+   workflow blocker**. Do not silently defer it and do not claim the task's
+   delivery is complete until promotion is verified.
+6. At the beginning of every new task, check for any successful develop CI
+   commit that is not yet contained in `main`; report and resolve it before
+   starting new implementation work.
 
 ### Version and release protection
 OpenCode must not independently change `VERSION`, create or move tags, publish
@@ -84,8 +101,9 @@ executed by **increment** — an increment *is* a phase. The two levels are:
 
 1. **Per increment (every time):** code + gate + audit note + this file's
    record → commit to a **feature branch** → push → PR to `develop` →
-   owner merges into `develop`. Promotion to `main` is a separate,
-   owner-controlled manual PR; no automation creates it.
+   owner merges into `develop`. Promotion to `main` is automatic after the
+   post-merge `CI/CD` push run on that exact develop commit succeeds; no
+   separate promotion PR is created in the normal flow.
    The two `ci.yml` push events (`develop`, then `main`) trigger the full
    CI matrix and the GitHub Pages deploy (`docs.yml`, push to `main`).
    No long-lived version branch, ever — `main` stays shippable at all times.
@@ -5065,3 +5083,7 @@ Also completed: **v1.2.x native stdlib_v2 foundation** (verdict PARTIAL - feasib
 
 
 Also recorded: **automatic develop-to-main promotion rule** (owner instruction 2026-12-09; evidence docs/audit/AUTO-PROMOTION-RULE.md). Ajit Kumar merges into develop; a successful CI/CD run on that develop commit now fast-forwards main automatically via .github/workflows/promotion.yml, with no new commit/tag/release and a hard non-fast-forward guard. The former manual/PR-only rule is superseded; dated text remains for audit continuity. Gate TestPhasePromotion_ wired in both CI jobs. No version or release change.
+
+Also completed: **v1.2.x nested string transforms** (verdict IMPLEMENTED locally, PR pending; evidence docs/audit/V1.2-NESTED-STRING-XFORM-BASELINE.md). str_to_upper(str_trim(x)) now lowers on the C-free native target with exact C23 parity and empty tool shims; TestPhaseV12NestedXform_ PASS 53.164s, mutation disabling the nested CALL arm reproduced the original compiler crash and was restored byte-identically. Full stdlib_v2 corpus remains refused by str_split (K145), pinned by a boundary test. CI must measure the KIR pin; VERSION 1.2.0, no tag/release.
+
+Also completed: **v1.2.x native string arrays from str_split** (verdict PARTIAL - literal-input subset; evidence docs/audit/V1.2-NATIVE-STRING-ARRAY-BASELINE.md). Native-only KindStringArray plus compile-time segment table gives exact C-free execution of string_split.kark with empty tool shims and C23 parity; TestPhaseV12StringArray_ PASS 57.402s, emitter-count mutation failed and was restored byte-identically. Full stdlib_v2 still refused because str_split input is a runtime hex_decode call; pinned by a boundary test. CI must measure the KIR pin; VERSION 1.2.0, no tag/release.

@@ -50,6 +50,48 @@ func natKindFloat()  { return 2 }   // KindFloat
 func natKindArray()  { return 3 }   // KindArray
 func natKindStruct() { return 4 }   // KindStruct
 func natKindMap()    { return 5 }   // KindMap
+// Native-only extension: an array of (ptr,len) string pairs. The oracle has
+// no such kind; it is local to this C-free lowering.
+func natKindStringArray() { return 6 }
+// Compile-time split count for a literal string and literal delimiter.
+// The native string-array subset accepts literals only, so the count is
+// exact and the frame area can be sized without a runtime allocator.
+// Compile-time segment table for a literal split: flat [start, length, ...].
+func natStrSplitSegments(s, d) {
+    Value out = []
+    int dl = len(d)
+    int start = 0
+    int i = 0
+    while (i <= len(s) - dl) {
+        if (substr(s, i, dl) == d) {
+            out = appendArray(out, start)
+            out = appendArray(out, i - start)
+            start = i + dl
+            i = i + dl
+        } else {
+            i = i + 1
+        }
+    }
+    out = appendArray(out, start)
+    out = appendArray(out, len(s) - start)
+    return out
+}
+func natStrSplitCount(s, d) {
+    int n = len(s)
+    int dl = len(d)
+    if (dl < 1) { return 1 }
+    int count = 1
+    int i = 0
+    while (i <= n - dl) {
+        if (substr(s, i, dl) == d) {
+            count = count + 1
+            i = i + dl
+        } else {
+            i = i + 1
+        }
+    }
+    return count
+}
 
 // natKindUnits returns the 8-byte frame/call slots a kind occupies.
 //
@@ -63,6 +105,7 @@ func natKindMap()    { return 5 }   // KindMap
 func natKindUnits(kind) {
     if (kind == natKindString()) { return 2 }
     if (kind == natKindArray()) { return 2 }
+    if (kind == natKindStringArray()) { return 2 }
     return 1
 }
 
@@ -71,6 +114,7 @@ func natKindName(kind) {
     if (kind == natKindString()) { return "string" }
     if (kind == natKindFloat()) { return "float" }
     if (kind == natKindArray()) { return "array" }
+    if (kind == natKindStringArray()) { return "string array" }
     if (kind == natKindStruct()) { return "struct" }
     if (kind == natKindMap()) { return "map" }
     return "int"
@@ -4015,6 +4059,11 @@ func natNativePlanFor(params, stmts, tbl) {
         if (callFunc(v) == "base64_encode_bytes") { k = natKindString() }
         if (callFunc(v) == "base64_decode_bytes") { k = natKindString() }
         if (callFunc(v) == "sha256_hex") { k = natKindString() }
+        if (callFunc(v) == "str_split") {
+            k = natKindStringArray()
+            Value sa = callArgs(v)
+            ne = 2 * natStrSplitCount(stringLitVal(sa[0]), stringLitVal(sa[1]))
+        }
     }
   plan = appendArray(plan, next)
   plan = appendArray(plan, k)
@@ -4024,6 +4073,7 @@ func natNativePlanFor(params, stmts, tbl) {
   next = next + 8
   if (natKindUnits(k) == 2) { next = next + 8 }
   if (k == natKindArray()) { next = next + 8 * ne }
+  if (k == natKindStringArray()) { next = next + 8 * ne }
   if (k == natKindStruct()) { next = next + 8 * ne }
   }
   if (nodeType(n) == NODE_IF()) {
@@ -4472,6 +4522,14 @@ if (k == NODE_PRINT()) {
 // slice is scoped to calls, not to a general expression driver.
 func natNativeScanDecl(n, plan, tbl, fns, isMain) {
     int v = natNativeDeclValue(n)
+    if (nodeType(v) == NODE_CALL() && callFunc(v) == "str_split") {
+        Value sa = callArgs(v)
+        if (len(sa) != 2) { return natNativeRefuse("str_split() takes 2 arguments", natNativeDeclLine(n)) }
+        if (nodeType(sa[0]) != NODE_STRING_LIT() || nodeType(sa[1]) != NODE_STRING_LIT()) {
+            return natNativeRefuse("str_split() requires two string literals on the native target", natNativeDeclLine(n))
+        }
+        return ""
+    }
     // v1.2.3: a string byte index is valid in a called function too, so it is
     // checked BEFORE the main/callee split. Other declarations keep their
     // historical asymmetry unchanged.
@@ -5697,7 +5755,7 @@ func natNativeScanLen(call, stmts, plan, line) {
     // are (ptr, len), so its length is at exactly the offset an array's COUNT is, and
     // the same single load returns both. Refusing it would have been an arbitrary
     // restriction rather than a real boundary.
-    if (k != natKindArray() && k != natKindString()) {
+    if (k != natKindArray() && k != natKindString() && k != natKindStringArray()) {
         return natNativeRefuse("len() requires an array or string, but `" +
             identName(args[0]) + "` is not one (its kind is " + natKindName(k) + ")",
             line)
@@ -6382,6 +6440,12 @@ if (t == NODE_BINARY()) {
     return natNativeScanIntExpr(expr, plan, line, fns, 0)
 }
   if (t == NODE_UNARY()) { return natNativeScanIntExpr(expr, plan, line, fns, 0) }
+  if (t == NODE_INDEX()) {
+      int so = natNativeSlotIndex(plan, identName(indexLeft(expr)))
+      if (so >= 0 && natNativeSlotKind(plan, so) == natKindStringArray()) {
+          return natNativeScanIntExpr(indexExpr(expr), plan, line, fns, 0)
+      }
+  }
   // NAT-IDX: an index is an ordinary integer expression, validated by the
   // SHARED walker validator. It used to have its own validator here, which
   // required a LITERAL index -- the very limitation this increment removes --
@@ -7103,7 +7167,7 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
     // v1.2.3: the int-expression context bundled as one value for the string
     // value emitter, because a byte index's index is an ordinary int expression
     // evaluated by the same walker the int path uses.
-    Value ictx = [fns, binTemp, extrasBase, frame, rctx]
+    Value ictx = [fns, binTemp, extrasBase, frame, rctx, strTemp, codecTemp]
     // sidx walks the LITERALS' offset list in lockstep with the literals the
     // program binds. Lockstep is what makes a literal's recorded offset agree
     // with the list the linker interns; recomputing an offset from the
@@ -7171,10 +7235,12 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                      // wrappers passed garbage instead of their parameter.
                      s = natEmitIntCall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx)
                      s = natStoreStack(s, natRegRAX(), natNativeSlotOff(plan, idx))
+                 } else if (callFunc(v) == "str_split") {
+                     s = natEmitStrSplitDecl(s, v, natNativeSlotOff(plan, idx), roffs)
                  } else if (callFunc(v) == "trim") {
                      s = natEmitTrimCall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx, stmts, roffs, tbl, site, strTemp, codecTemp)
                 } else if (callFunc(v) == "ascii_upper_bytes") {
-                    s = natEmitAsciiUpperCall(s, v, stmts, plan, roffs, tbl)
+                    s = natEmitAsciiUpperCall(s, v, stmts, plan, roffs, tbl, ictx)
                 } else if (callFunc(v) == "hex_decode_bytes") {
                     s = natEmitHexDecodeCall(s, v, plan, fns, binTemp, extrasBase, frame, rctx, stmts, roffs, tbl, codecTemp)
                 } else if (callFunc(v) == "base64_encode_bytes") {
@@ -7188,7 +7254,7 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                  }
                  // KAMA returned ONE int unit and already stored it; the
                  // (ptr,len) pair below belongs only to string-returning calls.
-                 if (natKAMAName(callFunc(v)) == 0 && natCollName(callFunc(v)) == 0 && natNativeFuncIndex(fns, callFunc(v)) < 0) {
+                 if (natKAMAName(callFunc(v)) == 0 && natCollName(callFunc(v)) == 0 && callFunc(v) != "str_split" && natNativeFuncIndex(fns, callFunc(v)) < 0) {
                      s = natStoreStack(s, natRegRDI(), natNativeSlotOff(plan, idx))
                      s = natStoreStack(s, natRegRSI(), natNativeSlotOff(plan, idx) + 8)
                      site = site + 1
@@ -7370,9 +7436,19 @@ stmts, plan, roffs, tbl, ictx)
                     sidx = sidx + 1
                 } else {
                     if (nodeType(pv) == NODE_INDEX()) {
-                        // v1.2.3: a string byte index yields a one-byte STRING
-                        // view; an array index keeps the integer path byte for byte.
-                        if (natNativeStrIndexSlot(plan, pv) >= 0) {
+                        // A string-array element is itself a (ptr,len) string
+                        // pair, not an int element; print it with print_str.
+                        int saOrd = natNativeSlotIndex(plan, identName(indexLeft(pv)))
+                        int saIsStr = 0
+                        if (saOrd >= 0) {
+                            if (natNativeSlotKind(plan, saOrd) == natKindStringArray()) { saIsStr = 1 }
+                        }
+                        if (saIsStr == 1) {
+                            s = natEmitStringArrayIndex(s, pv, plan, fns, binTemp, extrasBase, frame, 0, rctx)
+                            s = natCallPrintStr(s)
+                        } else if (natNativeStrIndexSlot(plan, pv) >= 0) {
+                            // v1.2.3: a string byte index yields a one-byte STRING
+                            // view; an array index keeps the integer path byte for byte.
                             s = natEmitStrValue(s, pv, stmts, plan, roffs, tbl, ictx)
                             s = natCallPrintStr(s)
                         } else {
@@ -7399,7 +7475,7 @@ s = natEmitTrimCall(s, pv, plan, fns, binTemp, extrasBase, frame, 0, rctx, stmts
 s = natCallPrintStr(s)
 site = site + 1
 } else if (callFunc(pv) == "ascii_upper_bytes") {
-s = natEmitAsciiUpperCall(s, pv, stmts, plan, roffs, tbl)
+s = natEmitAsciiUpperCall(s, pv, stmts, plan, roffs, tbl, ictx)
 s = natCallPrintStr(s)
 } else if (callFunc(pv) == "hex_decode_bytes") {
 s = natEmitHexDecodeCall(s, pv, plan, fns, binTemp, extrasBase, frame, rctx, stmts, roffs, tbl, codecTemp)
@@ -8082,7 +8158,7 @@ func natNetCallInStmts(stmts) {
 func natStdlibUnsupportedNameIn(e) {
     if (nodeType(e) == NODE_CALL()) {
         string nm = callFunc(e)
-        if (natStdlibSkip(nm) == 1 && natStdlibShim(nm) == "" && natStdlibRewritten(nm) == 0 && natCollName(nm) == 0) { return nm }
+        if (natStdlibSkip(nm) == 1 && natStdlibShim(nm) == "" && natStdlibRewritten(nm) == 0 && natCollName(nm) == 0 && nm != "str_split") { return nm }
         Value aa = callArgs(e)
         int i = 0
         while (i < len(aa)) {
@@ -8280,6 +8356,50 @@ func natReachableFunctions(rawStmts) {
         hi = hi + 1
     }
     return kept
+}
+// ---- v1.2.x native stdlib_v2: string arrays from str_split --------------
+// Bounded subset: the input and delimiter must be string literals, so the
+// segment table is exact at compile time and no runtime allocator is needed.
+// The result is a normal native array header [base][count] whose element area
+// holds (ptr,len) pairs, so len() and indexing reuse the existing array path.
+func natEmitStrSplitDecl(s, e, off, roffs) {
+    Value as = callArgs(e)
+    string text = stringLitVal(as[0])
+    string delim = stringLitVal(as[1])
+    Value segs = natStrSplitSegments(text, delim)
+    int count = len(segs) / 2
+    s = natLeaRegStack(s, natRegR10(), off + 16)
+    s = natStoreStack(s, natRegR10(), off)
+    s = natMovRegImm32(s, natRegR9(), count)
+    s = natStoreStack(s, natRegR9(), off + 8)
+    s = natRodataRefOff(s, natRegRDI(), natRodataOffsetFor(s, text, roffs))
+    int k = 0
+    while (k < count) {
+        int start = segs[k * 2]
+        int seglen = segs[k * 2 + 1]
+        s = natMovRegReg(s, natRegR9(), natRegRDI())
+        s = natAddRegImm32(s, natRegR9(), start)
+        s = natMovRegImm32(s, natRegR11(), k * 2)
+        s = natStoreScaled64(s, natRegR9(), natRegR10(), natRegR11(), 8, 0)
+        s = natMovRegImm32(s, natRegR9(), seglen)
+        s = natMovRegImm32(s, natRegR11(), k * 2 + 1)
+        s = natStoreScaled64(s, natRegR9(), natRegR10(), natRegR11(), 8, 0)
+        k = k + 1
+    }
+    return s
+}
+
+func natEmitStringArrayIndex(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
+    int ord = natNativeSlotIndex(plan, identName(indexLeft(e)))
+    int off = natNativeSlotOff(plan, ord)
+    s = natLoadStack(s, natRegR10(), off)
+    s = natEmitIntExpr(s, indexExpr(e), plan, fns, binTemp, extrasBase, frame, depth, rctx)
+    s = natMovRegReg(s, natRegR11(), natRegRAX())
+    s = natAddRegReg(s, natRegR11(), natRegRAX())
+    s = natLoadScaled64(s, natRegRDI(), natRegR10(), natRegR11(), 8, 0)
+    s = natMovRegReg(s, natRegR9(), natRegR11())
+    s = natIncReg(s, natRegR9())
+    return natLoadScaled64(s, natRegRSI(), natRegR10(), natRegR9(), 8, 0)
 }
 func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMain, wantEntry) {
     Value stmts = ast[1]
@@ -9573,6 +9693,24 @@ func natEmitStrValue(s, expr, stmts, plan, roffs, tbl, ictx) {
             natRodataOffsetFor(s, stringLitVal(expr), roffs))
         return natMovRegImm32(s, natRegRSI(), len(stringLitVal(expr)))
     }
+  // A nested string transform: str_to_upper(str_trim(x)) reaches here as a
+  // CALL node. The previous fallback called identName on it, indexed the
+  // slot plan with garbage, and faulted before emitting an image.
+  if (nodeType(expr) == NODE_CALL()) {
+      string nm = callFunc(expr)
+      int st = 0
+      int ct = 0
+      if (len(ictx) > 6) { st = ictx[5] }
+      if (len(ictx) > 6) { ct = ictx[6] }
+      if (nm == "str_trim" || nm == "trim") {
+          return natEmitTrimCall(s, expr, plan, ictx[0], ictx[1], ictx[2],
+              ictx[3], 0, ictx[4], stmts, roffs, tbl, 0, st, ct)
+      }
+      if (nm == "ascii_upper_bytes" || nm == "str_to_upper") {
+          return natEmitAsciiUpperCall(s, expr, stmts, plan, roffs, tbl, ictx)
+      }
+      return natNativeRefuse("nested string call '" + nm + "' is not lowered here", 0)
+  }
 int off = natNativeSlotOff(plan, natNativeSlotIndex(plan, identName(expr)))
   s = natLoadStack(s, natRegRDI(), off)
   return natLoadStack(s, natRegRSI(), off + 8)
@@ -9766,6 +9904,7 @@ func natNativeStrKind(e, stmts, plan) {
         if (nm == "base64_encode" || nm == "base64_encode_bytes") { return 1 }
         if (nm == "hex_decode" || nm == "hex_decode_bytes") { return 1 }
         if (nm == "ascii_upper_bytes" || nm == "str_trim") { return 1 }
+        if (nm == "str_to_upper" || nm == "str_to_lower") { return 1 }
         if (nm == "sha256_hex" || nm == "sha256") { return 1 }
         return 0 - 2
     }
@@ -11736,10 +11875,12 @@ func natAsciiUpperHelper(s) {
     return natRet(s)
 }
 
-func natEmitAsciiUpperCall(s, e, stmts, plan, roffs, tbl) {
+func natEmitAsciiUpperCall(s, e, stmts, plan, roffs, tbl, ictx) {
     Value args = callArgs(e)
-    // natEmitStrValue leaves (ptr, len) in RDI/RSI for the helper's entry.
-    s = natEmitStrValue(s, args[0], stmts, plan, roffs, tbl, [])
+    // Thread the caller's context through a nested string argument: the
+    // argument may itself be a transform call, which needs strTemp/codecTemp
+    // to stage its own result.
+    s = natEmitStrValue(s, args[0], stmts, plan, roffs, tbl, ictx)
     int isWin = 0
     if (natStTargetOS(s) == natOSWindows()) { isWin = 1 }
     if (isWin == 1) { s = natSubRegImm32(s, natRegRSP(), 8) }
