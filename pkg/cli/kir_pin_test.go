@@ -63,6 +63,12 @@ package cli
 //     in src/compiler/native_value.kark. Reported by the failed pin assertion
 //     as `[ok] kir text: 26193 lines` and `[ok] kir verify: 26193 lines ok`.
 //
+//   - 26292 — CI run 48750703888 (PR #192, net_read on POSIX): +99, the
+//     net_read scan arm, plan kind, string classification, arena accounting
+//     and emitter in src/compiler/native_value.kark. Reported by the failed
+//     pin assertion as `[ok] kir text: 26292 lines` and
+//     `[ok] kir verify: 26292 lines ok`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 26193
+const wholeTreeKIRPin = 26292
