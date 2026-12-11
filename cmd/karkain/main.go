@@ -627,6 +627,15 @@ func handlePackageCommand(args []string) int {
 			fmt.Fprintln(os.Stderr, "Error: not in a Karkain project")
 			return cli.ExitPackage
 		}
+		// v1.2.51c: kcc owns the recursive tree; the Go body below is the
+		// --engine go reference path.
+		if cli.EngineFromEnv() == cli.EngineKCC {
+			result := cli.KCCPkgTreeCommand(os.Stdout, projectDir)
+			if result.Message != "" {
+				fmt.Print(result.Message)
+			}
+			os.Exit(result.ExitCode)
+		}
 		lines, terr := kpkg.TreeLines(projectDir)
 		if terr != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", terr)
