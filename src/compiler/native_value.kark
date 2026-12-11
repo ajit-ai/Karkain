@@ -4098,6 +4098,8 @@ func natNativePlanFor(params, stmts, tbl) {
         if (callFunc(v) == "base64_encode_bytes") { k = natKindString() }
         if (callFunc(v) == "base64_decode_bytes") { k = natKindString() }
         if (callFunc(v) == "sha256_hex") { k = natKindString() }
+        // v1.2.52: a socket read returns a (ptr,len) string.
+        if (callFunc(v) == "net_read") { k = natKindString() }
         if (callFunc(v) == "str_split") {
             k = natKindStringArray()
             Value sa = callArgs(v)
@@ -4984,6 +4986,16 @@ func natNativeScanCall(e, plan, line, fns) {
         Value a = callArgs(e)
         if (len(a) != 1) { return natNativeRefuse("net_close() takes 1 argument", line) }
         return natNativeScanIntExpr(a[0], plan, line, fns, 0)
+    }
+    if (fname == "net_read") {
+        Value a = callArgs(e)
+        if (len(a) != 2) { return natNativeRefuse("net_read() takes 2 arguments", line) }
+        int bad = natNativeScanIntExpr(a[0], plan, line, fns, 0)
+        if (bad != "") { return bad }
+        if (nodeType(a[1]) != NODE_INT_LIT()) {
+            return natNativeRefuse("net_read() size must be an integer literal on the native target (the arena bound is sized from it)", line)
+        }
+        return ""
     }
     int fi = natNativeFuncIndex(fns, fname)
     if (fi < 0) {
@@ -7352,6 +7364,10 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                  } else if (callFunc(v) == "net_close") {
                      s = natEmitNetClose(s, v, plan, fns, binTemp, extrasBase, frame, rctx)
                      s = natStoreStack(s, natRegRAX(), natNativeSlotOff(plan, idx))
+                 } else if (callFunc(v) == "net_read") {
+                     s = natEmitNetRead(s, v, plan, fns, binTemp, extrasBase, frame, rctx)
+                     s = natStoreStack(s, natRegRDI(), natNativeSlotOff(plan, idx))
+                     s = natStoreStack(s, natRegRSI(), natNativeSlotOff(plan, idx) + 8)
                  } else if (callFunc(v) == "trim") {
                      s = natEmitTrimCall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx, stmts, roffs, tbl, site, strTemp, codecTemp)
                 } else if (callFunc(v) == "ascii_upper_bytes") {
@@ -8274,6 +8290,7 @@ func natNetCallIn(e) {
 func natNetSupportedName(name) {
     if (name == "net_connect") { return 1 }
     if (name == "net_write") { return 1 }
+    if (name == "net_read") { return 1 }
     if (name == "net_close") { return 1 }
     return 0
 }
@@ -8402,6 +8419,12 @@ func natSysClose(isMac) {
     if (isMac == 1) { return 33554432 + 6 }
     return 3
 }
+// read(2): Linux 0, Darwin 0x2000003. A socket fd is a file descriptor, so
+// the same read(2) the backend already uses for files serves net_read.
+func natSysRead(isMac) {
+    if (isMac == 1) { return 33554432 + 3 }
+    return 0
+}
 
 // natNetIsMac reads the target OS out of the emitter state.
 func natNetIsMac(s) {
@@ -8488,6 +8511,35 @@ func natEmitNetWrite(s, e, plan, fns, binTemp, extrasBase, frame, rctx, stmts, r
     }
     s = natMovRegImm32(s, natRegRAX(), natSysWrite(isMac))
     return natSyscall(s)
+}
+
+// natEmitNetRead lowers net_read(fd, n) into a fresh arena string.
+//
+// The size must be an INTEGER LITERAL so the arena bound is a proof: this site
+// allocates exactly n bytes, once (a net_read inside a loop is under-sized and
+// would trap loudly on exhaustion, never corrupt memory). read(2) fills the
+// block and returns the bytes actually read, which becomes the string length.
+func natEmitNetRead(s, e, plan, fns, binTemp, extrasBase, frame, rctx) {
+    Value a = callArgs(e)
+    int isMac = natNetIsMac(s)
+    int n = int(intLitVal(a[1]))
+    int fdS = binTemp + 88
+    int ptrS = binTemp + 96
+    s = natEmitIntExpr(s, a[0], plan, fns, binTemp, extrasBase, frame, 0, rctx)
+    s = natStoreStack(s, natRegRAX(), fdS)
+    s = natMovRegImm32(s, natRegRDI(), n)
+    s = natCallAlloc(s)
+    s = natStoreStack(s, natRegRAX(), ptrS)
+    s = natMovRegImm32(s, natRegRAX(), natSysRead(isMac))
+    s = natLoadStack(s, natRegRDI(), fdS)
+    s = natLoadStack(s, natRegRSI(), ptrS)
+    s = natMovRegImm32(s, natRegRDX(), n)
+    s = natSyscall(s)
+    // syscall clobbers RCX and R11 only, so the saved pointer survives the
+    // return value being moved into RSI (the string length).
+    s = natMovRegReg(s, natRegRSI(), natRegRAX())
+    s = natLoadStack(s, natRegRDI(), ptrS)
+    return s
 }
 
 // natEmitNetClose lowers net_close(fd): close(2) on the socket.
@@ -8864,7 +8916,7 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMai
     // v1.2.52: net_connect/net_write/net_close lower on POSIX targets.
     string badNet = natNetUnsupportedNameInStmts(stmts)
     if (badNet != "") {
-        return [natNativeRefuseNoLine("networking function '" + badNet + "' is not lowered by the native driver (native sockets lower net_connect, net_write and net_close); build with --target c23 for the full std.net surface"), []]
+        return [natNativeRefuseNoLine("networking function '" + badNet + "' is not lowered by the native driver (native sockets lower net_connect, net_write, net_read and net_close); build with --target c23 for the full std.net surface"), []]
     }
     if (targetOS == natOSWindows() && natNetCallInStmts(stmts) == 1) {
         // The ws2_32 export walk is its own slice; claiming Windows sockets
@@ -10436,6 +10488,8 @@ func natNativeStrKind(e, stmts, plan) {
         if (nm == "ascii_upper_bytes" || nm == "str_trim") { return 1 }
         if (nm == "str_to_upper" || nm == "str_to_lower") { return 1 }
         if (nm == "sha256_hex" || nm == "sha256") { return 1 }
+        // A socket read produces a (ptr,len) string like the codecs do.
+        if (nm == "net_read") { return 1 }
         return 0 - 2
     }
     return 0 - 2
@@ -10624,6 +10678,72 @@ func natNativeConcatIn(e, stmts, plan) {
 // from main alone left a callee's concatenation without backing storage. Each
 // callee's plan comes from the same natNativeScanFor the emitter uses, so the
 // site count is measured against the kinds that function will actually lower.
+// net_read allocation accounting: one site allocates exactly its literal size,
+// executed once. A site inside a loop is under-counted on purpose -- the bump
+// allocator traps with Int3 on exhaustion, so the failure is loud, not silent.
+func natNativeNetReadInExpr(e) {
+    if (nodeType(e) == NODE_CALL()) {
+        int n = 0
+        if (callFunc(e) == "net_read") { n = 1 }
+        Value aa = callArgs(e)
+        int i = 0
+        while (i < len(aa)) {
+            n = n + natNativeNetReadInExpr(aa[i])
+            i = i + 1
+        }
+        return n
+    }
+    if (nodeType(e) == NODE_BINARY()) {
+        return natNativeNetReadInExpr(binaryLeft(e)) + natNativeNetReadInExpr(binaryRight(e))
+    }
+    return 0
+}
+
+func natNativeNetReadBytesInExpr(e) {
+    if (nodeType(e) == NODE_CALL()) {
+        int n = 0
+        if (callFunc(e) == "net_read") {
+            Value a = callArgs(e)
+            if (len(a) == 2 && nodeType(a[1]) == NODE_INT_LIT()) { n = int(intLitVal(a[1])) }
+        }
+        Value aa = callArgs(e)
+        int i = 0
+        while (i < len(aa)) {
+            n = n + natNativeNetReadBytesInExpr(aa[i])
+            i = i + 1
+        }
+        return n
+    }
+    if (nodeType(e) == NODE_BINARY()) {
+        return natNativeNetReadBytesInExpr(binaryLeft(e)) + natNativeNetReadBytesInExpr(binaryRight(e))
+    }
+    return 0
+}
+
+func natNativeNetReadSites(stmts) {
+    int n = 0
+    int i = 0
+    while (i < len(stmts)) {
+        Value st = stmts[i]
+        if (nodeType(st) == NODE_PRINT()) { n = n + natNativeNetReadInExpr(printVal(st)) }
+        if (natNativeIsDecl(st)) { n = n + natNativeNetReadInExpr(natNativeDeclValue(st)) }
+        i = i + 1
+    }
+    return n
+}
+
+func natNativeNetReadBytes(stmts) {
+    int n = 0
+    int i = 0
+    while (i < len(stmts)) {
+        Value st = stmts[i]
+        if (nodeType(st) == NODE_PRINT()) { n = n + natNativeNetReadBytesInExpr(printVal(st)) }
+        if (natNativeIsDecl(st)) { n = n + natNativeNetReadBytesInExpr(natNativeDeclValue(st)) }
+        i = i + 1
+    }
+    return n
+}
+
 func natNativeProgramArenaBytes(body, mainPlan, fns, tbl, useRegAlloc) {
     int best = natNativeArenaBytes(body, mainPlan)
     if (natKAMAUsedProgram(body, fns) == 1) {
@@ -10666,7 +10786,8 @@ func natNativeArenaBytes(stmts, plan) {
     int b64Sites = natNativeBase64EncodeSites(stmts)
     int b64dSites = natNativeBase64DecodeSites(stmts)
     int shaSites = natNativeSha256Sites(stmts)
-    if (sites == 0 && upperSites == 0 && hexSites == 0 && b64Sites == 0 && b64dSites == 0 && shaSites == 0) { return 0 }
+    int readSites = natNativeNetReadSites(stmts)
+    if (sites == 0 && upperSites == 0 && hexSites == 0 && b64Sites == 0 && b64dSites == 0 && shaSites == 0 && readSites == 0) { return 0 }
     int dataBytes = sites * natNativeStrTotalBytes(stmts)
     if (upperBytes > dataBytes) { dataBytes = upperBytes }
     if (hexSites > 0) {
@@ -10687,6 +10808,10 @@ func natNativeArenaBytes(stmts, plan) {
         // would under-size a mixed program whose other allocations already
         // exceed 65 * sites.
         dataBytes = dataBytes + shaSites * 65
+    }
+    if (readSites > 0) {
+        // Each net_read site allocates exactly the literal size it is given.
+        dataBytes = dataBytes + natNativeNetReadBytes(stmts)
     }
     if (dataBytes < natArenaMinSize()) { dataBytes = natArenaMinSize() }
     return dataBytes + natArenaHeaderLen()
