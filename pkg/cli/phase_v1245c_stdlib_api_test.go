@@ -115,26 +115,18 @@ func TestPhaseV1245C_CoreAndMathWitnesses(t *testing.T) {
 	}
 }
 
-// TestPhaseV1245C_FilesystemImportGap pins the measured defect rather than
-// silently raising the module to VERIFIED: std.filesystem calls env_get_or and
-// therefore needs std.env imported explicitly on both engines.
-func TestPhaseV1245C_FilesystemImportGap(t *testing.T) {
+// TestPhaseV1245C_FilesystemImportsAlone pins the CLOSED state of the
+// originally measured defect: std.filesystem used to require a caller-supplied
+// std.env. Since v1.2.52c the module imports it itself, so this row was
+// corrected (not deleted) from "must fail naming env_get_or" to "must
+// succeed". The detailed value assertions live in TestPhaseV1252C_.
+func TestPhaseV1245C_FilesystemImportsAlone(t *testing.T) {
 	cli, kcc := v1244Prepare(t)
 	alone := v1244Source(t, "fs_alone", "import std.filesystem\nfunc main() { print(1) }\n")
 	for _, eng := range []string{"go", "kcc"} {
 		stdout, stderr, code := v1244Run(t, cli, kcc, eng, alone)
-		if code == 0 {
-			t.Errorf("%s accepted std.filesystem without std.env", eng)
-		}
-		if combined := v1244Norm(stdout + "\n" + stderr); !strings.Contains(combined, "env_get_or") {
-			t.Errorf("%s gap does not name env_get_or:\n%s", eng, combined)
-		}
-	}
-	withEnv := v1244Source(t, "fs_with_env", "import std.env\nimport std.filesystem\nfunc main() { print(1) }\n")
-	for _, eng := range []string{"go", "kcc"} {
-		stdout, stderr, code := v1244Run(t, cli, kcc, eng, withEnv)
 		if code != 0 || v1244Norm(stdout) != "1\n" {
-			t.Errorf("%s with std.env: exit %d stdout %q stderr %q", eng, code, stdout, stderr)
+			t.Errorf("%s must accept std.filesystem alone: exit %d stdout %q stderr %q", eng, code, stdout, stderr)
 		}
 	}
 }
