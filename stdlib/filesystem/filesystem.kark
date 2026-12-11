@@ -5,6 +5,12 @@
 // POSIX (stat/mkdir/unlink). fs_copy/fs_move remain system()-backed.
 // All builtins refuse on native and WASM targets (K145).
 
+// fs_temp_dir delegates to env_get_or, so the module must import std.env
+// itself. Without this, importing std.filesystem ALONE failed on BOTH engines
+// with an undefined `env_get_or` -- a module is not importable if a reader has
+// to import its dependencies by hand.
+import std.env
+
 // fs_read_file: read a file's contents as a string (uses built-in readFile)
 string fs_read_file(string path) {
     return readFile(path)

@@ -455,9 +455,9 @@ not claim a gate.
      - VERIFIED
      - ``TestPhaseV1245C_CoreAndMathWitnesses`` (``math_gcd(12,18)`` -> ``6``)
    * - ``std.filesystem``
-     - PARTIAL
-     - ``TestPhaseV1234_OsctlBothEngines``; importing it **alone** fails on
-       both engines because ``env_get_or`` needs ``std.env`` first
+     - VERIFIED
+     - ``TestPhaseV1252C_FilesystemImportsAlone`` (v1.2.52c: the module
+       imports ``std.env`` itself; the former alone-import failure is closed)
    * - ``std.time``
      - VERIFIED (pure surface)
      - ``TestPhaseV1249_OSStdlibBothEngines`` gates ``time_duration`` /

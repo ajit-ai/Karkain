@@ -31,10 +31,10 @@
     },
     {
       "module": "std.filesystem",
-      "status": "PARTIAL",
-      "gate_file": "pkg/cli/phase_v1234_osctl_test.go",
-      "gate_pattern": "TestPhaseV1234_OsctlBothEngines",
-      "note": "fs_* executed on both engines when std.env is imported. Known gap: importing std.filesystem ALONE fails on both engines with undefined 'env_get_or' (missing transitive import)."
+      "status": "VERIFIED",
+      "gate_file": "pkg/cli/phase_v1252c_fs_import_test.go",
+      "gate_pattern": "TestPhaseV1252C_FilesystemImportsAlone",
+      "note": "v1.2.52c: the module now imports std.env itself, so `import std.filesystem` alone executes on both engines (fs_exists and fs_temp_dir pinned). The previously recorded gap is closed; shell-backed helpers (fs_cwd, fs_basename, fs_copy, fs_move) remain host-dependent boundaries."
     },
     {
       "module": "std.core",
