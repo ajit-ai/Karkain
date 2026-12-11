@@ -7369,7 +7369,11 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                  }
                  // KAMA returned ONE int unit and already stored it; the
                  // (ptr,len) pair below belongs only to string-returning calls.
-                 if (natKAMAName(callFunc(v)) == 0 && natCollName(callFunc(v)) == 0 && callFunc(v) != "str_split" && natNativeFuncIndex(fns, callFunc(v)) < 0) {
+                 // v1.2.52: net_* returns ONE int unit in RAX and already stored it.
+                 // Without this exclusion the (ptr,len) pair below overwrote it with
+                 // RDI/RSI -- measured: `net_write` printed the fd (3) instead of the
+                 // 12 bytes written, because RDI still held the fd.
+                 if (natKAMAName(callFunc(v)) == 0 && natCollName(callFunc(v)) == 0 && callFunc(v) != "str_split" && natIsNetCallName(callFunc(v)) == 0 && natNativeFuncIndex(fns, callFunc(v)) < 0) {
                      s = natStoreStack(s, natRegRDI(), natNativeSlotOff(plan, idx))
                      s = natStoreStack(s, natRegRSI(), natNativeSlotOff(plan, idx) + 8)
                      site = site + 1
