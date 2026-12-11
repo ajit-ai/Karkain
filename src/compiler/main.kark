@@ -2206,6 +2206,9 @@ func pkgDeps(dir, mode) {
         print("No dependencies")
         return
     }
+    // Declared once: the sort loop that used to declare it moved into
+    // sortDepRecords, and the checker correctly rejected the later uses.
+    int i = 0
     if (mode == "--tree") {
         string rootName = manifestTopField(text, "name")
         string rootVer = manifestTopField(text, "version")
