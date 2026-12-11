@@ -135,20 +135,23 @@ replayed, and a corrupt cache entry is invalidated. ``--engine go`` keeps its
 historical refusal for native targets; the split is per module, not per
 function.
 
-Networking capability (v1.2.10 platform decision)
--------------------------------------------------
+Networking capability (v1.2.10 decision, extended by v1.2.52)
+-------------------------------------------------------------
 
-The C-free native target has **no socket syscalls** — only ``write`` and
-``exit``. Consequently ``std.net`` (and the ``net_*`` builtins) are
-**deliberately unavailable** on ``native-x86_64-*`` and are refused BY NAME
-with ``error[K145]`` naming the missing builtin and the C23 alternative.
-The C23 path keeps the full ``std.net`` surface and builds and runs the
-same program on every host.
+Owner decision 2026-12-11 (v1.2.52): all three native platforms are in scope.
+As delivered, ``net_connect`` (a numeric IPv4 literal host), ``net_write`` and
+``net_close`` lower to raw POSIX syscalls on ``native-x86_64-linux`` and
+``native-x86_64-macos``; ``TestPhaseV1252_`` executes the Linux leg against a
+local listener. Everything else in ``std.net`` (``net_listen``,
+``net_accept``, ``net_read``, DNS hostnames, ``udp_*``) is still **refused BY
+NAME** with ``error[K145]``, and ``native-x86_64-windows`` still refuses all
+native sockets until its ``ws2_32`` export walk lands. The C23 path keeps the
+full ``std.net`` surface and builds and runs the same program on every host.
 
-This is a **capability decision, not a gap**: adding sockets to the native
-runtime would require a per-OS socket syscall layer (Winsock via the PEB
-bootstrap on Windows, BSD sockets elsewhere) that the native backend does
-not carry. Until that layer exists, networking stays on the C23 path.
+The macOS socket image is structurally validated only: this repository has no
+macOS runner and no Intel-Mac host, so its syscall numbers are unverified at
+runtime. The full decision and its evidence are in
+``docs/audit/V1.2.52-NET-DECISION.md``.
 
 Address validation is the one networking-adjacent capability that *is*
 C-free today: ``std.netaddr`` provides ``netaddr_valid_port`` (an
@@ -158,11 +161,11 @@ Go native backend. The self-hosted native driver refuses the string-taking
 validators by name with ``error[K145]`` and writes no image; the boundary is
 gated by ``TestPhaseNATNetAddr_`` and documented in :doc:`/status/natnet`.
 
-Transport TLS (v1.2.17) follows the same decision: ``https_request``,
-``https_get`` and ``https_post`` are C23-only (WinHTTP/Schannel on Windows,
-OpenSSL on POSIX). The native target cannot open a socket, so it cannot
-perform a TLS handshake either; native programs that use these names are
-refused by the same capability boundary as ``std.net``.
+Transport TLS (v1.2.17) remains C23-only: ``https_request``, ``https_get``
+and ``https_post`` use WinHTTP/Schannel on Windows and OpenSSL on POSIX, and
+the native target carries neither an HTTPS client nor a TLS handshake even
+where it can now open a plain socket (v1.2.52). Native programs that use these
+names are refused by name.
 
 OS metrics and process enumeration (v1.2.19) follow the same rule:
 ``os_current_pid``, ``os_cpu_total``, ``os_memory_total_mb``,
