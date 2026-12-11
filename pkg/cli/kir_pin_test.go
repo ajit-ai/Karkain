@@ -58,6 +58,11 @@ package cli
 //     src/compiler/codegen.kark. Reported by the failed pin assertion as
 //     `[ok] kir text: 25960 lines` and `[ok] kir verify: 25960 lines ok`.
 //
+//   - 26193 — CI run 48704467360 (PR #188, v1.2.52 native sockets): +233,
+//     the Linux/macOS socket lowering, address parsing and the net scan arms
+//     in src/compiler/native_value.kark. Reported by the failed pin assertion
+//     as `[ok] kir text: 26193 lines` and `[ok] kir verify: 26193 lines ok`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 25960
+const wholeTreeKIRPin = 26193
