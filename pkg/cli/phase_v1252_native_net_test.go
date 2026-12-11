@@ -26,8 +26,10 @@ const v1252Client = `import std.net
 func main() {
     int fd = net_connect("127.0.0.1", %d)
     int n = net_write(fd, "hello-native")
+    string r = net_read(fd, 16)
     int c = net_close(fd)
     print(n)
+    print(r)
 }
 `
 
@@ -85,9 +87,22 @@ func TestPhaseV1252_LinuxExecutes(t *testing.T) {
 			return
 		}
 		defer conn.Close()
+		// TCP may deliver the request in pieces: read until the whole message
+		// arrived so the assertion is about the socket, not about segmentation.
+		req := make([]byte, 0, 12)
 		buf := make([]byte, 64)
-		n, _ := conn.Read(buf)
-		got <- string(buf[:n])
+		for len(req) < 12 {
+			n, _ := conn.Read(buf)
+			if n == 0 {
+				break
+			}
+			req = append(req, buf[:n]...)
+		}
+		if _, werr := conn.Write([]byte("pong")); werr != nil {
+			got <- "WRITE-ERR"
+			return
+		}
+		got <- string(req)
 	}()
 	run := exec.Command(out)
 	var stdout bytes.Buffer
@@ -103,8 +118,8 @@ func TestPhaseV1252_LinuxExecutes(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("server never received the bytes")
 	}
-	if strings.TrimSpace(stdout.String()) != "12" {
-		t.Errorf("client printed %q, want the 12 bytes written", stdout.String())
+	if want := "12\npong\n"; normNL(stdout.String()) != want {
+		t.Errorf("client printed %q, want %q", stdout.String(), want)
 	}
 }
 
