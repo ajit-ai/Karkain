@@ -44,6 +44,16 @@ func main() {
         return
     }
 
+    // v1.2.51b: kcc owns the dependency LIST as well.
+    if (command == "pkg-list") {
+        if (argc < 3) {
+            print("Usage: karkain pkg-list <project-dir>")
+            return
+        }
+        pkgList(args[2])
+        return
+    }
+
     if (command == "check") {
         if (argc < 3) {
             print("Usage: karkain check <file.kark>")
@@ -2089,6 +2099,70 @@ func manifestDepRecords(text) {
     return out
 }
 
+// sortDepRecords sorts flat [name, source, url, version] records by name with
+// an insertion sort. ONE implementation, shared by `pkg deps` and `pkg list`:
+// two copies of a sort are two chances to disagree about output order.
+func sortDepRecords(recs) {
+    int n = len(recs) / 4
+    int i = 1
+    while (i < n) {
+        int j = i
+        while (j > 0 && recs[j * 4] < recs[(j - 1) * 4]) {
+            int k = 0
+            while (k < 4) {
+                string tmp = recs[(j - 1) * 4 + k]
+                recs[(j - 1) * 4 + k] = recs[j * 4 + k]
+                recs[j * 4 + k] = tmp
+                k = k + 1
+            }
+            j = j - 1
+        }
+        i = i + 1
+    }
+    return recs
+}
+
+// padRight20 mirrors Go's %-20s so the two engines print identical columns.
+func padRight20(s) {
+    string out = s
+    while (len(out) < 20) { out = out + " " }
+    return out
+}
+
+// pkgList is the kcc-owned `karkain pkg list`: the same text the Go path
+// prints, built from the manifest plus the lockfile's resolved versions.
+// ResolveDirect only ever yields direct dependencies, so Transitive is empty.
+func pkgList(dir) {
+    string text = readFile(dir + "/karkain.toml")
+    Value recs = []
+    if (len(text) > 0) { recs = sortDepRecords(manifestDepRecords(text)) }
+    int n = len(recs) / 4
+    print("Karkain Dependencies")
+    print("")
+    if (n == 0) {
+        print("  (none)")
+        return
+    }
+    string lock = readFile(dir + "/karkain.lock")
+    print("Direct:")
+    int i = 0
+    while (i < n) {
+        string label = recs[i * 4 + 3]
+        if (len(lock) > 0) {
+            Value lv = lockLookup(lock, recs[i * 4])
+            if (lv[0] != "") { label = lv[0] }
+        }
+        // Go formats "  %-20s %s" -- the field is followed by ONE separator
+        // space, so omitting it is a one-byte difference (measured).
+        print("  " + padRight20(recs[i * 4]) + " " + label)
+        i = i + 1
+    }
+    print("")
+    print("Transitive:")
+    print("")
+    print(str(n) + " direct, 0 transitive")
+}
+
 // manifestTopField reads a top-level `key = "value"` from a manifest, i.e. one
 // that appears BEFORE the first [section] header. The dependencies table has
 // its own parser; this is only for name/version of the project itself.
@@ -2126,27 +2200,15 @@ func pkgDeps(dir, mode) {
         print("No dependencies")
         return
     }
-    Value recs = manifestDepRecords(text)
+    Value recs = sortDepRecords(manifestDepRecords(text))
     int n = len(recs) / 4
-    int i = 1
-    while (i < n) {
-        int j = i
-        while (j > 0 && recs[j * 4] < recs[(j - 1) * 4]) {
-            int k = 0
-            while (k < 4) {
-                string tmp = recs[(j - 1) * 4 + k]
-                recs[(j - 1) * 4 + k] = recs[j * 4 + k]
-                recs[j * 4 + k] = tmp
-                k = k + 1
-            }
-            j = j - 1
-        }
-        i = i + 1
-    }
     if (n == 0) {
         print("No dependencies")
         return
     }
+    // Declared once: the sort loop that used to declare it moved into
+    // sortDepRecords, and the checker correctly rejected the later uses.
+    int i = 0
     if (mode == "--tree") {
         string rootName = manifestTopField(text, "name")
         string rootVer = manifestTopField(text, "version")

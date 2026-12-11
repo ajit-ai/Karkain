@@ -576,6 +576,15 @@ func handlePackageCommand(args []string) int {
 			fmt.Fprintln(os.Stderr, "Error: not in a Karkain project")
 			return cli.ExitPackage
 		}
+		// v1.2.51b: kcc owns the listing; the Go body below is the
+		// --engine go reference path.
+		if cli.EngineFromEnv() == cli.EngineKCC {
+			result := cli.KCCPkgListCommand(os.Stdout, projectDir)
+			if result.Message != "" {
+				fmt.Print(result.Message)
+			}
+			os.Exit(result.ExitCode)
+		}
 		details, derr := kpkg.ResolvedDetails(projectDir)
 		if derr != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", derr)

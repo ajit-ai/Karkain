@@ -10,6 +10,20 @@ func KCCPkgDepsCommand(w io.Writer, projectDir string) CommandResult {
 	return KCCPkgDepsCommandArgs(w, projectDir, nil)
 }
 
+// KCCPkgListCommand routes `karkain pkg list` through the self-hosted engine.
+// The manifest and lockfile rendering live in src/compiler/main.kark.
+func KCCPkgListCommand(w io.Writer, projectDir string) CommandResult {
+	bin, err := kccBinaryPath(w)
+	if err != nil {
+		return CommandResult{ExitCode: ExitEnv, Message: err.Error()}
+	}
+	out, code := runKCC(bin, "pkg-list", projectDir)
+	if code != 0 {
+		return CommandResult{ExitCode: ExitFailure, Message: out}
+	}
+	return CommandResult{ExitCode: ExitSuccess, Message: out}
+}
+
 // KCCPkgDepsCommandArgs is the flag-carrying form: v1.2.51 moves --tree and
 // --outdated into the self-hosted engine, so the flags travel to kcc rather
 // than being interpreted by a second Go implementation.
