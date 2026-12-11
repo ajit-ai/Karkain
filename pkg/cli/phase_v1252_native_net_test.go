@@ -125,6 +125,53 @@ func TestPhaseV1252_LinuxExecutes(t *testing.T) {
 
 func portString(p int) string { return strconv.Itoa(p) }
 
+// TestPhaseV1252_PeerCloseYieldsEmptyString pins the boundary a socket client
+// meets in practice: when the peer closes without sending anything, read(2)
+// returns 0 and the program must get an EMPTY string -- not a hang, not a
+// crash, and not a stale buffer. Run on the Linux leg (the only platform where
+// this host class can execute a native socket image).
+func TestPhaseV1252_PeerCloseYieldsEmptyString(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("native ELF execution requires linux/amd64; CI runs it there")
+	}
+	cli, _ := v1244Prepare(t)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
+	src := `import std.net
+func main() {
+    int fd = net_connect("127.0.0.1", %d)
+    string r = net_read(fd, 16)
+    int c = net_close(fd)
+    print(len(r))
+}
+`
+	msg, out, code := v1252Build(t, cli, strings.Replace(src, "%d", portString(port), 1),
+		"native-x86_64-linux", "peerclose")
+	if code != 0 {
+		t.Fatalf("native build failed: %d\n%s", code, msg)
+	}
+	go func() {
+		conn, aerr := ln.Accept()
+		if aerr == nil {
+			// Close BEFORE writing: the client's read must see EOF.
+			_ = conn.Close()
+		}
+	}()
+	run := exec.Command(out)
+	var stdout bytes.Buffer
+	run.Stdout = &stdout
+	if rerr := run.Run(); rerr != nil {
+		t.Fatalf("native client failed: %v", rerr)
+	}
+	if got := normNL(stdout.String()); got != "0\n" {
+		t.Errorf("peer-close read printed %q, want %q (empty string)", got, "0\n")
+	}
+}
+
 // TestPhaseV1252_Structural covers every host: the image is valid, deterministic
 // and carries the syscall sequence; the unclaimed platforms refuse by name.
 func TestPhaseV1252_Structural(t *testing.T) {
