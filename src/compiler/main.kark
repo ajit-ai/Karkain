@@ -54,6 +54,16 @@ func main() {
         return
     }
 
+    // v1.2.51c: kcc owns the recursive dependency TREE.
+    if (command == "pkg-tree") {
+        if (argc < 3) {
+            print("Usage: karkain pkg-tree <project-dir>")
+            return
+        }
+        pkgTree(args[2])
+        return
+    }
+
     if (command == "check") {
         if (argc < 3) {
             print("Usage: karkain check <file.kark>")
@@ -2120,6 +2130,164 @@ func sortDepRecords(recs) {
         i = i + 1
     }
     return recs
+}
+
+// sortStrList sorts strings with an insertion sort. Karkain has no sort
+// builtin, and the resolver's output order is part of the contract.
+func sortStrList(a) {
+    int n = len(a)
+    int i = 1
+    while (i < n) {
+        int j = i
+        while (j > 0 && a[j] < a[j - 1]) {
+            string tmp = a[j - 1]
+            a[j - 1] = a[j]
+            a[j] = tmp
+            j = j - 1
+        }
+        i = i + 1
+    }
+    return a
+}
+
+// pathBase is filepath.Base for the two separators Karkain targets.
+func pathBase(p) {
+    string s = p
+    while (len(s) > 1 && (substr(s, len(s) - 1, 1) == "/" || substr(s, len(s) - 1, 1) == "\\")) {
+        s = substr(s, 0, len(s) - 1)
+    }
+    int i = len(s) - 1
+    while (i >= 0) {
+        string c = substr(s, i, 1)
+        if (c == "/" || c == "\\") { return substr(s, i + 1, len(s) - i - 1) }
+        i = i - 1
+    }
+    return s
+}
+
+func treeNodeIndex(table, name) {
+    int i = 0
+    while (i < len(table[0])) {
+        if (table[0][i] == name) { return i }
+        i = i + 1
+    }
+    return 0 - 1
+}
+
+func treeAddNode(table, name, version, direct) {
+    int idx = treeNodeIndex(table, name)
+    if (idx >= 0) {
+        if (direct == 1) { table[2][idx] = 1 }
+        return table
+    }
+    table[0] = appendArray(table[0], name)
+    table[1] = appendArray(table[1], version)
+    table[2] = appendArray(table[2], direct)
+    Value kids = []
+    table[3] = appendArray(table[3], kids)
+    return table
+}
+
+func treeAppendChild(table, parent, child) {
+    int pi = treeNodeIndex(table, parent)
+    if (pi < 0) { return table }
+    Value kids = table[3][pi]
+    int j = 0
+    while (j < len(kids)) {
+        if (kids[j] == child) { return table }
+        j = j + 1
+    }
+    table[3][pi] = appendArray(kids, child)
+    return table
+}
+
+// treeAddDeps expands one manifest's dependencies into the shared node table.
+// A local dependency is recursed into ONLY the first time it is seen, which is
+// both the Resolver's rule and what terminates a local cycle (a -> b -> a).
+func treeAddDeps(table, baseDir, manifestText, requiredBy, direct) {
+    Value recs = manifestDepRecords(manifestText)
+    int n = len(recs) / 4
+    Value names = []
+    int i = 0
+    while (i < n) {
+        names = appendArray(names, recs[i * 4])
+        i = i + 1
+    }
+    names = sortStrList(names)
+    i = 0
+    while (i < len(names)) {
+        string nm = names[i]
+        int r = 0
+        while (r < n && recs[r * 4] != nm) { r = r + 1 }
+        string ver = recs[r * 4 + 3]
+        string src = recs[r * 4 + 1]
+        string url = recs[r * 4 + 2]
+        if (requiredBy != "") { table = treeAppendChild(table, requiredBy, nm) }
+        int seen = treeNodeIndex(table, nm)
+        table = treeAddNode(table, nm, ver, direct)
+        if (seen < 0 && src == "local" && url != "") {
+            string depDir = url
+            if (pmIsAbs(depDir) == 0) { depDir = baseDir + "/" + url }
+            string sub = readFile(depDir + "/karkain.toml")
+            if (len(sub) > 0) { table = treeAddDeps(table, depDir, sub, nm, 0) }
+        }
+        i = i + 1
+    }
+    return table
+}
+
+func treeRender(table, name, prefix) {
+    int ni = treeNodeIndex(table, name)
+    if (ni < 0) { return }
+    Value kids = sortStrList(table[3][ni])
+    int i = 0
+    while (i < len(kids)) {
+        string conn = "├── "
+        if (i == len(kids) - 1) { conn = "└── " }
+        int ci = treeNodeIndex(table, kids[i])
+        print(prefix + conn + kids[i] + " " + table[1][ci])
+        if (len(table[3][ci]) > 0) {
+            string cp = prefix + "│   "
+            if (conn == "└── ") { cp = prefix + "    " }
+            treeRender(table, kids[i], cp)
+        }
+        i = i + 1
+    }
+}
+
+// pkgTree mirrors pkg/pm TreeLines: root name, then every DIRECT dependency
+// sorted, each rendered recursively with the same connectors.
+func pkgTree(dir) {
+    string text = readFile(dir + "/karkain.toml")
+    if (len(text) == 0) {
+        print("Error: cannot read manifest")
+        return
+    }
+    Value table = [[], [], [], []]
+    table = treeAddDeps(table, dir, text, "", 1)
+    string rootName = manifestTopField(text, "name")
+    if (rootName == "") { rootName = pathBase(dir) }
+    print(rootName)
+    Value roots = []
+    int i = 0
+    while (i < len(table[0])) {
+        if (table[2][i] == 1) { roots = appendArray(roots, table[0][i]) }
+        i = i + 1
+    }
+    roots = sortStrList(roots)
+    i = 0
+    while (i < len(roots)) {
+        string conn = "├── "
+        if (i == len(roots) - 1) { conn = "└── " }
+        int ri = treeNodeIndex(table, roots[i])
+        print(conn + roots[i] + " " + table[1][ri])
+        if (len(table[3][ri]) > 0) {
+            string cp = "│   "
+            if (conn == "└── ") { cp = "    " }
+            treeRender(table, roots[i], cp)
+        }
+        i = i + 1
+    }
 }
 
 // padRight20 mirrors Go's %-20s so the two engines print identical columns.
