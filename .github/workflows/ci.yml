@@ -506,6 +506,10 @@ jobs:
       - name: Run v1.2.52c filesystem import gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1252C_' -count=1 -timeout 20m
 
+      # v1.2.51b: `karkain pkg list` is owned by kcc.
+      - name: Run v1.2.51b PM list gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1251B_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -1175,6 +1179,10 @@ jobs:
       # v1.2.52c: std.filesystem must be importable on its own.
       - name: Run v1.2.52c filesystem import gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1252C_' -count=1 -timeout 20m
+
+      # v1.2.51b: `karkain pkg list` is owned by kcc.
+      - name: Run v1.2.51b PM list gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1251B_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
