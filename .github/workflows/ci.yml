@@ -498,6 +498,10 @@ jobs:
       - name: Run v1.2.51 PM ownership gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1251_' -count=1 -timeout 30m
 
+      # v1.2.52: native sockets (Linux executes, macOS structural, Windows named refusal).
+      - name: Run v1.2.52 native sockets gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1252_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -1159,6 +1163,10 @@ jobs:
       # v1.2.51: PM ownership -- kcc lowers --tree and --outdated.
       - name: Run v1.2.51 PM ownership gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1251_' -count=1 -timeout 30m
+
+      # v1.2.52: native sockets (Linux executes, macOS structural, Windows named refusal).
+      - name: Run v1.2.52 native sockets gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1252_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate

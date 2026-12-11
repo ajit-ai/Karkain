@@ -4955,6 +4955,36 @@ func natNativeScanCall(e, plan, line, fns) {
         // argument and rejects scalars/expressions by name.
         return natNativeScanLen(e, [], plan, line)
     }
+    // v1.2.52 native sockets: validated here so the lowering never meets an
+    // unchecked shape.
+    if (fname == "net_connect") {
+        Value a = callArgs(e)
+        if (len(a) != 2) { return natNativeRefuse("net_connect() takes 2 arguments", line) }
+        if (nodeType(a[0]) != NODE_STRING_LIT()) {
+            return natNativeRefuse("net_connect() host must be a string literal on the native target", line)
+        }
+        if (len(natParseIPv4(stringLitVal(a[0]))) != 4) {
+            return natNativeRefuse("net_connect() host must be a numeric IPv4 address like 127.0.0.1 (there is no DNS on the native target)", line)
+        }
+        return natNativeScanIntExpr(a[1], plan, line, fns, 0)
+    }
+    if (fname == "net_write") {
+        Value a = callArgs(e)
+        if (len(a) != 2) { return natNativeRefuse("net_write() takes 2 arguments", line) }
+        int bad = natNativeScanIntExpr(a[0], plan, line, fns, 0)
+        if (bad != "") { return bad }
+        if (nodeType(a[1]) == NODE_STRING_LIT()) { return "" }
+        if (nodeType(a[1]) == NODE_IDENT()) {
+            int o = natNativeSlotIndex(plan, identName(a[1]))
+            if (o >= 0 && natNativeSlotKind(plan, o) == natKindString()) { return "" }
+        }
+        return natNativeRefuse("net_write() data must be a string literal or string local on the native target", line)
+    }
+    if (fname == "net_close") {
+        Value a = callArgs(e)
+        if (len(a) != 1) { return natNativeRefuse("net_close() takes 1 argument", line) }
+        return natNativeScanIntExpr(a[0], plan, line, fns, 0)
+    }
     int fi = natNativeFuncIndex(fns, fname)
     if (fi < 0) {
         // A callee that is not one of this program's functions is a BUILTIN in every
@@ -7313,6 +7343,15 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                  } else if (callFunc(v) == "str_split") {
                      s = natEmitStrSplitDecl(s, v, natNativeSlotOff(plan, idx), plan, fns,
                          binTemp, extrasBase, frame, rctx, ictx, stmts, roffs, tbl)
+                 } else if (callFunc(v) == "net_connect") {
+                     s = natEmitNetConnect(s, v, plan, fns, binTemp, extrasBase, frame, rctx)
+                     s = natStoreStack(s, natRegRAX(), natNativeSlotOff(plan, idx))
+                 } else if (callFunc(v) == "net_write") {
+                     s = natEmitNetWrite(s, v, plan, fns, binTemp, extrasBase, frame, rctx, stmts, roffs, tbl)
+                     s = natStoreStack(s, natRegRAX(), natNativeSlotOff(plan, idx))
+                 } else if (callFunc(v) == "net_close") {
+                     s = natEmitNetClose(s, v, plan, fns, binTemp, extrasBase, frame, rctx)
+                     s = natStoreStack(s, natRegRAX(), natNativeSlotOff(plan, idx))
                  } else if (callFunc(v) == "trim") {
                      s = natEmitTrimCall(s, v, plan, fns, binTemp, extrasBase, frame, 0, rctx, stmts, roffs, tbl, site, strTemp, codecTemp)
                 } else if (callFunc(v) == "ascii_upper_bytes") {
@@ -7330,7 +7369,11 @@ func natNativeLower(s, stmts, fnStmts, plan, roffs, tbl, rtErr, rtKindSlot, srcO
                  }
                  // KAMA returned ONE int unit and already stored it; the
                  // (ptr,len) pair below belongs only to string-returning calls.
-                 if (natKAMAName(callFunc(v)) == 0 && natCollName(callFunc(v)) == 0 && callFunc(v) != "str_split" && natNativeFuncIndex(fns, callFunc(v)) < 0) {
+                 // v1.2.52: net_* returns ONE int unit in RAX and already stored it.
+                 // Without this exclusion the (ptr,len) pair below overwrote it with
+                 // RDI/RSI -- measured: `net_write` printed the fd (3) instead of the
+                 // 12 bytes written, because RDI still held the fd.
+                 if (natKAMAName(callFunc(v)) == 0 && natCollName(callFunc(v)) == 0 && callFunc(v) != "str_split" && natIsNetCallName(callFunc(v)) == 0 && natNativeFuncIndex(fns, callFunc(v)) < 0) {
                      s = natStoreStack(s, natRegRDI(), natNativeSlotOff(plan, idx))
                      s = natStoreStack(s, natRegRSI(), natNativeSlotOff(plan, idx) + 8)
                      site = site + 1
@@ -8219,6 +8262,244 @@ func natNetCallIn(e) {
     if (nodeType(e) == NODE_INDEX()) { return natNetCallIn(indexLeft(e)) + natNetCallIn(indexExpr(e)) }
     return 0
 }
+// ---- v1.2.52: native sockets (owner decision 2026-12-11) ----
+//
+// The owner asked for all three platforms. Linux and macOS are raw POSIX
+// syscalls through the primitive this backend already owns; Windows needs a
+// ws2_32 export walk and is a separate slice, so it keeps a named refusal
+// until that lands. No platform is claimed without a gate.
+
+// natNetSupportedName is the lowered subset: the calls whose semantics this
+// driver implements for the current slice.
+func natNetSupportedName(name) {
+    if (name == "net_connect") { return 1 }
+    if (name == "net_write") { return 1 }
+    if (name == "net_close") { return 1 }
+    return 0
+}
+
+// natNetUnsupportedName returns the first net/udp call the driver cannot
+// lower, or "" when every one is supported.
+func natNetUnsupportedName(e) {
+    if (nodeType(e) == NODE_CALL()) {
+        string nm = callFunc(e)
+        if (natIsNetCallName(nm) == 1 && natNetSupportedName(nm) == 0) { return nm }
+        Value aa = callArgs(e)
+        int i = 0
+        while (i < len(aa)) {
+            string sub = natNetUnsupportedName(aa[i])
+            if (sub != "") { return sub }
+            i = i + 1
+        }
+        return ""
+    }
+    if (nodeType(e) == NODE_BINARY()) {
+        string l = natNetUnsupportedName(binaryLeft(e))
+        if (l != "") { return l }
+        return natNetUnsupportedName(binaryRight(e))
+    }
+    if (nodeType(e) == NODE_UNARY()) { return natNetUnsupportedName(unaryOperand(e)) }
+    if (nodeType(e) == NODE_INDEX()) {
+        string l = natNetUnsupportedName(indexLeft(e))
+        if (l != "") { return l }
+        return natNetUnsupportedName(indexExpr(e))
+    }
+    return ""
+}
+
+func natNetUnsupportedNameInStmts(stmts) {
+    int i = 0
+    while (i < len(stmts)) {
+        Value st = stmts[i]
+        string t = getNodeType(st)
+        if (t == "FuncDecl") {
+            string sub = natNetUnsupportedNameInStmts(natNativeBodyStmts(st))
+            if (sub != "") { return sub }
+        }
+        if (nodeType(st) == NODE_PRINT()) {
+            string sub = natNetUnsupportedName(printVal(st))
+            if (sub != "") { return sub }
+        }
+        if (natNativeIsDecl(st)) {
+            string sub = natNetUnsupportedName(natNativeDeclValue(st))
+            if (sub != "") { return sub }
+        }
+        if (nodeType(st) == NODE_RETURN()) {
+            string sub = natNetUnsupportedName(retVal(st))
+            if (sub != "") { return sub }
+        }
+        if (nodeType(st) == NODE_EXPR_STMT()) {
+            string sub = natNetUnsupportedName(exprStmtExpr(st))
+            if (sub != "") { return sub }
+        }
+        if (t == "If") {
+            string sub = natNetUnsupportedNameInStmts(ifThen(st))
+            if (sub == "") { sub = natNetUnsupportedNameInStmts(ifElse(st)) }
+            if (sub != "") { return sub }
+        }
+        if (t == "While") {
+            string sub = natNetUnsupportedNameInStmts(whileBody(st))
+            if (sub != "") { return sub }
+        }
+        if (t == "Block") {
+            string sub = natNetUnsupportedNameInStmts(blockStmts(st))
+            if (sub != "") { return sub }
+        }
+        i = i + 1
+    }
+    return ""
+}
+
+// natIPv4Part parses one dotted-quad field, returning -1 when it is not a
+// 0-255 decimal. Validating rather than trusting int() matters: int("abc")
+// is 0, which would silently turn a hostname into 0.1.2.3.
+func natIPv4Part(p) {
+    if (p == "" || len(p) > 3) { return 0 - 1 }
+    int v = 0
+    int i = 0
+    while (i < len(p)) {
+        int c = asciiVal(substr(p, i, 1))
+        if (c < 48 || c > 57) { return 0 - 1 }
+        v = v * 10 + (c - 48)
+        i = i + 1
+    }
+    if (v > 255) { return 0 - 1 }
+    return v
+}
+
+// natParseIPv4 returns the four octets, or [] when the text is not a numeric
+// IPv4 address. DNS is deliberately absent: resolution needs getaddrinfo,
+// which the native target does not have.
+func natParseIPv4(h) {
+    Value out = []
+    int start = 0
+    int i = 0
+    while (i <= len(h)) {
+        if (i == len(h) || substr(h, i, 1) == ".") {
+            int v = natIPv4Part(substr(h, start, i - start))
+            if (v < 0) { return [] }
+            out = appendArray(out, v)
+            start = i + 1
+        }
+        i = i + 1
+    }
+    if (len(out) != 4) { return [] }
+    return out
+}
+
+// Socket syscall numbers. Linux x86-64: socket 41, connect 42, close 3.
+// Darwin (x86-64) uses the 0x2000000 prefix: socket 97, connect 98, close 6.
+// Written as arithmetic for the Darwin values, per the constant rule.
+func natSysSocket(isMac) {
+    if (isMac == 1) { return 33554432 + 97 }
+    return 41
+}
+func natSysConnect(isMac) {
+    if (isMac == 1) { return 33554432 + 98 }
+    return 42
+}
+func natSysClose(isMac) {
+    if (isMac == 1) { return 33554432 + 6 }
+    return 3
+}
+
+// natNetIsMac reads the target OS out of the emitter state.
+func natNetIsMac(s) {
+    if (natStTargetOS(s) == natOSMac()) { return 1 }
+    return 0
+}
+
+// natEmitNetConnect lowers net_connect(hostLiteral, port).
+//
+// The sockaddr_in lives at binTemp+64 (16 bytes) and the fd is saved at
+// binTemp+80 across the connect syscall. Both are inside the already-reserved
+// binTemp region, so no frame byte moves. The host is a compile-time numeric
+// IPv4 literal; the port is a runtime int stored big-endian one byte at a time
+// (the emitter has no 16-bit store).
+func natEmitNetConnect(s, e, plan, fns, binTemp, extrasBase, frame, rctx) {
+    Value a = callArgs(e)
+    Value oct = natParseIPv4(stringLitVal(a[0]))
+    int isMac = natNetIsMac(s)
+    int A = binTemp + 64
+    int fdS = binTemp + 80
+    s = natEmitIntExpr(s, a[1], plan, fns, binTemp, extrasBase, frame, 0, rctx)
+    s = natMovRegReg(s, natRegRCX(), natRegRAX())
+    s = natShrRegImm(s, natRegRCX(), 8)
+    s = natStoreMem8Off(s, natRegRCX(), natRegRSP(), A + 2)
+    s = natStoreMem8Off(s, natRegRAX(), natRegRSP(), A + 3)
+    s = natMovRegImm32(s, natRegRAX(), 2)
+    s = natStoreMem8Off(s, natRegRAX(), natRegRSP(), A)
+    s = natMovRegImm32(s, natRegRAX(), 0)
+    s = natStoreMem8Off(s, natRegRAX(), natRegRSP(), A + 1)
+    int k = 0
+    while (k < 4) {
+        s = natMovRegImm32(s, natRegRAX(), oct[k])
+        s = natStoreMem8Off(s, natRegRAX(), natRegRSP(), A + 4 + k)
+        k = k + 1
+    }
+    while (k < 12) {
+        s = natStoreMem8Off(s, natRegRAX(), natRegRSP(), A + 4 + k)
+        k = k + 1
+    }
+    s = natMovRegImm32(s, natRegRAX(), natSysSocket(isMac))
+    s = natMovRegImm32(s, natRegRDI(), 2)
+    s = natMovRegImm32(s, natRegRSI(), 1)
+    s = natXorRegReg(s, natRegRDX())
+    s = natSyscall(s)
+    s = natStoreStack(s, natRegRAX(), fdS)
+    s = natMovRegImm32(s, natRegRAX(), natSysConnect(isMac))
+    s = natLoadStack(s, natRegRDI(), fdS)
+    s = natLeaRegStack(s, natRegRSI(), A)
+    s = natMovRegImm32(s, natRegRDX(), 16)
+    s = natSyscall(s)
+    Value fr = natFresh(s, "netok")
+    s = fr[0]
+    string ok = fr[1]
+    Value fd = natFresh(s, "netdone")
+    s = fd[0]
+    string done = fd[1]
+    s = natCmpRegImm32(s, natRegRAX(), 0)
+    s = natJz(s, ok)
+    // -1 in 64 bits: a 32-bit immediate would ZERO-extend to 0xFFFFFFFF.
+    s = natXorRegReg(s, natRegRAX())
+    s = natDecReg(s, natRegRAX())
+    s = natJmp(s, done)
+    s = natMark(s, ok)
+    s = natLoadStack(s, natRegRAX(), fdS)
+    s = natMark(s, done)
+    return s
+}
+
+// natEmitNetWrite lowers net_write(fd, data): a POSIX write on the socket.
+// The kernel accepts write(2) on a socket fd, so the existing write number and
+// syscall primitive are reused rather than a second syscall invented.
+func natEmitNetWrite(s, e, plan, fns, binTemp, extrasBase, frame, rctx, stmts, roffs, tbl) {
+    Value a = callArgs(e)
+    int isMac = natNetIsMac(s)
+    s = natEmitIntExpr(s, a[0], plan, fns, binTemp, extrasBase, frame, 0, rctx)
+    s = natMovRegReg(s, natRegRDI(), natRegRAX())
+    if (nodeType(a[1]) == NODE_STRING_LIT()) {
+        s = natRodataRefOff(s, natRegRSI(), natRodataOffsetFor(s, stringLitVal(a[1]), roffs))
+        s = natMovRegImm32(s, natRegRDX(), len(stringLitVal(a[1])))
+    } else {
+        int o = natNativeSlotOff(plan, natNativeSlotIndex(plan, identName(a[1])))
+        s = natLoadStack(s, natRegRSI(), o)
+        s = natLoadStack(s, natRegRDX(), o + 8)
+    }
+    s = natMovRegImm32(s, natRegRAX(), natSysWrite(isMac))
+    return natSyscall(s)
+}
+
+// natEmitNetClose lowers net_close(fd): close(2) on the socket.
+func natEmitNetClose(s, e, plan, fns, binTemp, extrasBase, frame, rctx) {
+    Value a = callArgs(e)
+    int isMac = natNetIsMac(s)
+    s = natEmitIntExpr(s, a[0], plan, fns, binTemp, extrasBase, frame, 0, rctx)
+    s = natMovRegReg(s, natRegRDI(), natRegRAX())
+    s = natMovRegImm32(s, natRegRAX(), natSysClose(isMac))
+    return natSyscall(s)
+}
+
 func natNetCallInStmts(stmts) {
     int i = 0
     while (i < len(stmts)) {
@@ -8580,8 +8861,16 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMai
     if (badWrapper != "") {
         return [natNativeRefuseNoLine("stdlib wrapper '" + badWrapper + "' is not lowered by the native driver; use a shimmed wrapper (str_len, str_trim, hex_decode, base64_encode, base64_decode, sha256) or --target c23"), []]
     }
-    if (natNetCallInStmts(stmts) == 1) {
-        return [natNativeRefuseNoLine("networking is not available on the native target: no socket syscalls (only write and exit); build with --target c23 for std.net"), []]
+    // v1.2.52: net_connect/net_write/net_close lower on POSIX targets.
+    string badNet = natNetUnsupportedNameInStmts(stmts)
+    if (badNet != "") {
+        return [natNativeRefuseNoLine("networking function '" + badNet + "' is not lowered by the native driver (native sockets lower net_connect, net_write and net_close); build with --target c23 for the full std.net surface"), []]
+    }
+    if (targetOS == natOSWindows() && natNetCallInStmts(stmts) == 1) {
+        // The ws2_32 export walk is its own slice; claiming Windows sockets
+        // before it exists would be the silent-fallback dishonesty this
+        // increment exists to avoid.
+        return [natNativeRefuseNoLine("native sockets are not yet lowered on the Windows target: its ws2_32 boundary is a separate slice; build with --target c23 for std.net"), []]
     }
     // S3d-2A: a nested concat is not a lowered argument shape for the ASCII
     // transform. Refuse by name instead of letting the expression walker reach
