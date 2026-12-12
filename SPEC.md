@@ -2,22 +2,22 @@
 
 **Version:** 1.2.0
 **Status:** Production — extracted from the reference compiler (`pkg/lexer`, `pkg/parser`, `pkg/sema`, `pkg/codegen`, `pkg/ir/ssa`)
-**Date:** 2026-09-23
+**Date:** 2026-12-12
 
 > This document is the **single source of truth** for the Karkain programming
 > language. It is derived from the working Go compiler, and the Phase 88
 > self-hosted compiler (`src/compiler/*.kark`) must conform to it. Where this
 > spec and the reference compiler disagree, the reference compiler wins until
-> the spec is corrected Ã¢â‚¬â€ both must eventually converge.
+> the spec is corrected — both must eventually converge.
 
 ## Section Status Legend
 
 | Badge | Meaning |
 |-------|---------|
-| Ã¢Å“â€¦ **Implemented & tested** | Compiles via the Go reference compiler; covered by unit/E2E tests |
-| Ã°Å¸Å¸Â¡ **Partial / unstable** | Syntax parsed; codegen or semantics incomplete |
-| Ã°Å¸â€œÂ **Draft** | Declared in AST/parser, not implemented or unstable |
-| Ã°Å¸Å¡Â« **Declared only** | In roadmap/README, not yet present in the compiler |
+| ✅ **Implemented & tested** | Compiles via the Go reference compiler; covered by unit/E2E tests |
+| 🟡 **Partial / unstable** | Syntax parsed; codegen or semantics incomplete |
+| 📝 **Draft** | Declared in AST/parser, not implemented or unstable |
+| 🚫 **Declared only** | In roadmap/README, not yet present in the compiler |
 
 ---
 
@@ -26,9 +26,9 @@
 - Karkain follows semantic versioning for the **language spec itself**.
 - A **conforming implementation** must accept every program accepted by the
   reference compiler (`cmd/karkain`) and reject programs it rejects, for all
-  features marked Ã¢Å“â€¦.
-- Features marked Ã°Å¸Å¸Â¡ / Ã°Å¸â€œÂ / Ã°Å¸Å¡Â« are informational and not conformance-bound until
-  they reach Ã¢Å“â€¦.
+  features marked ✅.
+- Features marked 🟡 / 📝 / 🚫 are informational and not conformance-bound until
+  they reach ✅.
 - Conformance test corpus: `conformance/*.kark` (E2E) + `examples/*` (golden corpus) + `pkg/*/*_test.go` (unit).
   The legacy `self_host_*_test.kark` fixtures were retired during the 1.0.0
   repository cleanup (superseded by `src/compiler/` + the phase gates).
@@ -38,11 +38,12 @@
 | Spec version | Compiler phase | Notes |
 |--------------|----------------|-------|
 | 0.14.0 | 55d | KPM package manager integrated; SSA backend; string/slice types; closures |
-| 1.0.0 | 90 | Historical record, **superseded** — the Phase 91 "release ready" claim was retracted (see `docs/audit/PHASE-91-FINAL-REPORT.md`) |
+| 1.0.0 (superseded) | 90 | Historical record, **superseded** — the Phase 91 "release ready" claim was retracted (see `docs/audit/PHASE-91-FINAL-REPORT.md`) |
 | 0.115.0 | 115 | Developer Preview: language foundation corpus, stdlib v2, module system, capability status model, complete example corpus, developer-preview readiness |
 | 0.117.0 | 117 | Beta 1: stable core defined, Go/kcc parity hardened (while, semantic gating), parse-error hardening, numeric error codes, stdlib edge-case gates, Beta documentation |
 | 1.0.0 | 119 | Karkain 1.0.0 (Stable): public repository finalization and preparation — cleanup of superseded artifacts, unified v1.0.0 identity, release documentation, master QA gate and full QA battery |
 | 1.1.0 | 142 | Karkain 1.1.0 (Stable): GA-3 platform track — stdlib networking/database/web (125A), first-class fn values (133), local registry (135), LSP v2 (136), concurrency parity (137), accelerator kernels (138), cross-compilation expansion + WASM GC surface (139), debugger integration (140), optimizer/memory/profiling (141); unified v1.1.0 identity |
+| 1.2.0 | 151+ | Karkain 1.2.0 (Native Independence): kcc owns all three C-free native targets (Windows PE, Linux ELF, macOS Mach-O PIE), KIR-backed native lowering, memory model slices, TLS/HTTPS, concurrent HTTP, UDP/WebSocket, SQLite, JSON DOM, OS metrics; see `docs/release/KARKAIN-1.2-RELEASE-NOTES.md` |
 
 ---
 
@@ -64,8 +65,9 @@ of ASCII letters, digits, and underscore. Keywords are ASCII lowercase except
 | Others | identifier (`IDENT`), `EOF`, `ILLEGAL` |
 
 ### 1.3 Comments
-Line comments begin with `//` and run to end of line. (Block comments are not
-yet defined in the lexer.)
+Line comments begin with `//` and run to end of line. Block comments use
+`/* ... */`; nesting is supported by the Go front end only, not by the
+self-hosted `kcc` engine (see `docs/source/reference/syntax.rst`).
 
 ### 1.4 Literals
 
@@ -82,7 +84,7 @@ yet defined in the lexer.)
 
 ## 2. Types
 
-### 2.1 Primitive types Ã¢Å“â€¦
+### 2.1 Primitive types ✅
 
 | Type | Description |
 |------|-------------|
@@ -97,17 +99,17 @@ yet defined in the lexer.)
 
 | Type | Status | Syntax | Description |
 |------|--------|--------|-------------|
-| Array | Ã¢Å“â€¦ | `[v1, v2, v3]` | Homogeneous list |
-| Map | Ã¢Å“â€¦ | `{k1: v1, k2: v2}` | Key-value store |
-| Slice | Ã¢Å“â€¦ | `arr[start:end]` | View over an array (open-ended with nil end) |
-| Struct | Ã¢Å“â€¦ | `struct Name { f: T, ... }` | Named field record |
-| Enum | Ã¢Å“â€¦ | `enum Name { A, B(int) }` | Algebraic data type with payload variants |
-| Matrix | Ã¢Å“â€¦ | `matrix Name[rows, cols] of float64` | Continuous row-major 2D array, AVX2-optimized |
-| Tensor | Ã°Å¸â€œÂ | `Tensor<f32, [32, 3]>` | Parametric N-D tensor with shape |
-| Pointer | Ã¢Å“â€¦ | `*T` | Raw C pointer |
-| Reference | Ã¢Å“â€¦ | `&T` / `&mut T` | Safe immutable/mutable borrow |
+| Array | ✅ | `[v1, v2, v3]` | Homogeneous list |
+| Map | ✅ | `{k1: v1, k2: v2}` | Key-value store |
+| Slice | ✅ | `arr[start:end]` | View over an array (open-ended with nil end) |
+| Struct | ✅ | `struct Name { f: T, ... }` | Named field record |
+| Enum | ✅ | `enum Name { A, B(int) }` | Algebraic data type with payload variants |
+| Matrix | ✅ | `matrix Name[rows, cols] of float64` | Continuous row-major 2D array, AVX2-optimized |
+| Tensor | 📝 | `Tensor<f32, [32, 3]>` | Parametric N-D tensor with shape |
+| Pointer | ✅ | `*T` | Raw C pointer |
+| Reference | ✅ | `&T` / `&mut T` | Safe immutable/mutable borrow |
 
-### 2.3 Option / Result Ã¢Å“â€¦
+### 2.3 Option / Result ✅
 
 | Type | Constructors | Purpose |
 |------|--------------|---------|
@@ -126,7 +128,7 @@ incomplete match passes `kcc check`; at runtime an unmatched match evaluates to
 the matched value itself, because that is what the generated code initialises
 the result to before testing any arm.
 
-### 2.4 Linear & packed types Ã°Å¸Å¸Â¡
+### 2.4 Linear & packed types 🟡
 
 | Modifier | Example | Meaning |
 |----------|---------|---------|
@@ -137,7 +139,7 @@ the result to before testing any arm.
 
 ## 3. Grammar (concrete syntax)
 
-### 3.1 Program structure Ã¢Å“â€¦
+### 3.1 Program structure ✅
 
 ```
 program    := statement*
@@ -151,7 +153,7 @@ statement  := funcDecl | varDecl | print | return | if | while | for
 `func` / `fn` both declare functions; `fn` also introduces lambdas and there is
 a `TokenFn` for function-pointer expressions.
 
-### 3.2 Functions Ã¢Å“â€¦
+### 3.2 Functions ✅
 
 ```
 func name(p1: T1, p2: T2) -> R { stmt* }
@@ -161,7 +163,7 @@ fn   name(p1: T1, p2: T2) -> R { stmt* }
 Parameter types are optional. `-> R` return type. Function bodies are statement
 lists.
 
-### 3.3 Variables Ã¢Å“â€¦
+### 3.3 Variables ✅
 
 ```
 let  x = expr          // inferred type
@@ -170,7 +172,7 @@ var  x = expr          // alternative to `let`
 matrix M[rows, cols] of T   // matrix variable
 ```
 
-### 3.4 Control flow Ã¢Å“â€¦
+### 3.4 Control flow ✅
 
 ```
 if cond { ... } else { ... }
@@ -191,7 +193,7 @@ name-resolution error (Go `error[K002]`, kcc `error[K102]`) on both engines.
 `for-in`, `while`, `if` and `Block` bodies do **not** create that boundary in
 the checker; their declarations remain visible after the construct.
 
-### 3.5 Match Ã¢Å“â€¦
+### 3.5 Match ✅
 
 ```
 match value {
@@ -219,7 +221,7 @@ check time: an undeclared enum type in a pattern or construction raises
 defers those two to the C compiler instead; go check passes and the build
 fails on the undeclared tag constant).
 
-### 3.6 Error propagation Ã°Å¸Å¸Â¡
+### 3.6 Error propagation 🟡
 
 ```
 func mayFail() -> Result { ... }
@@ -285,7 +287,7 @@ unit (pre-existing CLI behavior, not a language rule).
 
 ## 4. Expressions
 
-### 4.1 Operator precedence Ã¢Å“â€¦
+### 4.1 Operator precedence ✅
 
 | Precedence | Operators | Associativity |
 |-----------|-----------|---------------|
@@ -299,7 +301,7 @@ unit (pre-existing CLI behavior, not a language rule).
 | 6 | `<< >>` | left |
 | 7 | `+ -` | left |
 | 8 | `* / %` | left |
-| unary | `- ! & @` | Ã¢â‚¬â€ |
+| unary | `- ! & @` | — |
 
 A HIGHER number binds TIGHTER. The bitwise and shift levels (2-4 and 6)
 were added in increment 151P0 and the table matches C, because Karkain
@@ -337,7 +339,7 @@ two, exactly as it does in Rust.
 Out of scope and still unimplemented: compound assignment (`&=`, `<<=`),
 and `~` (bitwise not).
 
-### 4.2 Expression forms Ã¢Å“â€¦
+### 4.2 Expression forms ✅
 
 - Primary: literals, identifiers, parenthesized expressions
 - Call: `name(args...)`, `C.func(args)` C interop, `ops.*` tensor ops, `qpu.*` quantum ops
@@ -354,21 +356,21 @@ and `~` (bitwise not).
 - Enum variant: `Color.Red`, `Ok(42)`
 - Match (expression)
 
-### 4.3 GPU expressions Ã°Å¸â€œÂ
+### 4.3 GPU expressions 📝
 
-- `global_id(0|1|2)` Ã¢â‚¬â€ thread index per dimension
-- `barrier()` Ã¢â‚¬â€ thread-block sync
+- `global_id(0|1|2)` — thread index per dimension
+- `barrier()` — thread-block sync
 - `ops.*` tensor operations: `matmul`, `relu`, `softmax`, `conv2d`, `transpose`
-- `shape_of(x)` Ã¢â‚¬â€ query tensor shape
+- `shape_of(x)` — query tensor shape
 
-### 4.4 Quantum expressions Ã°Å¸â€œÂ
+### 4.4 Quantum expressions 📝
 
 - `measure q[i]`
 - `qpu.h(q[i])`, `qpu.cx(q[i], q[j])`, `qpu.rx(theta, q[i])`
 
-### 4.5 Coroutine/async expressions Ã°Å¸â€œÂ
+### 4.5 Coroutine/async expressions 📝
 
-- `co name(params) { ... }` Ã¢â‚¬â€ coroutine declaration
+- `co name(params) { ... }` — coroutine declaration
 - `async { ... }`, `await(expr)`, `yield(value)`
 - `ch <- value` (send), `<-ch` (receive), `chan<T>(bufsize)` (create)
 - `select { case ... }`
@@ -376,20 +378,20 @@ and `~` (bitwise not).
 
 ---
 
-## 5. Memory Model, Ownership & Borrowing Ã¢Å“â€¦
+## 5. Memory Model, Ownership & Borrowing ✅
 
 Karkain targets **safe by default, unsafe with `@raw`**.
 
 ### 5.1 Ownership rules
 - Every value has exactly one owner at a time.
 - Copying a value into a function parameter or return transfers ownership
-  (move semantics) Ã¢â‚¬â€ the source binding becomes unusable.
+  (move semantics) — the source binding becomes unusable.
 - Escape analysis (`pkg/parser/escape.go`, Phase 49) marks variables that
   escape their scope (passed to funcs, returned, or captured by a lambda).
 
 ### 5.2 Borrowing
-- `&x` Ã¢â‚¬â€ immutable borrow; multiple immutable borrows allowed, no mutation.
-- `&mut x` Ã¢â‚¬â€ exclusive mutable borrow; no other borrows while active.
+- `&x` — immutable borrow; multiple immutable borrows allowed, no mutation.
+- `&mut x` — exclusive mutable borrow; no other borrows while active.
 - The borrow checker (`pkg/sema/borrow_checker.go`, Phase 51) enforces lexical
   scoping of borrows.
 
@@ -420,9 +422,9 @@ by name with `error[K145]` and write no image. The real allocation grammar is
 `alloc(int, n)`; the earlier `alloc int[n]` spelling in documentation never
 parsed and is not a compiler defect.
 ### 5.3 Raw memory
-- `@raw(addr)` read, `@raw(addr, val)` write Ã¢â‚¬â€ escapes safety checks, target of
+- `@raw(addr)` read, `@raw(addr, val)` write — escapes safety checks, target of
   hardware/FFI access.
-- `alloc(T, n)` / `free(ptr)` Ã¢â‚¬â€ manual heap management.
+- `alloc(T, n)` / `free(ptr)` — manual heap management.
 - `addr`, `*T` pointer types for C interop.
 
 v1.2.44 slice 5: memory is runtime-managed. `alloc T[n]` builds a managed
@@ -431,8 +433,8 @@ safe and the value remains usable. Real C `free()` is deliberately not emitted
 (it would introduce use-after-free and double-free). The pre-existing `alloc`
 indexing defect is recorded separately. Gate: `TestPhaseV1244E_`.
 
-### 5.4 Linear types Ã°Å¸Å¸Â¡
-Values of `linear` types must be consumed exactly once Ã¢â‚¬â€ resource safety
+### 5.4 Linear types 🟡
+Values of `linear` types must be consumed exactly once — resource safety
 (file handles, allocations).
 
 v1.2.44 slice 3: both engines enforce exactly-once consumption with the same
@@ -446,7 +448,7 @@ recorded in `docs/audit/V1.2.44-MEMORY-SAFETY-BASELINE.md`.
 
 ## 6. Functions & Standard Builtins
 
-### 6.1 Builtin callables Ã¢Å“â€¦ (`pkg/codegen/lower.go`)
+### 6.1 Builtin callables ✅ (`pkg/codegen/lower.go`)
 
 | Builtin | Description |
 |---------|-------------|
@@ -461,7 +463,7 @@ recorded in `docs/audit/V1.2.44-MEMORY-SAFETY-BASELINE.md`.
 | `appendArray(arr, x)` / `push(arr, x)` | Append (mutating) |
 | `delete(map, k)` | Delete key (mutating) |
 
-### 6.2 Runtime functions (`.kark` runtime supported) Ã¢Å“â€¦
+### 6.2 Runtime functions (`.kark` runtime supported) ✅
 `getArgs`, `openFile`, `readLine`, `closeFile`, `createFile`, `writeToFile`,
 `system`, `removeFile`, `substr`, `replaceExtension` (self-hosted compiler uses
 these; runtime provided by `runtime.c` supporting the compiler itself).
@@ -487,8 +489,10 @@ byte-wise; case conversion is ASCII-only and leaves multibyte text untouched.
 Malformed hex/base64 raise the Phase 100 runtime-error model
 (`runtime error: invalid hex string at <file>:<line>`, exit non-zero) rather
 than returning incorrect data. Digests are hex-lowercase, deterministic and
-verified against NIST vectors. `stdlib/{core,math,system,gpu,async}` remain
-outside the importable surface (see Phase 109 report).
+verified against NIST vectors. This table is the Phase 109 surface and is no
+longer the complete inventory: `std.core`, `std.math`, `std.system` and others
+now exist. The authoritative importable surface is
+`docs/source/reference/stable-api.rst` and `docs/source/stdlib/index.rst`.
 
 ### 6.3 SIMD & vector types (Phase 106)
 Lane-vector variables are declared with array-of-scalar annotations
@@ -519,35 +523,35 @@ engine for these builtins is post-106 (its parser already accepts `@simd_*`).
 
 ## 7. Heterogeneous Backends
 
-### 7.1 Compiler pipeline Ã¢Å“â€¦
+### 7.1 Compiler pipeline ✅
 
 ```
-.kark Ã¢â€ â€™ lexer Ã¢â€ â€™ parser (AST) Ã¢â€ â€™ SSA IR Ã¢â€ â€™ optimizer Ã¢â€ â€™ verifier Ã¢â€ â€™ C23 Ã¢â€ â€™ GCC/Clang/MSVC Ã¢â€ â€™ binary
+.kark → lexer → parser (AST) → SSA IR → optimizer → verifier → C23 → GCC/Clang/MSVC → binary
 ```
 
-- **Primary path (SSA):** `pkg/ir/ssa` Ã¢â‚¬â€ block-param CFG (no phis), variable
+- **Primary path (SSA):** `pkg/ir/ssa` — block-param CFG (no phis), variable
   memory cells, ops `{Const, BinOp, UnOp, Call, CallVoid, Br, Jmp, Ret,
   IndexGet, IndexSet, Print, RawC, OpLoad, OpStore}`.
-- **Fallback path:** legacy direct AST Ã¢â€ â€™ C (`pkg/codegen/codegen.go`) used when
+- **Fallback path:** legacy direct AST → C (`pkg/codegen/codegen.go`) used when
   SSA lowering fails (safety net).
 - Verified by `pkg/ir/ssa/verify.go`.
 
-### 7.2 GPU kernel Ã¢â€ â€™ WGSL/OpenCL/SPIR-V Ã°Å¸â€œÂ
+### 7.2 GPU kernel → WGSL/OpenCL/SPIR-V 📝
 
 - `kernel` functions, `global_id`, `barrier` emit through
   `pkg/codegen/{wgsl,gpu,spirv}.go`.
 - Host launcher auto-generation via `gpu_host.go`.
 - Tensor ops emit to WGSL (`tensor_wgsl.go`).
 
-### 7.3 Quantum Ã¢â€ â€™ OpenQASM 3 / QIR Ã°Å¸â€œÂ
+### 7.3 Quantum → OpenQASM 3 / QIR 📝
 
-- Bare gate syntax: `H q[0]`, `CNOT q[0], q[1]`, `Rx(ÃŽÂ¸) q[2]`
+- Bare gate syntax: `H q[0]`, `CNOT q[0], q[1]`, `Rx(θ) q[2]`
 - Emitters: `pkg/codegen/{qasm,qir,openpulse}.go`
 - Safety analysis: `pkg/sema/quantum.go` (no-cloning theorem, measurement
   collapse, gate-after-measurement).
 - Noise simulation, error correction, distribution planner present in sema.
 
-### 7.4 Actor distributed concurrency Ã°Å¸â€œÂ
+### 7.4 Actor distributed concurrency 📝
 
 - `actor`/`spawn`/`receive`/`channel`/`send` (phases 16/37), runtime
   `pkg/runtime/actor_system.go`.
@@ -575,14 +579,14 @@ engine for these builtins is post-106 (its parser already accepts `@simd_*`).
 - Both task-control builtins are available on the Go and kcc engines and are
   gated by `pkg/cli/phase_p02_task_cancel_test.go`.
 
-### 7.5 Coroutine / green-thread scheduler Ã°Å¸Å¸Â¡
+### 7.5 Coroutine / green-thread scheduler 🟡
 
 - `co` declarations, `async`/`await`/`yield`, channels, `select`, `gospawn`
   (Phase 38), runtime `pkg/runtime/coroutine.go`.
 
 ---
 
-## 8. Macros & Metaprogramming Ã°Å¸Å¸Â¡
+## 8. Macros & Metaprogramming 🟡
 
 | Form | Syntax | Notes |
 |------|--------|-------|
@@ -615,7 +619,7 @@ Instantiation is monomorphic (compile-time per concrete type argument).
 
 ---
 
-## 10. Package Manager (KPM) Ã¢Å“â€¦
+## 10. Package Manager (KPM) ✅
 
 `karkain pkg ...` subcommands (all in the single `karkain.exe` binary):
 
@@ -642,10 +646,10 @@ math = { version = "^1.0.0", source = "registry" }
 default = ["std"]
 ```
 
-### 10.2 Version syntax (semver) Ã¢Å“â€¦
+### 10.2 Version syntax (semver) ✅
 
-`1.2.3` exact Ã‚Â· `^1.2.3` compatible Ã‚Â· `~1.2.3` patch Ã‚Â· `>=1.0 <2.0` range Ã‚Â·
-`1.2.x` wildcard Ã‚Â· `*` any.
+`1.2.3` exact · `^1.2.3` compatible · `~1.2.3` patch · `>=1.0 <2.0` range ·
+`1.2.x` wildcard · `*` any.
 
 Lock file `karkain.lock`, SHA-256 integrity checks (`pkg/pm/integrity.go`),
 auth token at `~/.karkain/auth.json`. Registry endpoint:
@@ -653,7 +657,7 @@ auth token at `~/.karkain/auth.json`. Registry endpoint:
 
 ---
 
-## 11. C Interop Ã¢Å“â€¦
+## 11. C Interop ✅
 
 ```
 import { <raw C code> }
@@ -669,16 +673,141 @@ function calls use the `C.` prefix (`C.sqrt(...)`). FFI package
 
 | Tool | Status | Notes |
 |------|--------|-------|
-| `run` | Ã¢Å“â€¦ | Compile & execute |
-| `build` | Ã¢Å“â€¦ | Native executable |
-| `transpile` | Ã¢Å“â€¦ | Emit C (keeps `.c`) |
-| `check` | Ã¢Å“â€¦ | Parse + semantic validation |
-| `test` | Ã¢Å“â€¦ | Discover/run `*_test.kark` |
-| `lsp` | Ã°Å¸Å¸Â¡ | Go-based LSP server (`pkg/lsp`) |
-| `jit` | Ã°Å¸Å¸Â¡ | `pkg/jit` JIT/FFI |
-| Debug mode | Ã¢Å“â€¦ | `-g` emits `#line` + `-line N "file.kark"` directives; native pipeline emits DWARF 4 sections `.debug_info`/`.debug_abbrev`/`.debug_str`/`.debug_line` (`pkg/codegen/dwarf.go` + self-hosted `dwarf_parse.go` reader) |
-| Verbose | Ã¢Å“â€¦ | `--verbose` pipeline logging |
-| Targets | Ã°Å¸Å¸Â¡ | native, wasm32-wasi |
+| `run` | ✅ | Compile & execute |
+| `build` | ✅ | Native executable |
+| `transpile` | ✅ | Emit C (keeps `.c`) |
+| `check` | ✅ | Parse + semantic validation |
+| `test` | ✅ | Discover/run `*_test.kark` |
+| `lsp` | ✅ | LSP over stdio (`pkg/lsp`): diagnostics, semantic tokens, hover, definition, completion (Phase 136) |
+| `jit` | 🟡 | `pkg/jit` JIT/FFI |
+| Debug mode | ✅ | `-g` emits `#line` + `-line N "file.kark"` directives; native pipeline emits DWARF 4 sections `.debug_info`/`.debug_abbrev`/`.debug_str`/`.debug_line` (`pkg/codegen/dwarf.go` + self-hosted `dwarf_parse.go` reader) |
+| Verbose | ✅ | `--verbose` pipeline logging |
+| Targets | 🟡 | C23 (all hosts), native x86-64 (Windows PE, Linux ELF, macOS Mach-O), wasm32-wasi (compile-only); see `docs/source/targets/host-targets.rst` |
+
+---
+
+## 13. Known Gaps & Non-conformances
+
+| Area | Gap | Tracking |
+|------|-----|----------|
+| Self-hosted compiler | `self_host_parser_test.kark` (retired in 1.0 cleanup); `src/compiler/*.kark` now complete (99+ gates) | Phase 88 → 99+ |
+| Enum payload variants | Payloads are recorded but semantically dropped at construction (the tag is observable); payload destructuring in match patterns is not part of the language | Phase 123 |
+| Struct codegen | Certain codegen paths incomplete | BUG-1 |
+| Option/Result match arms | Codegen edge cases | BUG-2 |
+| Index assignment | Specific patterns | BUG-3 |
+| GPU/quantum backends | Parsers exist; full emitters not conformance-tested | Phases 58-59 |
+| Concurrency stdlib | Actor/coroutine runtimes partial | Phases 57, 63 |
+| wasm32-wasi | Compile-only, no runtime execution | — |
+
+| Capability summary | See section 14 (Language Foundation) | Phase 102-F |
+
+---
+
+## 14. Capability Summary (Language Foundation)
+
+Status legend: **Y** = works identically on both engines (Go front end and the
+self-hosted `kcc` engine); **N** = not supported on either engine (kept out of
+the foundation corpus; parity preserved). Golden-output corpus:
+`examples/language_foundation/` (13 targets incl. `modules/` and `application/`),
+gated by `pkg/cli/phase102_foundation_test.go`.
+
+| Capability | Status | Notes |
+|------------|--------|-------|
+| Variables, `let`/`var` | Y | int/float/bool/string scalar typing |
+| Literals & arithmetic | Y | `+ - * / %`, precedence, comparisons |
+| Functions & returns | Y | params, named returns, multiple call sites |
+| Recursion | Y | factorial / fibonacci / fib-sum probes |
+| Arrays | Y | literal, `push`/`pop`/`get`/`set`, length, index assign |
+| Strings | Y | concat, index, length, prefix check |
+| `if` / `elif` / `else` | Y | incl. unparenthesized condition |
+| Loops | Y | `while`; C-style `for` with empty init; `for (let i = ...)` |
+| `match` | Y | int and string discriminants, enum-variant arms, wildcard arm |
+| Enums (ADT) | Y | `enum Name { A, B(int) }`; `EnumName.Variant` construction, equality, tag-only match arms; kcc checker K106/K113 (Phase 123) |
+| Maps | Y | literal, get/set/has, default-value semantics |
+| Structs | Y | `type T struct { ... }`, `,` and `;` field separators |
+| Records as methods | Y | record-as-first-argument idiom (no receiver syntax) |
+| Multi-file modules | Y | sibling assembly in one directory; qualified access `math.twice(21)` (Phase 103) |
+| Application layout | Y | parts of a project across files call each other |
+| Module `import` (sibling) | Y | `import math` qualifies calls within an assembly unit (Phase 103); no external package import |
+| Visibility (`public`) | Y | `public func/type/enum`; private cross-module calls rejected, exit 3 (Phase 103) |
+| Runtime error diagnostics | Y | div/mod-by-zero, array/string OOB (Phase 100) |
+| Stack traces on runtime error | Y | identical frames on both engines (Phase 101) |
+| Multi-error reporting | Y | ALL recoverable parse + resolve diagnostics in one invocation, exit 3, on both engine paths (Phase 105) |
+| HTTPS / TLS (C23 path) | Y | `https_request(method, host, port, path, body, verify)` builtin + `std.http` `https_get`/`https_post` on both engines; WinHTTP/Schannel on Windows, OpenSSL on POSIX; `verify=1` validates chain and hostname, `verify=0` disables cert checks for loopback tests only; native/WASM have no sockets (v1.2.17) |
+| Concurrent HTTP server (C23 path) | Y | `std.http` `http_serve_echo(host, port)` accepts in a loop and `spawn`s the named `http_echo_worker` per connection; both engines; native/WASM excluded by the socket/concurrency boundaries (v1.2.18) |
+| OS metrics / process enumeration (C23 path) | Y | `std.os` wrappers over `os_*` builtins: current PID, CPU count, total/available memory, monotonic uptime and a sorted 64-entry `"pid:name"` process list containing self; both engines; native/WASM excluded (v1.2.19) |
+| Portable OS/process control (C23 path) | Y | `std.env` `env_get/set/unset/has/path/temp_dir`, `std.filesystem` `fs_exists/is_dir/stat_size/stat_mtime/mkdir/remove` and `std.process` `proc_spawn_pid/kill_pid/wait_pid` wrappers over internal `osctl_*` builtins; both engines; native/WASM excluded (v1.2.34) |
+| JSON DOM (C23 path) | Y | `std.json` `json_dom_*` wrappers over `json_*` builtins: recursive parse to a Value tree, type inspection, dotted/indexed path query, escaped serialization and deterministic error strings; both engines; native/WASM excluded (v1.2.20) |
+| UDP / WebSocket (C23 path) | Y | `std.net` `udp_*` wrappers send/receive datagrams; `std.http` `ws_connect`/`ws_send`/`ws_recv` perform RFC 6455 handshake and masked text frames over `ws://`; both engines; native/WASM excluded (v1.2.21) |
+| Real SQLite driver (C23 path) | Y | `std.db` `db_sqlite_*` wrappers over vendored SQLite 3.46.1: open in-memory/file DB, exec SQL, query arrays of rows, close, deterministic errors; both engines; native/WASM excluded (v1.2.22) |
+| Incremental build | Y | `karkain build --incremental` dependency-aware content cache; `karkain clean` purges (Phase 105) |
+| `float64()` / `bool()` / `string()` casts | N | not accepted by either engine |
+| Closures / `fn` codegen | Y | `let f = fn(...)` lambdas incl. captures, siblings, nested, optional return type, capture MUTATION (Phase 130); byte-identical on both engines (pinned `examples/01-fundamentals/15_closures.kark` + `examples/closures/`) ; first-class fn values and higher-order calls shipped in Phase 133 |
+| `const` declarations | Y | Phase 112: immutable bindings with K113 reassignment rejection; v1.2.43 B1: integer const expressions (literals, earlier const refs, unary `-`, `+/-/*`) fold at compile time on both engines to `make_int(N)` (SPEC §3.2) |
+| `let mut` / `var` bindings | Y | v1.2.43 B2: `let mut` accepted on both engines; `var` is a deprecated alias for `let mut`; plain `let` stays mutable this release (D-3). Binding-level mutability only (D-5); no mutable public exports (D-6). Deprecation *warnings* and plain-`let` immutability enforcement are deferred — see `docs/source/language/mutability.rst` |
+| Structured type values | Y | v1.2.43 D4: the Go front end uses `sema.Type` and kcc uses an equivalent `[kind, name, elem]` value; `primitiveTag` derives from it, so canonical `float64` and its aliases are handled identically. Closes a measured gap where kcc accepted `float64 x = "hi"`. Full inference, generics and user-visible `Type` expressions remain deferred |
+| `move(x)` | Y | v1.2.44 slices 1–2: accepted on both engines and lowered to its operand with zero runtime cost; use-after-move (`use of moved value: 'x'`) and double-move (`cannot move 'x' — already moved`) are rejected on both engines (K003 on kcc, borrow-check diagnostic on Go) |
+| User `import` | N | deferred; sibling/module assembly only |
+| Visibility rules | Y | `public` on func/type/enum; private cross-module calls rejected (Phase 103; SPEC §15) |
+
+---
+
+## 15. Module System v2 (Core) — Phase 103
+
+Multi-file programs are compiled as a single assembly unit (sibling files in
+one directory, dependency files first, root file last). Within a unit,
+files form modules by name and calls resolve through the module contract.
+
+### 15.1 `public` export modifier
+
+`public` may prefix `func`, `type`, or `enum` declarations. It is the gate for
+cross-module access: a declaration without `public` is private to its file and
+cannot be called by another module.
+
+```
+# math.kark
+public func twice(x int) int { return x * 2 }
+func secret(x int) int { return x * 3 }   # private
+
+# main.kark
+import math
+func main() {
+    println(math.twice(21))     # 42
+}
+```
+
+`public` before `let`/`var` is a parse error on both engines (only
+func/type/enum are exportable in the Core phase). Stdlib files are exempt from
+the private rule: stdlib functions are framework API surface. Phase 109
+(Standard Library v2) ships the importable `std.*` modules without physical
+`public` markers — the exemption is retained and physical markers are deferred
+to a future stdlib hardening phase.
+
+### 15.2 Qualified calls
+
+`module.function(args)` — in expression and statement position — binds to the
+named module's public export. The self-hosted engine lowers qualified calls to
+the same flat user-function symbol as bare calls; record-idiom receiver calls
+(`acc.deposit(10)`) use the same AST shape and are interchangeable in codegen.
+`C.*` remains reserved for C interop (dotted, not module-resolved).
+
+### 15.3 Diagnostics (exit 3)
+
+| Condition | Diagnostic |
+|-----------|------------|
+| caller lacks `import module` | `module 'm' is not imported; add 'import m'` |
+| qualifier is not a unit file | `module 'm' is not part of the compile unit` |
+| undefined function | `function 'x' is not defined` |
+| wrong module | `function 'x' is not exported by module 'm' (defined in '...')` |
+| private | `function 'x' in module 'm' is private and cannot be called by another module` |
+| collision | existing flat-unit duplicate-definition diagnostic |
+
+### 15.4 Deferred to Module System v2.1
+
+Re-exports (`import math.expose ...`), aliasing (`import math as m`),
+`public let/var` value exports, and cross-module qualified *construction* of
+private types (parsing records `.Public` on struct/enum; check stays
+conservative in Core).
 
 ---
 
@@ -793,131 +922,6 @@ function call, and return. The owner is responsible for deallocation.
 
 ---
 
-## 13. Known Gaps & Non-conformances
-
-| Area | Gap | Tracking |
-|------|-----|----------|
-| Self-hosted compiler | `self_host_parser_test.kark` (retired in 1.0 cleanup); `src/compiler/*.kark` now complete (99+ gates) | Phase 88 → 99+ |
-| Enum payload variants | Payloads are recorded but semantically dropped at construction (the tag is observable); payload destructuring in match patterns is not part of the language | Phase 123 |
-| Struct codegen | Certain codegen paths incomplete | BUG-1 |
-| Option/Result match arms | Codegen edge cases | BUG-2 |
-| Index assignment | Specific patterns | BUG-3 |
-| GPU/quantum backends | Parsers exist; full emitters not conformance-tested | Phases 58-59 |
-| Concurrency stdlib | Actor/coroutine runtimes partial | Phases 57, 63 |
-| wasm32-wasi | Compile-only, no runtime execution | Ã¢â‚¬â€ |
-
-| Capability summary | See section 14 (Language Foundation) | Phase 102-F |
-
----
-
-## 14. Capability Summary (Language Foundation)
-
-Status legend: **Y** = works identically on both engines (Go front end and the
-self-hosted `kcc` engine); **N** = not supported on either engine (kept out of
-the foundation corpus; parity preserved). Golden-output corpus:
-`examples/language_foundation/` (13 targets incl. `modules/` and `application/`),
-gated by `pkg/cli/phase102_foundation_test.go`.
-
-| Capability | Status | Notes |
-|------------|--------|-------|
-| Variables, `let`/`var` | Y | int/float/bool/string scalar typing |
-| Literals & arithmetic | Y | `+ - * / %`, precedence, comparisons |
-| Functions & returns | Y | params, named returns, multiple call sites |
-| Recursion | Y | factorial / fibonacci / fib-sum probes |
-| Arrays | Y | literal, `push`/`pop`/`get`/`set`, length, index assign |
-| Strings | Y | concat, index, length, prefix check |
-| `if` / `elif` / `else` | Y | incl. unparenthesized condition |
-| Loops | Y | `while`; C-style `for` with empty init; `for (let i = ...)` |
-| `match` | Y | int and string discriminants, enum-variant arms, wildcard arm |
-| Enums (ADT) | Y | `enum Name { A, B(int) }`; `EnumName.Variant` construction, equality, tag-only match arms; kcc checker K106/K113 (Phase 123) |
-| Maps | Y | literal, get/set/has, default-value semantics |
-| Structs | Y | `type T struct { ... }`, `,` and `;` field separators |
-| Records as methods | Y | record-as-first-argument idiom (no receiver syntax) |
-| Multi-file modules | Y | sibling assembly in one directory; qualified access `math.twice(21)` (Phase 103) |
-| Application layout | Y | parts of a project across files call each other |
-| Module `import` (sibling) | Y | `import math` qualifies calls within an assembly unit (Phase 103); no external package import |
-| Visibility (`public`) | Y | `public func/type/enum`; private cross-module calls rejected, exit 3 (Phase 103) |
-| Runtime error diagnostics | Y | div/mod-by-zero, array/string OOB (Phase 100) |
-| Stack traces on runtime error | Y | identical frames on both engines (Phase 101) |
-| Multi-error reporting | Y | ALL recoverable parse + resolve diagnostics in one invocation, exit 3, on both engine paths (Phase 105) |
-| HTTPS / TLS (C23 path) | Y | `https_request(method, host, port, path, body, verify)` builtin + `std.http` `https_get`/`https_post` on both engines; WinHTTP/Schannel on Windows, OpenSSL on POSIX; `verify=1` validates chain and hostname, `verify=0` disables cert checks for loopback tests only; native/WASM have no sockets (v1.2.17) |
-| Concurrent HTTP server (C23 path) | Y | `std.http` `http_serve_echo(host, port)` accepts in a loop and `spawn`s the named `http_echo_worker` per connection; both engines; native/WASM excluded by the socket/concurrency boundaries (v1.2.18) |
-| OS metrics / process enumeration (C23 path) | Y | `std.os` wrappers over `os_*` builtins: current PID, CPU count, total/available memory, monotonic uptime and a sorted 64-entry `"pid:name"` process list containing self; both engines; native/WASM excluded (v1.2.19) |
-| Portable OS/process control (C23 path) | Y | `std.env` `env_get/set/unset/has/path/temp_dir`, `std.filesystem` `fs_exists/is_dir/stat_size/stat_mtime/mkdir/remove` and `std.process` `proc_spawn_pid/kill_pid/wait_pid` wrappers over internal `osctl_*` builtins; both engines; native/WASM excluded (v1.2.34) |
-| JSON DOM (C23 path) | Y | `std.json` `json_dom_*` wrappers over `json_*` builtins: recursive parse to a Value tree, type inspection, dotted/indexed path query, escaped serialization and deterministic error strings; both engines; native/WASM excluded (v1.2.20) |
-| UDP / WebSocket (C23 path) | Y | `std.net` `udp_*` wrappers send/receive datagrams; `std.http` `ws_connect`/`ws_send`/`ws_recv` perform RFC 6455 handshake and masked text frames over `ws://`; both engines; native/WASM excluded (v1.2.21) |
-| Real SQLite driver (C23 path) | Y | `std.db` `db_sqlite_*` wrappers over vendored SQLite 3.46.1: open in-memory/file DB, exec SQL, query arrays of rows, close, deterministic errors; both engines; native/WASM excluded (v1.2.22) |
-| Incremental build | Y | `karkain build --incremental` dependency-aware content cache; `karkain clean` purges (Phase 105) |
-| `float64()` / `bool()` / `string()` casts | N | not accepted by either engine |
-| Closures / `fn` codegen | Y | `let f = fn(...)` lambdas incl. captures, siblings, nested, optional return type, capture MUTATION (Phase 130); byte-identical on both engines (pinned `examples/01-fundamentals/15_closures.kark` + `examples/closures/`) — first-class fn values / higher-order calls documented post-130 |
-| `const` declarations | Y | Phase 112: immutable bindings with K113 reassignment rejection; v1.2.43 B1: integer const expressions (literals, earlier const refs, unary `-`, `+/-/*`) fold at compile time on both engines to `make_int(N)` (SPEC §3.2) |
-| `let mut` / `var` bindings | Y | v1.2.43 B2: `let mut` accepted on both engines; `var` is a deprecated alias for `let mut`; plain `let` stays mutable this release (D-3). Binding-level mutability only (D-5); no mutable public exports (D-6). Deprecation *warnings* and plain-`let` immutability enforcement are deferred — see `docs/source/language/mutability.rst` |
-| Structured type values | Y | v1.2.43 D4: the Go front end uses `sema.Type` and kcc uses an equivalent `[kind, name, elem]` value; `primitiveTag` derives from it, so canonical `float64` and its aliases are handled identically. Closes a measured gap where kcc accepted `float64 x = "hi"`. Full inference, generics and user-visible `Type` expressions remain deferred |
-| `move(x)` | Y | v1.2.44 slices 1–2: accepted on both engines and lowered to its operand with zero runtime cost; use-after-move (`use of moved value: 'x'`) and double-move (`cannot move 'x' — already moved`) are rejected on both engines (K003 on kcc, borrow-check diagnostic on Go) |
-| User `import` | N | deferred; sibling/module assembly only |
-| Visibility rules | N | deferred to module system v2 (Phase 103) |
-
----
-
-## 15. Module System v2 (Core) — Phase 103
-
-Multi-file programs are compiled as a single assembly unit (sibling files in
-one directory, dependency files first, root file last). Within a unit,
-files form modules by name and calls resolve through the module contract.
-
-### 15.1 `public` export modifier
-
-`public` may prefix `func`, `type`, or `enum` declarations. It is the gate for
-cross-module access: a declaration without `public` is private to its file and
-cannot be called by another module.
-
-```
-# math.kark
-public func twice(x int) int { return x * 2 }
-func secret(x int) int { return x * 3 }   # private
-
-# main.kark
-import math
-func main() {
-    println(math.twice(21))     # 42
-}
-```
-
-`public` before `let`/`var` is a parse error on both engines (only
-func/type/enum are exportable in the Core phase). Stdlib files are exempt from
-the private rule: stdlib functions are framework API surface. Phase 109
-(Standard Library v2) ships the importable `std.*` modules without physical
-`public` markers — the exemption is retained and physical markers are deferred
-to a future stdlib hardening phase.
-
-### 15.2 Qualified calls
-
-`module.function(args)` — in expression and statement position — binds to the
-named module's public export. The self-hosted engine lowers qualified calls to
-the same flat user-function symbol as bare calls; record-idiom receiver calls
-(`acc.deposit(10)`) use the same AST shape and are interchangeable in codegen.
-`C.*` remains reserved for C interop (dotted, not module-resolved).
-
-### 15.3 Diagnostics (exit 3)
-
-| Condition | Diagnostic |
-|-----------|------------|
-| caller lacks `import module` | `module 'm' is not imported; add 'import m'` |
-| qualifier is not a unit file | `module 'm' is not part of the compile unit` |
-| undefined function | `function 'x' is not defined` |
-| wrong module | `function 'x' is not exported by module 'm' (defined in '...')` |
-| private | `function 'x' in module 'm' is private and cannot be called by another module` |
-| collision | existing flat-unit duplicate-definition diagnostic |
-
-### 15.4 Deferred to Module System v2.1
-
-Re-exports (`import math.expose ...`), aliasing (`import math as m`),
-`public let/var` value exports, and cross-module qualified *construction* of
-private types (parsing records `.Public` on struct/enum; check stays
-conservative in Core).
-
----
-
 ## Appendix A: Keyword Reference Table
 
 | Keyword | Token | Domain |
@@ -930,7 +934,7 @@ conservative in Core).
 | `while` / `for` / `in` | WHILE / FOR / IN | loops |
 | `break` / `continue` | BREAK / CONTINUE | loops |
 | `match` | MATCH | ADT |
-| `import` | IMPORT | C interop |
+| `import` | IMPORT | module import (`import math`, `import std.x`) and C interop blocks (`import "C" { ... }`) |
 | `struct` / `type` / `enum` | STRUCT / TYPE / ENUM | types |
 | `bool` / `bigint` / `bigfloat` | BOOL / BIGINT / BIGFLOAT | types |
 | `true` / `false` | TRUE / FALSE | literals |
@@ -947,6 +951,9 @@ conservative in Core).
 Contextual (not lexer keywords, recognized by parser in context): `simd`,
 `derive`, `tag`.
 
+`const` and `public` are also reserved words (see
+`docs/source/reference/keywords.rst`); this table predates them.
+
 ---
 
 ## Appendix B: Pipeline Validation
@@ -954,16 +961,20 @@ Contextual (not lexer keywords, recognized by parser in context): `simd`,
 To verify the spec matches reality, run:
 
 ```
+go build ./...
+go vet ./pkg/... ./cmd/...
 go test ./pkg/lexer/... ./pkg/parser/... ./pkg/codegen/... ./pkg/pm/... -count=1
 ```
 
-and the E2E corpus:
+and the example corpus through its own verifier (a flat `examples/*.kark` glob
+no longer matches the categorized layout):
 
 ```
-for f in examples/*.kark; do ./karkain run "$f"; done
+.\scripts\verify-examples.ps1
+go test ./pkg/cli -run TestPhase114_ -count=1
 ```
 
 ---
 
-*This is a living document. Sections transition from Ã°Å¸â€œÂÃ¢â€ â€™Ã°Å¸Å¸Â¡Ã¢â€ â€™Ã¢Å“â€¦ as the compiler
+*This is a living document. Sections transition from 📝→🟡→✅ as the compiler
 implements them, and conformance tests are added.*
