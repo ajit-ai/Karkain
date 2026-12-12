@@ -69,6 +69,11 @@ package cli
 //     pin assertion as `[ok] kir text: 26292 lines` and
 //     `[ok] kir verify: 26292 lines ok`.
 //
+//   - 26376 — CI run 48968031757 (PR #197, v1.2.60 explain): +84, the .kark
+//     explain registry and `--list` in src/compiler/explain.kark and
+//     src/compiler/main.kark. Reported by the failed pin assertion as
+//     `[ok] kir text: 26376 lines` and `[ok] kir verify: 26376 lines ok`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 26292
+const wholeTreeKIRPin = 26376

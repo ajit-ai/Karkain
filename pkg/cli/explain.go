@@ -102,13 +102,21 @@ func ExplainCommand(code string) CommandResult {
 	return CommandResult{ExitCode: ExitSuccess, Message: ""}
 }
 
-// ExplainListCommand prints every registered code with its meaning.
-func ExplainListCommand() CommandResult {
+// ExplainListText renders every registered code with its meaning, sorted by
+// code, one per line. It is the single source of the `--list` output.
+func ExplainListText() string {
 	sorted := make([]explanation, len(errorRegistry))
 	copy(sorted, errorRegistry)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Code < sorted[j].Code })
+	var b strings.Builder
 	for _, e := range sorted {
-		fmt.Printf("%-22s %s\n", e.Code, e.Meaning)
+		fmt.Fprintf(&b, "%-22s %s\n", e.Code, e.Meaning)
 	}
+	return b.String()
+}
+
+// ExplainListCommand prints every registered code with its meaning.
+func ExplainListCommand() CommandResult {
+	fmt.Print(ExplainListText())
 	return CommandResult{ExitCode: ExitSuccess, Message: ""}
 }

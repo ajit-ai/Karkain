@@ -16,3 +16,17 @@ string sha256(string data) {
 string sha512(string data) {
     return sha512_hex(data)
 }
+
+// secure_eq compares two strings without an early exit at the first differing
+// byte, so the number of compared bytes does not depend on where they differ.
+// A length mismatch returns false immediately; lengths are already public.
+bool secure_eq(string a, string b) {
+    if (len(a) != len(b)) { return false }
+    let diff = 0
+    let i = 0
+    while (i < len(a)) {
+        diff = diff | (a[i] ^ b[i])
+        i = i + 1
+    }
+    return diff == 0
+}
