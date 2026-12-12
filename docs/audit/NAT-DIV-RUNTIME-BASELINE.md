@@ -124,7 +124,8 @@ hand-computed.
 | `go vet ./pkg/cli/` | - | **PASS** |
 | `gofmt -l` on the gate | - | clean |
 | `npx js-yaml ci.yml` | - | **PASS** |
-| KIR pin | CI measurement only | **PENDING** - not predicted locally |
+| KIR pin | CI measurement only | **PASS** - CI measured `text=26564 verify=26564` in BOTH jobs of run `48985698012` (from 26376), and it was re-pinned in `pkg/cli/kir_pin_test.go` from that measurement only; never predicted locally |
+| Pull-request CI | run `48986898183` | **PASS** - `Test` 19m25s (the NAT-DIV-RUNTIME step `completed/success`) and `kcc whole-tree self-check (Phase 122)` 6m35s |
 
 Measured corpus (executed; native == C23 for every row):
 
