@@ -162,3 +162,20 @@ Exit codes
    :doc:`/getting-started/dependencies` — dependency workflow.
    :doc:`/getting-started/project-layout` — directory layout including
    ``karkain.toml`` and the cache directory.
+
+KPack (planned)
+===============
+
+The v1.3.0 GA baseline defines **KPack**, a standalone native package
+manager that will be a separate executable from the compiler: ``kpack``
+will not be a ``kark`` subcommand, and each will run without the other
+installed. KPack will own resolution, fetching, verification, caching,
+installation, updates, removal, search and publishing, while the compiler
+toolchain stays with ``kark``. The registry *protocol* is part of KPack;
+operating a registry *service* is a separate decision.
+
+KPack is **not implemented**: no ``kpack`` executable, command, test or CI
+gate exists in this release. The ``karkain pkg`` commands documented above
+remain the only package manager. The architecture, measured starting point,
+ordered slices and acceptance gates are recorded in the repository's
+``docs/audit/KPACK-GA-BASELINE.md``.
