@@ -5438,15 +5438,13 @@ func natNativeScanIntExpr(e, plan, line, fns, depth) {
                 if (int(intLitVal(rhs)) == 0) {
                     return natNativeRefuse("division by zero (literal divisor)", line)
                 }
-            } else {
-                // A dynamic divisor can be zero at run time. idiv raises #DE,
-                // which the CLI reports as a SIGFPE -- the Phase-100 source-located
-                // "division by zero at <file>:<line>" diagnostic is LOST. Refuse
-                // by name so the C23 path handles it, as measured by
-                // TestKCCRun_FailureStillReportsAndExitsNonZero (CI run above).
-                return natNativeRefuse("division by a non-literal is not lowered by the " +
-                    "native driver (the runtime diagnostic is unavailable)", line)
             }
+            // NAT-DIV-RUNTIME: a non-literal divisor is now LOWERED, not
+            // refused. The lowering guards the two cases that fault the
+            // hardware (zero divisor, minimum-integer quotient overflow) and
+            // reports them through the Phase-100 native reporter, so the
+            // source-located diagnostic the refusal used to say was
+            // unavailable is exactly what the guard now emits.
         }
         if (depth >= natMaxBinDepth()) {
             return natNativeRefuse("expression nesting exceeds " + str(natMaxBinDepth()) +
@@ -6115,6 +6113,142 @@ func natExprHasIndex(e) {
     return 0
 }
 
+// NAT-DIV-RUNTIME: does this expression contain an integer division or
+// remainder whose DIVISOR is not an integer literal?
+//
+// This is the detector behind the program-wide "intern the division
+// diagnostics" flag. It is deliberately CONSERVATIVE in the safe direction:
+// over-detecting only appends three strings to the rodata section, while
+// under-detecting would let the lowering call karkain_runtime_error without
+// the reporter being emitted -- an undefined label, the exact D5 failure
+// class. So it descends into every expression form that can carry an int
+// sub-expression into the walker: binary, unary, index, call, slice, array
+// literal, map literal and the record base of a field access.
+func natExprHasDynDiv(e) {
+    string t = nodeType(e)
+    if (t == NODE_BINARY()) {
+        string op = binaryOp(e)
+        if ((op == "/" || op == "%") && nodeType(binaryRight(e)) != NODE_INT_LIT()) { return 1 }
+        if (natExprHasDynDiv(binaryLeft(e)) == 1) { return 1 }
+        return natExprHasDynDiv(binaryRight(e))
+    }
+    if (t == NODE_UNARY()) { return natExprHasDynDiv(unaryOperand(e)) }
+    if (t == NODE_INDEX()) {
+        if (natExprHasDynDiv(indexLeft(e)) == 1) { return 1 }
+        return natExprHasDynDiv(indexExpr(e))
+    }
+    if (t == NODE_CALL()) {
+        int i = 0
+        while (i < len(callArgs(e))) {
+            if (natExprHasDynDiv(callArgs(e)[i]) == 1) { return 1 }
+            i = i + 1
+        }
+        return 0
+    }
+    if (t == NODE_SLICE()) {
+        if (natExprHasDynDiv(sliceLeft(e)) == 1) { return 1 }
+        if (natNativeSliceBoundKind(sliceStart(e)) == 1) {
+            if (natExprHasDynDiv(sliceStart(e)) == 1) { return 1 }
+        }
+        if (natNativeSliceBoundKind(sliceEnd(e)) == 1) {
+            if (natExprHasDynDiv(sliceEnd(e)) == 1) { return 1 }
+        }
+        return 0
+    }
+    if (t == NODE_ARRAY_LIT()) {
+        Value els = arrayLitElems(e)
+        int i = 0
+        while (i < len(els)) {
+            if (natExprHasDynDiv(els[i]) == 1) { return 1 }
+            i = i + 1
+        }
+        return 0
+    }
+    if (t == NODE_MAP_LIT()) {
+        Value ks = mapKeys(e)
+        int i = 0
+        while (i < len(ks)) {
+            if (natExprHasDynDiv(ks[i]) == 1) { return 1 }
+            i = i + 1
+        }
+        Value vs = mapValues(e)
+        int j = 0
+        while (j < len(vs)) {
+            if (natExprHasDynDiv(vs[j]) == 1) { return 1 }
+            j = j + 1
+        }
+        return 0
+    }
+    if (t == NODE_DOT()) { return natExprHasDynDiv(dotLeft(e)) }
+    return 0
+}
+
+// natStmtHasDynDiv mirrors natStmtHasIndex's coverage for a dynamic division:
+// every position the driver can lower an integer expression in, recursing into
+// nested bodies.
+func natStmtHasDynDiv(n) {
+    string k = nodeType(n)
+    if (k == NODE_PRINT()) { return natExprHasDynDiv(printVal(n)) }
+    if (k == NODE_RETURN()) { return natExprHasDynDiv(retVal(n)) }
+    if (natNativeIsDecl(n)) { return natExprHasDynDiv(natNativeDeclValue(n)) }
+    if (k == NODE_EXPR_STMT()) { return natExprHasDynDiv(exprStmtExpr(n)) }
+    if (k == NODE_IF()) {
+        if (natExprHasDynDiv(ifCond(n)) == 1) { return 1 }
+        if (natStmtHasDynDivIn(ifCons(n)) == 1) { return 1 }
+        return natStmtHasDynDivIn(ifAlt(n))
+    }
+    if (k == NODE_WHILE()) {
+        if (natExprHasDynDiv(whileCond(n)) == 1) { return 1 }
+        return natStmtHasDynDivIn(whileBody(n))
+    }
+    if (k == NODE_FOR()) {
+        if (natExprHasDynDiv(forCond(n)) == 1) { return 1 }
+        if (len(forInit(n)) > 0 && natExprHasDynDiv(forInit(n)) == 1) { return 1 }
+        if (len(forPost(n)) > 0 && natExprHasDynDiv(forPost(n)) == 1) { return 1 }
+        return natStmtHasDynDivIn(forBody(n))
+    }
+    if (k == NODE_FOR_IN()) {
+        if (natExprHasDynDiv(forInIter(n)) == 1) { return 1 }
+        return natStmtHasDynDivIn(forInBody(n))
+    }
+    return 0
+}
+
+// natStmtHasDynDivIn is the statement-list form of natStmtHasDynDiv.
+func natStmtHasDynDivIn(stmts) {
+    int i = 0
+    while (i < len(stmts)) {
+        if (natStmtHasDynDiv(stmts[i]) == 1) { return 1 }
+        i = i + 1
+    }
+    return 0
+}
+
+// natNativeUsesDynDiv is the per-function form: does this body contain a
+// division by a runtime divisor anywhere?
+func natNativeUsesDynDiv(stmts) {
+    int i = 0
+    while (i < len(stmts)) {
+        if (natStmtHasDynDiv(stmts[i]) == 1) { return 1 }
+        i = i + 1
+    }
+    return 0
+}
+
+// natNativeProgramUsesDynDiv is the PROGRAM-wide form, main plus every callee,
+// for the same reason natNativeProgramStrLits is program-wide: rodata is one
+// section for the whole image, and a division in a callee needs the same
+// interned diagnostics as one in main.
+func natNativeProgramUsesDynDiv(body, fns) {
+    if (natNativeUsesDynDiv(body) == 1) { return 1 }
+    int fi = 0
+    while (fi < natNativeFuncCount(fns)) {
+        if (natNativeUsesDynDiv(natNativeFuncBodyAt(fns, fi)) == 1) { return 1 }
+        fi = fi + 1
+    }
+    return 0
+}
+
 func natNativeRodataList(stmts) {
     int lits = natNativeStrLiterals(stmts)
     Value strs = ["-", "\n"]
@@ -6702,6 +6836,89 @@ if (nodeType(expr) == NODE_IDENT()) {
 // reference rodata, a record or a string, and passing them would invite an arm that
 // does. Anything else falls through to the CALL arm, which is the only other integer
 // producer in this slice.
+// natCheckedIntDiv lowers `/` or `%` when the DIVISOR is a runtime value.
+// Entered with the dividend in RAX and the divisor in RCX -- the same state
+// the literal path starts from -- and leaves the result in RAX.
+//
+// x86 `idiv` faults (#DE) in exactly two cases: a zero divisor, and a quotient
+// that does not fit, which can only be INT64_MIN / -1. A hardware fault
+// carries no source location, so BOTH are guarded and reported through the
+// same karkain_runtime_error path the array-bounds check uses
+// (natArrayIndex), reusing the Phase-100 native reporter.
+//
+// INT64_MIN / -1: Karkain has no overflow rule yet (owner decision E-07), so
+// this does not silently wrap. It reports "integer division overflow". The C23
+// route is C undefined behaviour and traps on x86; the native route is
+// DEFINED and documented, which is the stricter of the two.
+//
+// INT64_MIN % -1: the mathematically correct remainder is 0 -- x % -1 is 0 for
+// every x -- so the modulo path returns it without dividing. That is correct
+// arithmetic, not an overflow choice.
+func natCheckedIntDiv(s, op, line, rctx) {
+    Value fz = natFresh(s, "divzero")
+    s = fz[0]
+    Value zeroLbl = fz[1]
+    Value fd = natFresh(s, "divdone")
+    s = fd[0]
+    Value doneLbl = fd[1]
+    Value fg = natFresh(s, "divgo")
+    s = fg[0]
+    Value goLbl = fg[1]
+    Value fo = natFresh(s, "divovf")
+    s = fo[0]
+    Value ovfLbl = fo[1]
+    int zeroKind = natStDivZeroKind(s)
+    int zeroLen = len("integer division by zero")
+    if (op == "%") {
+        zeroKind = natStModZeroKind(s)
+        zeroLen = len("integer modulo by zero")
+    }
+    // Zero divisor: idiv would fault with no location.
+    s = natTestRegReg(s, natRegRCX(), natRegRCX())
+    s = natJz(s, zeroLbl)
+    // Divisor -1: the only divisor that can overflow the quotient.
+    s = natCmpRegImm32(s, natRegRCX(), 0 - 1)
+    s = natJnz(s, goLbl)
+    if (op == "%") {
+        s = natXorRegReg(s, natRegRAX())
+        s = natJmp(s, doneLbl)
+    } else {
+        // `neg` sets OF exactly when the operand is INT64_MIN, so the
+        // overflow is detected without materialising that immediate (which
+        // C cannot even spell without an unsigned constant).
+        s = natNegReg(s, natRegRAX())
+        s = natJo(s, ovfLbl)
+        s = natJmp(s, doneLbl)
+    }
+    s = natMark(s, goLbl)
+    s = natCqo(s)
+    s = natIDivReg(s, natRegRCX())
+    if (op == "%") { s = natMovRegReg(s, natRegRAX(), natRegRDX()) }
+    s = natJmp(s, doneLbl)
+    s = natMark(s, zeroLbl)
+    s = natDivReporter(s, zeroKind, zeroLen, line, rctx)
+    if (op == "/") {
+        s = natMark(s, ovfLbl)
+        s = natDivReporter(s, natStDivOvfKind(s), len("integer division overflow"), line, rctx)
+    }
+    s = natMark(s, doneLbl)
+    return s
+}
+
+// natDivReporter emits the Phase-100 diagnostic call for a division fault,
+// with the argument convention of the array-bounds reporter: kind (RDI, RSI),
+// file (RDX, RCX), line (R8), then `call karkain_runtime_error`.
+func natDivReporter(s, kindOff, kindLen, line, rctx) {
+    s = natRodataRefOff(s, natRegRDI(), kindOff)
+    s = natMovRegImm32(s, natRegRSI(), kindLen)
+    s = natRodataRefOff(s, natRegRDX(), rctx[1])
+    s = natMovRegImm32(s, natRegRCX(), rctx[2])
+    s = natMovRegImm32(s, natRegR8(), line)
+    s = natCall32(s)
+    Value cr = natRel32(s, "karkain_runtime_error")
+    return cr[0]
+}
+
 func natEmitIntExpr(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
     string t = nodeType(e)
     if (t == NODE_ATOMIC_OP()) {
@@ -6765,19 +6982,21 @@ func natEmitIntExpr(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
         }
         if (op == "+") { return natAddRegReg(s, natRegRAX(), natRegRCX()) }
         if (op == "-") { return natSubRegReg(s, natRegRAX(), natRegRCX()) }
-        if (op == "/") {
+        if (op == "/" || op == "%") {
+            // A LITERAL divisor keeps the exact pre-NAT-DIV-RUNTIME sequence:
+            // the scan already rejected a literal zero, so no guard can fire
+            // and adding one would move frozen bytes for nothing.
+            //
             // NAT-DIV: cqo forms rdx:rax, idiv divides by the divisor in RCX.
-            // The quotient is already in RAX. Operand order is unchanged:
-            // RAX holds the left operand, RCX the right one.
-            s = natCqo(s)
-            return natIDivReg(s, natRegRCX())
-        }
-        if (op == "%") {
-            // Same division, but the value of `%` is the REMAINDER in RDX.
-            // Moving RDX to RAX keeps the expression-result register contract.
-            s = natCqo(s)
-            s = natIDivReg(s, natRegRCX())
-            return natMovRegReg(s, natRegRAX(), natRegRDX())
+            // The quotient is already in RAX (the remainder is in RDX), and
+            // the operand order is unchanged: RAX left, RCX right.
+            if (nodeType(binaryRight(e)) == NODE_INT_LIT()) {
+                s = natCqo(s)
+                s = natIDivReg(s, natRegRCX())
+                if (op == "%") { return natMovRegReg(s, natRegRAX(), natRegRDX()) }
+                return s
+            }
+            return natCheckedIntDiv(s, op, binaryLine(e), rctx)
         }
         return natMulRegReg(s, natRegRAX(), natRegRCX())
     }
@@ -9145,6 +9364,11 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMai
         }
     }
     if (usesStrIdx == 1) { usesRtErr = 1 }
+    // NAT-DIV-RUNTIME: a division or remainder by a RUNTIME divisor calls the
+    // same reporter for its zero-divisor and minimum-integer guards, so the
+    // helper, its four strings and the source basename must exist too.
+    int usesDynDiv = natNativeProgramUsesDynDiv(body, fns)
+    if (usesDynDiv == 1) { usesRtErr = 1 }
     // v1.2.40: rodata is a PROGRAM-wide resource. A literal in a called
     // function must be interned or its offset lookup indexes past the end of
     // the offsets array (measured as a natNativeLower array-index crash).
@@ -9203,6 +9427,16 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMai
     if (usesBoolPrint == 1) {
         strs = appendArray(strs, "true")
         strs = appendArray(strs, "false")
+    }
+    // NAT-DIV-RUNTIME: the three division diagnostics go LAST, for the same
+    // reason the bool words do -- a program with no runtime divisor keeps every
+    // existing offset unchanged. Unlike the array-bounds kind there is no
+    // oracle order to match: the Go native backend has no `/` or `%` lowering.
+    int divBase = len(strs)
+    if (usesDynDiv == 1) {
+        strs = appendArray(strs, "integer division by zero")
+        strs = appendArray(strs, "integer modulo by zero")
+        strs = appendArray(strs, "integer division overflow")
     }
     int ro = natRodataSection(strs)
     // The reporter's OWN four strings, read back OUT of the section's offset
@@ -9298,6 +9532,11 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMai
     // exists. natEmitStrIndex reads it from slot 18 at emission time.
     if (usesStrIdx == 1) {
         s = natSetStrIdxKind(s, ro[1][callBase + 2])
+    }
+    // NAT-DIV-RUNTIME: publish the three division kind offsets the same way,
+    // read back OUT of the section's offset array rather than assumed.
+    if (usesDynDiv == 1) {
+        s = natSetDivKinds(s, ro[1][divBase], ro[1][divBase + 1], ro[1][divBase + 2])
     }
     // NAT-FRAME: the map-stage flag is a property of the WHOLE PROGRAM, as it
     // is in the oracle (`b.usesMap` comes from scanMapUsage over the program,

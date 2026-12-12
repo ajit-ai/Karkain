@@ -248,6 +248,48 @@ node and the emitter substitutes 0 / len(s).
      - -
      - Refused by name (``chained string slicing is not lowered``)
 
+Native checked ``/`` and ``%`` (NAT-DIV-RUNTIME)
+================================================
+
+Integer division and remainder are lowered by the self-hosted native driver for
+both a literal divisor and a RUNTIME divisor. A runtime divisor is guarded: a
+zero divisor is a source-located runtime error (``integer division by zero`` /
+``integer modulo by zero``), never a hardware fault or a silent value. The
+minimum integer divided by ``-1`` is reported as ``integer division overflow``;
+the corresponding remainder is 0. The C23 route is undefined behaviour for the
+minimum-integer quotient and traps on x86, so the native route is the defined
+one -- the single deliberate deviation, documented rather than hidden.
+
+.. list-table:: Native division matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - ``/`` and ``%`` with a literal divisor
+     - Stable
+     - kcc native
+     - ``TestPhaseNATDivRuntime_LiteralDivisorRegression``
+   * - ``/`` and ``%`` with a runtime divisor
+     - Stable
+     - kcc native
+     - ``TestPhaseNATDivRuntime_ProgramsExecuteWithExactBytes``,
+       ``TestPhaseNATDivRuntime_MatchesTheCBackend``
+   * - Zero divisor
+     - Stable (runtime error)
+     - kcc native
+     - ``TestPhaseNATDivRuntime_ZeroDivisorIsARuntimeError``
+   * - Minimum integer ``/ -1`` (reported) and ``% -1`` (0)
+     - Stable
+     - kcc native
+     - ``TestPhaseNATDivRuntime_MinimumIntegerIsHandled``
+   * - Every native container validated
+     - Stable
+     - kcc native (ELF/PE/Mach-O); execution is host-only
+     - ``TestPhaseNATDivRuntime_EveryNativeTargetEmitsAValidImage``
+
 Persistent kcc artifact cache (v1.2.37)
 =======================================
 
