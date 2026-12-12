@@ -518,6 +518,10 @@ jobs:
       - name: Run v1.2.52g stdlib import-alone gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1252G_' -count=1 -timeout 40m
 
+      # v1.2.60: kcc owns `explain`; the .kark registry must match the Go oracle.
+      - name: Run v1.2.60 kcc explain parity gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1260_' -count=1 -timeout 30m
+
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1244F_' -count=1 -timeout 30m
@@ -1199,6 +1203,10 @@ jobs:
       # v1.2.52g: every importable stdlib module must import alone.
       - name: Run v1.2.52g stdlib import-alone gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1252G_' -count=1 -timeout 40m
+
+      # v1.2.60: kcc owns `explain`; the .kark registry must match the Go oracle.
+      - name: Run v1.2.60 kcc explain parity gate
+        run: go test ./pkg/cli/ -run 'TestPhaseV1260_' -count=1 -timeout 30m
 
       # v1.2.44 slice 6: exhaustive Option / Result match on both engines.
       - name: Run v1.2.44 exhaustive-match gate

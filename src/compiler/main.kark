@@ -64,6 +64,23 @@ func main() {
         return
     }
 
+    // v1.2.60: kcc owns `explain`. The registry is stdlib/diagnostics, so the
+    // code table lives in .kark; the Go command stays as the differential
+    // oracle until parity is proven.
+    if (command == "explain") {
+        if (argc < 3) {
+            print("Usage: kcc explain <error-code>")
+            return
+        }
+        string text = explainCode(args[2])
+        if (text == "") {
+            print("Error: unknown error code '" + args[2] + "'")
+            return
+        }
+        print(text)
+        return
+    }
+
     if (command == "check") {
         if (argc < 3) {
             print("Usage: karkain check <file.kark>")
