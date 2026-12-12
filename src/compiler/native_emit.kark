@@ -203,6 +203,10 @@ func natMask(which) {
   if (which == 73) { return 131 }                     // 0x83  jae rel32 (unsigned >=)
   if (which == 74) { return 135 }                     // 0x87  ja  rel32 (unsigned >)
   if (which == 75) { return 9 }                        // 0x09  or r/m64, r64
+    // NAT-DIV-RUNTIME: 0x80, the second byte of `jo rel32` (0F 80). Appended,
+    // never inserted: the table is a shared namespace and no existing selector
+    // may move.
+    if (which == 76) { return 128 }                    // 0x80  jo rel32 opcode
     return 0
 }
 
@@ -473,6 +477,10 @@ func natJccOpJle() { return natMask(29) }
 func natJccOpJg()  { return natMask(30) }
 
 func natJz(s, label)  { return natJcc(s, natJccOpJz(), label) }
+// natJo is `jo rel32`: jump when the last arithmetic set OF. NAT-DIV-RUNTIME
+// uses it after `neg` to detect INT64_MIN exactly -- `neg` sets OF only for
+// that one operand -- instead of materialising INT64_MIN as an immediate.
+func natJo(s, label)  { return natJcc(s, natMask(76), label) }
 func natJl(s, label)  { return natJcc(s, natJccOpJl(), label) }
 func natJge(s, label) { return natJcc(s, natJccOpJge(), label) }
 func natJle(s, label) { return natJcc(s, natJccOpJle(), label) }
@@ -645,7 +653,10 @@ func natNewEmitter(unused) {
     // Slot 20: the two rodata OFFSETS of "true"/"false", used by print_bool.
     // Empty when the program never prints a bool-valued call, so no existing
     // image moves a byte. Additive by the same rule as slot 19.
-    return [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], 0, [], 0, [], []]
+    // Slots 21-23 (NAT-DIV-RUNTIME): the rodata offsets of the three integer
+    // division diagnostics. Zero when the program has no division by a runtime
+    // divisor, so every existing emitter state keeps its current bytes.
+    return [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], 0, [], 0, [], [], 0, 0, 0]
 }
 
 func natStBoolOff(s) { return s[20] }
@@ -664,6 +675,26 @@ func natSetGlobalLits(s, lits) {
 func natStStrIdxKind(s) { return s[18] }
 func natSetStrIdxKind(s, off) {
     s[18] = off
+    return s
+}
+
+// NAT-DIV-RUNTIME: slots 21-23 are the rodata offsets of the three integer
+// division diagnostics -- "integer division by zero", "integer modulo by
+// zero" and "integer division overflow".
+//
+// They live in the emitter state for the same reason the string-index kind
+// does (slot 18): they are PROGRAM-wide facts read deep inside the shared
+// integer expression walker, and threading them through every frozen
+// natNativeLower recursion site would touch far more code than three additive
+// slots. Zero means "this program has no division by a runtime divisor", so
+// every existing emitter keeps its current bytes.
+func natStDivZeroKind(s) { return s[21] }
+func natStModZeroKind(s) { return s[22] }
+func natStDivOvfKind(s) { return s[23] }
+func natSetDivKinds(s, dz, mz, ov) {
+    s[21] = dz
+    s[22] = mz
+    s[23] = ov
     return s
 }
 

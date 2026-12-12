@@ -923,6 +923,12 @@ jobs:
             exit 1
           fi
 
+      # NAT-DIV-RUNTIME: checked `/` and `%` by a RUNTIME divisor on the kcc
+      # native targets. Executes host-native goldens, diffs against the C23
+      # backend, and asserts the zero-divisor and minimum-integer guards.
+      - name: Run NAT-DIV-RUNTIME native checked division gate
+        run: go test ./pkg/cli/ -run 'TestPhaseNATDivRuntime_' -count=1 -timeout 30m
+
       # Phase 122 moved to its OWN job (`kcc-whole-tree`). It is NOT skipped and NOT
       # weakened -- it still runs every subtest, including the whole-tree kcc
       # self-check. See that job for why it was moved.
