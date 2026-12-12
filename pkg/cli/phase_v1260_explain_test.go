@@ -42,6 +42,14 @@ func TestPhaseV1260_KccExplainParity(t *testing.T) {
 		}
 	}
 
+	listOut, err := exec.Command(kcc, "explain", "--list").CombinedOutput()
+	if err != nil {
+		t.Fatalf("kcc explain --list: %v\n%s", err, listOut)
+	}
+	if got, want := strings.ReplaceAll(string(listOut), "\r\n", "\n"), ExplainListText(); got != want {
+		t.Errorf("kcc explain --list mismatch: got %d bytes, want %d bytes", len(got), len(want))
+	}
+
 	out, _ := exec.Command(kcc, "explain", "NOPE-NOT-A-CODE").CombinedOutput()
 	if !strings.Contains(string(out), "unknown error code") {
 		t.Errorf("kcc explain of an unknown code should reject, got %q", out)

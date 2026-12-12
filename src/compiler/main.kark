@@ -72,6 +72,10 @@ func main() {
             print("Usage: kcc explain <error-code>")
             return
         }
+        if (args[2] == "--list") {
+            explainList()
+            return
+        }
         string text = explainCode(args[2])
         if (text == "") {
             print("Error: unknown error code '" + args[2] + "'")

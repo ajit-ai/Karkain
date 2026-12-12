@@ -101,3 +101,73 @@ func explainCode(code) {
 func explainCount() {
     return len(explainEntries())
 }
+
+// explainLess reports whether a sorts before b by ASCII byte order.
+func explainLess(a, b) {
+    let n = len(a)
+    if (len(b) < n) { n = len(b) }
+    let i = 0
+    while (i < n) {
+        let x = asciiVal(substr(a, i, 1))
+        let y = asciiVal(substr(b, i, 1))
+        if (x < y) { return true }
+        if (x > y) { return false }
+        i = i + 1
+    }
+    return len(a) < len(b)
+}
+
+// explainPad right-pads a code to Go's %-22s width.
+func explainPad(code) {
+    let out = code
+    while (len(out) < 22) { out = out + " " }
+    return out
+}
+
+// explainMeaningOf returns the meaning field of a registered code.
+func explainMeaningOf(code) {
+    let entries = explainEntries()
+    let i = 0
+    while (i < len(entries)) {
+        let parts = explainSplit(entries[i])
+        if (parts[0] == code) { return parts[1] }
+        i = i + 1
+    }
+    return ""
+}
+
+// explainList prints every registered code with its meaning, sorted by code,
+// matching `karkain explain --list` (Go: sort by Code, "%-22s %s").
+func explainList() {
+    let entries = explainEntries()
+    let codes = []
+    let i = 0
+    while (i < len(entries)) {
+        let parts = explainSplit(entries[i])
+        codes = push(codes, parts[0])
+        i = i + 1
+    }
+    // Insertion sort. The condition does not index, so it is safe whether or
+    // not && short-circuits.
+    let j = 1
+    while (j < len(codes)) {
+        let key = codes[j]
+        let k = j - 1
+        let stop = 0
+        while (k >= 0 && stop == 0) {
+            if (explainLess(key, codes[k])) {
+                codes[k + 1] = codes[k]
+                k = k - 1
+            } else {
+                stop = 1
+            }
+        }
+        codes[k + 1] = key
+        j = j + 1
+    }
+    let m = 0
+    while (m < len(codes)) {
+        print(explainPad(codes[m]) + " " + explainMeaningOf(codes[m]))
+        m = m + 1
+    }
+}
