@@ -63,7 +63,9 @@ names across the entire file:
 Closures
 --------
 
-Closures and ``fn`` literal expressions are **parsed and accepted** by both
-engines but are **not lowered** to working code (Phase 101 — documented
-boundary).  Using closures in generated output will produce incorrect C
-or no output.
+Closures and ``fn`` literal expressions are supported and gated on both
+engines: captures (including capture mutation), nested closures and
+first-class function values are lowered and byte-identical on Go and kcc
+(Phases 130 and 133; see ``SPEC.md`` §3.7 and ``examples/closures/``).
+Returning a closure that captures function-local state is rejected at check
+time because the captures would dangle.

@@ -4,8 +4,9 @@
 Operators
 ==========
 
-Karkain provides a small, explicit set of operators. There are no bitwise
-operators and no ternary operator.
+Karkain provides a small, explicit set of operators. Bitwise and shift
+operators (``&``, ``|``, ``^``, ``<<``, ``>>``) exist since increment 151P0
+(see ``SPEC.md`` §4.1.1); there is no ternary operator.
 
 Arithmetic operators
 ====================
@@ -77,6 +78,30 @@ Logical operators
    Both sides of a binary logical expression are fully evaluated before the
    result is computed.
 
+Bitwise and shift operators
+===========================
+
+.. list-table::
+   :widths: 10 40
+   :header-rows: 1
+
+   * - Operator
+     - Name
+   * - ``&``
+     - Bitwise AND (infix; prefix ``&`` is the borrow operator)
+   * - ``|``
+     - Bitwise OR
+   * - ``^``
+     - Bitwise XOR
+   * - ``<<``
+     - Shift left
+   * - ``>>``
+     - Arithmetic shift right
+
+They operate on 64-bit signed integers, and every edge case (negative or
+out-of-range shift count, overflow, non-integer operands) has a defined result
+in ``SPEC.md`` §4.1.1.
+
 String operators
 ================
 
@@ -142,8 +167,9 @@ Highest to lowest.
 
 .. note::
 
-   There are **no bitwise operators** in the current language. Bitwise
-   operations are planned for a future phase.
+   This table predates the bitwise and shift operators (151P0). The complete
+   current precedence table is ``SPEC.md`` §4.1; reconciling the two is
+   tracked in v1.2.58.
 
    There is **no ternary operator**. Use ``if`` as an expression instead:
 
