@@ -74,6 +74,14 @@ package cli
 //     src/compiler/main.kark. Reported by the failed pin assertion as
 //     `[ok] kir text: 26376 lines` and `[ok] kir verify: 26376 lines ok`.
 //
+//   - 26564 - CI run 48985698012 (PR #198, NAT-DIV-RUNTIME): +188, the
+//     checked runtime-divisor `/` and `%` lowering, reporter and detectors in
+//     src/compiler/native_value.kark, plus the three division diagnostic
+//     slots and `natJo` in src/compiler/native_emit.kark. Reported by the
+//     failed pin assertion as `[ok] kir text: 26564 lines` and
+//     `[ok] kir verify: 26564 lines ok` (measured in BOTH the Test job and the
+//     Phase 122 job).
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 26376
+const wholeTreeKIRPin = 26564

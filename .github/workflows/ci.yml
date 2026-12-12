@@ -564,6 +564,14 @@ jobs:
           EXPECTED=$(printf '3\n2\n-2\n1\n0\n1')
           if [ "$OUT" != "$EXPECTED" ]; then echo "unexpected native stdout: $OUT"; exit 1; fi
 
+      # NAT-DIV-RUNTIME: runtime-divisor `/` and `%` are lowered by kcc with
+      # guarded zero/overflow diagnostics. This runs on PULL REQUESTS as well
+      # as develop, so the gate is actually executed before merge rather than
+      # only after it.
+      - name: Run NAT-DIV-RUNTIME native checked division gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseNATDivRuntime_' -count=1 -timeout 30m
+
       - name: Native clock execution/refusal check
         if: needs.changes.outputs.native == 'true'
         shell: bash
