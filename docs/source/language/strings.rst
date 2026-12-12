@@ -66,7 +66,7 @@ Additional string utilities are available through the standard library:
 
    import std.string
 
-   let upper = std.string.to_upper("hello")
-   let lower = std.string.to_lower("HELLO")
+   let upper = std.string.str_to_upper("hello")
+   let lower = std.string.str_to_lower("HELLO")
    print(upper)
    print(lower)

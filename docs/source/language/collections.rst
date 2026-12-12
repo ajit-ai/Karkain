@@ -76,5 +76,5 @@ Additional collection utilities are available through the standard library:
    import std.collections
 
    let m = {"a": 1, "b": 2}
-   let keys = std.collections.keys_of(m)
+   let keys = std.collections.map_keys(m)
    print(len(keys))         // 2

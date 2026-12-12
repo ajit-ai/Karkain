@@ -68,11 +68,11 @@ Feature parity matrix
      - Yes
    * - ``spawn`` / ``receive`` / ``channel`` / ``actor`` / ``send``
      - Yes
-     - Partial (surface syntax lexes and parses; the C helper emission is
-       Go-engine only — tracked as kcc parity work)
+     - Yes (Phase 137; byte-identical goldens)
    * - Cross-compilation (``--target <triple>``)
      - Yes
-     - No (kcc does not implement target switching; use ``--engine go``)
+     - Partial (kcc owns ``native-x86_64-windows`` / ``-linux`` / ``-macos``;
+       other triples remain Go-engine)
    * - Nested block comments (``/* /* */ */``)
      - Yes
      - No
@@ -86,19 +86,17 @@ Feature parity matrix
      - Yes
      - No
    * - Closures / ``fn`` codegen
-     - Partial (``let``-bound closures with by-ref capture mutation and
-       nesting; no first-class values)
-     - Partial (same — byte-identical goldens on both engines)
+     - Yes (closures, capture mutation, first-class ``fn`` values)
+     - Yes (byte-identical goldens on both engines; Phases 130 and 133)
    * - ``float64()`` / ``bool()`` / ``string()`` casts
      - No
      - No
 
 .. note::
 
-   Let-bound closures work on both engines. Only **first-class**
-   function values (``ops[0](5)``, ``func(T) R`` types) and
-   closure-variable capture are open boundaries — identical on both
-   engines, tracked as future work.
+   Closures and first-class function values work on both engines
+   (Phases 130 and 133). Remaining boundaries are capture snapshots and
+   the ``func(T) R`` type syntax, tracked as future work.
 
 Known divergences
 =================
