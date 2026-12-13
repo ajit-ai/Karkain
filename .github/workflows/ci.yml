@@ -564,6 +564,13 @@ jobs:
           EXPECTED=$(printf '3\n2\n-2\n1\n0\n1')
           if [ "$OUT" != "$EXPECTED" ]; then echo "unexpected native stdout: $OUT"; exit 1; fi
 
+      # KP-0 Group C: native file write (writeFile / os_file_write). It writes a
+      # real file, reads it back, and covers the failure path and all three
+      # containers; only the host's image executes.
+      - name: Run KP-0 native filesystem-write gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseKP0_' -count=1 -timeout 30m
+
       # NAT-DIV-RUNTIME: runtime-divisor `/` and `%` are lowered by kcc with
       # guarded zero/overflow diagnostics. This runs on PULL REQUESTS as well
       # as develop, so the gate is actually executed before merge rather than
@@ -930,6 +937,12 @@ jobs:
             echo "unexpected native stdout: $OUT"
             exit 1
           fi
+
+      # KP-0 Group C: native file write (writeFile / os_file_write), the same
+      # gate as the PR job. It executes the host's image and validates the other
+      # two containers structurally.
+      - name: Run KP-0 native filesystem-write gate
+        run: go test ./pkg/cli/ -run 'TestPhaseKP0_' -count=1 -timeout 30m
 
       # NAT-DIV-RUNTIME: checked `/` and `%` by a RUNTIME divisor on the kcc
       # native targets. Executes host-native goldens, diffs against the C23

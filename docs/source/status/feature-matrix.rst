@@ -290,6 +290,50 @@ one -- the single deliberate deviation, documented rather than hidden.
      - kcc native (ELF/PE/Mach-O); execution is host-only
      - ``TestPhaseNATDivRuntime_EveryNativeTargetEmitsAValidImage``
 
+Native file write (KP-0)
+========================
+
+``writeFile(path, data)`` and the kcc-only ``os_file_write(path, data)`` are
+lowered by the self-hosted native driver on all three native targets. On
+POSIX the write is ``openat`` -> ``write`` -> ``close``; on Windows it is
+``CreateFileA`` -> ``WriteFile`` -> ``CloseHandle`` through the PE kernel32
+bootstrap, which now publishes five imports instead of three. Karkain strings
+carry a length and no terminator, so the path is copied into a NUL-terminated
+scratch buffer first -- a measured defect fix, not a refinement.
+
+.. list-table:: Native file-write matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - ``writeFile(path, data)`` reports ``1`` and writes the exact bytes
+     - Stable
+     - kcc native (host execution)
+     - ``TestPhaseKP0_FileWriteExecutesAndTheFileIsExact``
+   * - ``os_file_write`` keeps its historical always-``0`` contract
+     - Stable
+     - kcc native
+     - ``TestPhaseKP0_FileWriteExecutesAndTheFileIsExact``
+   * - C-backend differential
+     - Stable
+     - kcc native + C
+     - ``TestPhaseKP0_FileWriteMatchesTheCBackend``
+   * - Missing parent directory reports ``0`` and writes nothing
+     - Stable
+     - kcc native
+     - ``TestPhaseKP0_FileWriteFailureIsReported``
+   * - ELF / PE / Mach-O images validated
+     - Stable
+     - kcc native
+     - ``TestPhaseKP0_EveryNativeTargetEmitsAValidImage``
+   * - Reading files, directory listing, args, env, process creation
+     - Not supported yet
+     - -
+     - Remaining KP-0 groups; still refused by name
+
 Persistent kcc artifact cache (v1.2.37)
 =======================================
 

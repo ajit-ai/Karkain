@@ -1,9 +1,9 @@
 // Native filesystem primitives (Chunk B, POSIX first).
 //
-// All syscall numbers come from native_abi.kark — no local hex conversions.
-// Windows is deliberately NOT implemented here: the PE bootstrap publishes
-// only ExitProcess, GetStdHandle and WriteFile. natNativeProgramOS refuses a
-// program that uses os_file_write on Windows BEFORE any image is written.
+// All syscall numbers come from native_abi.kark - no local hex conversions.
+// KP-0 adds the Windows path: since the PE bootstrap also publishes
+// CreateFileA and CloseHandle, a file write there is a kernel32 call sequence
+// rather than a syscall (Windows gets no raw-syscall lowering in this driver).
 //
 // Linux syscall arguments: RDI, RSI, RDX, R10; RAX carries the number and
 // receives the result.
@@ -12,32 +12,168 @@
 // len) -> close(fd). RAX is 0 on success, the negative errno from openat
 // otherwise. Values that must survive a syscall are staged in binTemp slots;
 // rsp never moves during evaluation.
-func natEmitFileWrite(s, pathOff, textOff, temp, isMac) {
-    s = natLoadStack(s, natRegRAX(), pathOff)
-    s = natStoreStack(s, natRegRAX(), temp)
+// natCopyPathZ copies a Karkain string local into a scratch buffer and appends
+// a NUL, because the OS takes a C string and Karkain strings are (ptr, len)
+// with NO terminator. This is not defensive: it is a measured defect fix.
+// Before it, CreateFileA/openat read past the path's last byte into whatever
+// rodata followed, so the file was created under a garbage name (or, when the
+// path happened to be the last interned string, under the right one by luck).
+//
+// maxLen bounds the copy; the buffer must hold maxLen + 1 bytes. A longer path
+// jumps to tooLongLbl, which the caller marks before setting a failure status.
+// The destination is [rsp+dstOff], a binTemp area, not a frame local.
+func natCopyPathZ(s, pathOff, dstOff, maxLen, tooLongLbl) {
+    s = natLoadStack(s, natRegRSI(), pathOff)
+    s = natLoadStack(s, natRegRCX(), pathOff + 8)
+    s = natCmpRegImm32(s, natRegRCX(), maxLen)
+    s = natJg(s, tooLongLbl)
+    s = natLeaRegStack(s, natRegRDI(), dstOff)
+    Value fc = natFresh(s, "pathcopy")
+    s = fc[0]
+    string copyLbl = fc[1]
+    Value fe = natFresh(s, "pathdone")
+    s = fe[0]
+    string copyDone = fe[1]
+    s = natMark(s, copyLbl)
+    s = natTestRegReg(s, natRegRCX(), natRegRCX())
+    s = natJz(s, copyDone)
+    // The byte register is RAX, NOT R8: natStoreMem8 emits no REX prefix, so a
+    // store from an extended register silently writes the wrong byte (measured:
+    // the path became "pppppppp" -- R8's encoding collapsed to AL). RAX needs
+    // no REX and nothing live is in it at this point.
+    s = natMovzxRegMem8(s, natRegRAX(), natRegRSI(), 0)
+    s = natStoreMem8(s, natRegRDI(), natRegRAX())
+    s = natIncReg(s, natRegRSI())
+    s = natIncReg(s, natRegRDI())
+    s = natDecReg(s, natRegRCX())
+    s = natJmp(s, copyLbl)
+    s = natMark(s, copyDone)
+    s = natXorRegReg(s, natRegRAX())
+    return natStoreMem8(s, natRegRDI(), natRegRAX())
+}
+
+// natEmitFileWriteWin is the Windows file write, through kernel32 rather than
+// a syscall: CreateFileA -> WriteFile -> CloseHandle. It returns 1 in RAX on
+// success and 0 when CreateFileA fails, so a caller that reports a status can.
+//
+// Win64 register arguments: RCX, RDX, R8, R9, then the stack. A caller inside a
+// Karkain function body sits at rsp%16 == 8 (the call that entered it pushed a
+// return address), so each `sub rsp, N` below chooses N with N%16 == 8 to
+// restore 16-byte alignment AND to leave room for the 32-byte shadow plus the
+// stack arguments. CreateFileA takes 7 arguments (32 shadow + 24 = 56),
+// WriteFile 5 (32 + 8 = 40) and CloseHandle 1 (32 shadow; 40 keeps alignment).
+//
+// The staged path/text/handle live in binTemp slots, never in registers across
+// a call: kernel32 may clobber RAX, RCX, RDX and R8-R11.
+func natEmitFileWriteWin(s, pathOff, textOff, temp) {
+    Value fb = natFresh(s, "fwwbad")
+    s = fb[0]
+    string badLbl = fb[1]
+    Value fd = natFresh(s, "fwwdone")
+    s = fd[0]
+    string doneLbl = fd[1]
+
+    // The path is copied to a NUL-terminated scratch buffer (max 240 bytes)
+    // because the OS takes a C string. A longer path is reported as a failure.
+    s = natCopyPathZ(s, pathOff, temp + 32, 240, badLbl)
     s = natLoadStack(s, natRegRAX(), textOff)
     s = natStoreStack(s, natRegRAX(), temp + 8)
     s = natLoadStack(s, natRegRAX(), textOff + 8)
     s = natStoreStack(s, natRegRAX(), temp + 16)
 
+    // CreateFileA(path, GENERIC_WRITE, no share, default security,
+    //              CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, no template)
+    s = natLeaRegStack(s, natRegRCX(), temp + 32)
+    s = natMovRegImm32(s, natRegRDX(), 1073741824)
+    s = natXorRegReg(s, natRegR8())
+    s = natXorRegReg(s, natRegR9())
+    s = natSubRegImm32(s, natRegRSP(), 56)
+    s = natMovRegImm32(s, natRegRAX(), 2)
+    s = natStoreStack(s, natRegRAX(), 32)
+    s = natMovRegImm32(s, natRegRAX(), 128)
+    s = natStoreStack(s, natRegRAX(), 40)
+    s = natXorRegReg(s, natRegRAX())
+    s = natStoreStack(s, natRegRAX(), 48)
+    s = natIatCall(s, natRegRAX(), natIatCreateFileA())
+    s = natCallReg(s, natRegRAX())
+    s = natAddRegImm32(s, natRegRSP(), 56)
+    s = natStoreStack(s, natRegRAX(), temp + 24)
+    // INVALID_HANDLE_VALUE is -1, not 0.
+    s = natCmpRegImm32(s, natRegRAX(), 0 - 1)
+    s = natJz(s, badLbl)
+
+    // WriteFile(handle, buffer, length, &written, no overlapped)
+    s = natLoadStack(s, natRegRCX(), temp + 24)
+    s = natLoadStack(s, natRegRDX(), temp + 8)
+    s = natLoadStack(s, natRegR8(), temp + 16)
+    s = natSubRegImm32(s, natRegRSP(), 40)
+    s = natLeaRegStack(s, natRegR9(), 24)
+    s = natXorRegReg(s, natRegRAX())
+    s = natStoreStack(s, natRegRAX(), 32)
+    s = natIatCall(s, natRegRAX(), natIatWriteFile())
+    s = natCallReg(s, natRegRAX())
+    s = natAddRegImm32(s, natRegRSP(), 40)
+
+    // CloseHandle(handle)
+    s = natLoadStack(s, natRegRCX(), temp + 24)
+    s = natSubRegImm32(s, natRegRSP(), 40)
+    s = natIatCall(s, natRegRAX(), natIatCloseHandle())
+    s = natCallReg(s, natRegRAX())
+    s = natAddRegImm32(s, natRegRSP(), 40)
+
+    s = natMovRegImm32(s, natRegRAX(), 1)
+    s = natJmp(s, doneLbl)
+    s = natMark(s, badLbl)
+    s = natMovRegImm32(s, natRegRAX(), 0)
+    s = natMark(s, doneLbl)
+    return s
+}
+
+// natEmitFileWriteStatus is the `writeFile` lowering: the same write as above
+// but with an honest 1/0 result on both platforms (a failed open reports 0).
+// `os_file_write` keeps natEmitFileWrite and its historical always-0 contract.
+func natEmitFileWriteStatus(s, pathOff, textOff, temp, isMac, isWin) {
+    if (isWin == 1) { return natEmitFileWriteWin(s, pathOff, textOff, temp) }
+    Value fb = natFresh(s, "fsbad")
+    s = fb[0]
+    string badLbl = fb[1]
+    Value fd = natFresh(s, "fsdone")
+    s = fd[0]
+    string doneLbl = fd[1]
+    s = natCopyPathZ(s, pathOff, temp + 32, 240, badLbl)
+    s = natLoadStack(s, natRegRAX(), textOff)
+    s = natStoreStack(s, natRegRAX(), temp + 8)
+    s = natLoadStack(s, natRegRAX(), textOff + 8)
+    s = natStoreStack(s, natRegRAX(), temp + 16)
     s = natMovRegImm32(s, natRegRDI(), 0 - 100)
-    s = natLoadStack(s, natRegRSI(), temp)
+    s = natLeaRegStack(s, natRegRSI(), temp + 32)
     s = natMovRegImm32(s, natRegRDX(), 577)
     s = natMovRegImm32(s, natRegR10(), 420)
     s = natMovRegImm32(s, natRegRAX(), natABISysOpenAt(isMac))
     s = natSyscall(s)
     s = natStoreStack(s, natRegRAX(), temp + 24)
-
+    s = natTestRegReg(s, natRegRAX(), natRegRAX())
+    s = natJl(s, badLbl)
     s = natLoadStack(s, natRegRDI(), temp + 24)
     s = natLoadStack(s, natRegRSI(), temp + 8)
     s = natLoadStack(s, natRegRDX(), temp + 16)
     s = natMovRegImm32(s, natRegRAX(), natABISysWrite(isMac))
     s = natSyscall(s)
-
     s = natLoadStack(s, natRegRDI(), temp + 24)
     s = natMovRegImm32(s, natRegRAX(), natABISysClose(isMac))
     s = natSyscall(s)
-
+    s = natMovRegImm32(s, natRegRAX(), 1)
+    s = natJmp(s, doneLbl)
+    s = natMark(s, badLbl)
     s = natMovRegImm32(s, natRegRAX(), 0)
+    s = natMark(s, doneLbl)
     return s
+}
+
+// natEmitFileWrite keeps `os_file_write`'s historical contract (always 0) on
+// top of the status-returning implementation, which also carries the
+// NUL-terminated path copy the original lacked.
+func natEmitFileWrite(s, pathOff, textOff, temp, isMac) {
+    s = natEmitFileWriteStatus(s, pathOff, textOff, temp, isMac, 0)
+    return natMovRegImm32(s, natRegRAX(), 0)
 }

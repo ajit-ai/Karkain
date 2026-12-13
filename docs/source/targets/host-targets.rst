@@ -196,8 +196,9 @@ C23 path keeps the full ``@atomic_*`` surface via C11 ``<stdatomic.h>``.
 GUI capability (v1.2.28 platform decision)
 ------------------------------------------
 
-The C-free native target has **no windowing backend** (its only syscalls are
-``write`` and ``exit``), so ``gui_available()`` is refused BY NAME with
+The C-free native target has **no windowing backend** (its OS surface is a
+small raw-syscall set on POSIX and a PEB-resolved kernel32 import set on
+Windows), so ``gui_available()`` is refused BY NAME with
 ``error[K145]`` and writes no image. The C23 path keeps the ``std.gui``
 capability surface on both engines: ``gui_available()`` returns ``false``
 because no GUI runtime is linked yet. This is a capability probe, not a
