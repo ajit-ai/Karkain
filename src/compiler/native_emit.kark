@@ -656,7 +656,10 @@ func natNewEmitter(unused) {
     // Slots 21-23 (NAT-DIV-RUNTIME): the rodata offsets of the three integer
     // division diagnostics. Zero when the program has no division by a runtime
     // divisor, so every existing emitter state keeps its current bytes.
-    return [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], 0, [], 0, [], [], 0, 0, 0]
+    // Slot 24 (KP-0): 1 when the program writes a file. It gates the two
+    // Windows imports (CreateFileA, CloseHandle) so a program that does not
+    // write a file keeps the exact three-import PE layout.
+    return [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], 0, [], 0, [], [], 0, 0, 0, 0]
 }
 
 func natStBoolOff(s) { return s[20] }
@@ -688,6 +691,13 @@ func natSetStrIdxKind(s, off) {
 // natNativeLower recursion site would touch far more code than three additive
 // slots. Zero means "this program has no division by a runtime divisor", so
 // every existing emitter keeps its current bytes.
+// natStExtraImports / natSetExtraImports (slot 24): 1 when the KP-0 Windows
+// file-write imports are part of this program's PE.
+func natStExtraImports(s) { return s[24] }
+func natSetExtraImports(s, v) {
+    s[24] = v
+    return s
+}
 func natStDivZeroKind(s) { return s[21] }
 func natStModZeroKind(s) { return s[22] }
 func natStDivOvfKind(s) { return s[23] }

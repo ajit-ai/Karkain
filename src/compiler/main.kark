@@ -602,7 +602,22 @@ if (command == "native-ast") {
         if (nos == 1) {
             string badpe = natPECheckAllPatches(len(text), rp, ip, ap, hp)
             if (badpe != "") { print(badpe); assert(false); return }
-            let image = natPELink(text, rodata, heap, rp, ip, ap, hp, natPETextOff(), natPETextOff() + entryOff)
+            // KP-0: the two Windows file-write imports are part of the
+            // container exactly when a patch targets their IAT slots (3, 4).
+            // A linked object that used writeFile carries such patches; one
+            // that did not keeps the exact three-import layout.
+            int extraImports = 0
+            int pj = 0
+            while (pj < len(ip)) {
+                if (ip[pj + 1] >= 3) { extraImports = 1 }
+                pj = pj + 2
+            }
+            pj = 0
+            while (pj < len(ap)) {
+                if (ap[pj + 1] >= 3) { extraImports = 1 }
+                pj = pj + 2
+            }
+            let image = natPELink(text, rodata, heap, rp, ip, ap, hp, natPETextOff(), natPETextOff() + entryOff, extraImports)
             let wrote = writeBytes(outPath, image)
             if (wrote == 0) { print("error[K145]: cannot write " + outPath); assert(false); return }
             print("[kcc] linked " + str(len(objs)) + " objects -> " + outPath + " (" + str(len(image)) + " bytes)")

@@ -67,7 +67,11 @@ func natPESectSize() { return 40 }
 func natPETextRVA() { return 4096 }          // 0x1000
 func natPEIdataRVA() { return 8192 }         // 0x2000
 func natPERelocRVA() { return 12288 }        // 0x3000
-func natPENumImports() { return 3 }
+// KP-0 adds CreateFileA and CloseHandle -- but ONLY for a program that writes
+// a file. `extra` is 0 or 1, threaded from the program-wide flag, so every
+// existing image keeps the exact three-import layout and not one byte moves.
+// The IAT indices are append-only (see natIat* in native_value.kark).
+func natPENumImports(extra) { return 3 + extra * 2 }
 func natPENumSections() { return 3 }
 
 // natPETextOff is the file offset .text starts at: the headers
@@ -82,8 +86,14 @@ func natPETextOff() { return 512 }
 // .idata layout, offsets relative to the section start.
 func natPEIDTOff() { return 0 }
 func natPEILTOff() { return 40 }
-func natPEIATOff() { return 72 }
-func natPEHNOff() { return 104 }
+// With three imports the IAT is at 72 and the Hint/Name area at 104; the two
+// KP-0 imports add 16 bytes of thunks (two entries plus one null) and two
+// 16-byte Hint/Name blobs.
+func natPEIATOff(extra) { return 72 + extra * 16 }
+func natPEHNOff(extra) { return 104 + extra * 32 }
+// natPEDllNameOff is where "kernel32.dll" sits: after the Hint/Name blobs,
+// whose base sizes sum to 44.
+func natPEDllNameOff(extra) { return natPEHNOff(extra) + 44 + extra * 32 }
 
 // Section characteristics.
 func natPESectTextChars() { return 1610612768 }   // 0x60000020 CODE|EXEC|READ
@@ -94,41 +104,48 @@ func natPESectRelocChars() { return 1107296320 }  // 0x42000040 DISCARD|READ
 // thunk arrays, the Hint/Name blobs, and the DLL name.
 //
 // The layout is fixed rather than computed, because the loader addresses it by
-// RVA: IDT at 0, ILT at 40, IAT at 72, Hint/Name at 104, and "kernel32.dll"
-// at 148. The three imports are fixed by the native architecture, which only
-// ever needs exit, a stdout handle, and write.
-func natPEIdata(idataRVA) {
-    int[] idata = natZeros(161)
+// RVA: IDT at 0, ILT at 40, IAT at 88, Hint/Name at 136, and "kernel32.dll"
+// at 212. The import set is the native architecture's: exit, a stdout handle,
+// write, and (KP-0) the two calls a file write on Windows needs.
+func natPEIdata(idataRVA, extra) {
+    int[] idata = natZeros(natPEDllNameOff(extra) + 13)
     // Import directory entry: OriginalFirstThunk, Name, FirstThunk.
     natPut32(idata, natPEIDTOff() + 0, idataRVA + natPEILTOff())
-    natPut32(idata, natPEIDTOff() + 12, idataRVA + 148)
-    natPut32(idata, natPEIDTOff() + 16, idataRVA + natPEIATOff())
+    natPut32(idata, natPEIDTOff() + 12, idataRVA + natPEDllNameOff(extra))
+    natPut32(idata, natPEIDTOff() + 16, idataRVA + natPEIATOff(extra))
 
-    // Hint/Name RVA per import. The blob sizes are 16, 16 and 12, which are
-    // the 2-byte hint plus the padded name.
+    // Hint/Name RVA per import. The blob sizes are the 2-byte hint plus the
+    // NUL-terminated name, rounded to 4 bytes: 16 for an 11/12-character name,
+    // 12 for the 9-character one.
     Value sizes = [16, 16, 12]
     Value names = ["ExitProcess", "GetStdHandle", "WriteFile"]
-    string hnOff = natPEHNOff()
+    if (extra == 1) {
+        names = appendArray(names, "CreateFileA")
+        names = appendArray(names, "CloseHandle")
+        sizes = appendArray(sizes, 16)
+        sizes = appendArray(sizes, 16)
+    }
+    string hnOff = natPEHNOff(extra)
     Value hnRvas = []
     int i = 0
-    while (i < natPENumImports()) {
+    while (i < natPENumImports(extra)) {
         hnRvas = appendArray(hnRvas, idataRVA + hnOff)
         hnOff = hnOff + sizes[i]
         i = i + 1
     }
 
     i = 0
-    while (i < natPENumImports()) {
+    while (i < natPENumImports(extra)) {
         // The ILT keeps the Hint/Name RVA; the IAT starts with the same value
         // and the loader overwrites it with the resolved address.
         natPut64(idata, natPEILTOff() + i * 8, hnRvas[i])
-        natPut64(idata, natPEIATOff() + i * 8, hnRvas[i])
+        natPut64(idata, natPEIATOff(extra) + i * 8, hnRvas[i])
         i = i + 1
     }
 
-    string off = natPEHNOff()
+    string off = natPEHNOff(extra)
     i = 0
-    while (i < natPENumImports()) {
+    while (i < natPENumImports(extra)) {
         natPut16(idata, off, 0) // hint: 0, so the loader matches by name alone
         Value nm = names[i]
         int k = 0
@@ -140,11 +157,12 @@ func natPEIdata(idataRVA) {
         i = i + 1
     }
 
-    // "kernel32.dll" at 148, NUL-terminated, 13 bytes.
+    // "kernel32.dll", NUL-terminated, 13 bytes.
     string dll = "kernel32.dll"
+    int dllOff = natPEDllNameOff(extra)
     int d = 0
     while (d < len(dll)) {
-        idata[148 + d] = asciiVal(substr(dll, d, 1))
+        idata[dllOff + d] = asciiVal(substr(dll, d, 1))
         d = d + 1
     }
     return idata
@@ -314,7 +332,7 @@ func natPECheckAllPatches(textLen, patches, ipatches, apatches, hpatches) {
 // Returns the image bytes, or a diagnostic string. The refusal is a string
 // rather than an error value because this surface has no error type, and it is
 // returned rather than thrown so the caller decides what it means.
-func natPELink(text, rodata, heap, patches, ipatches, apatches, hpatches, textOffset, entryOffset) {
+func natPELink(text, rodata, heap, patches, ipatches, apatches, hpatches, textOffset, entryOffset, extra) {
     if (textOffset != natPETextOff()) {
         return "error[K117]: native pe: unsupported text offset " + str(textOffset) + ", want " + str(natPETextOff())
     }
@@ -322,7 +340,7 @@ func natPELink(text, rodata, heap, patches, ipatches, apatches, hpatches, textOf
     int codeLen = len(text) + len(rodata)
     string textRaw = natAlignUp(codeLen, natPEFileAlign())
     string idataRVA = natAlignUp(natPETextRVA() + textRaw, natPESectAlign())
-    string idata = natPEIdata(idataRVA)
+    string idata = natPEIdata(idataRVA, extra)
     string idataFileOff = natPETextOff() + textRaw
     int arenaLen = len(heap)
     int idataTotal = len(idata) + arenaLen
@@ -407,8 +425,8 @@ func natPELink(text, rodata, heap, patches, ipatches, apatches, hpatches, textOf
     natPut32(opt, 124, 40)                                 // import table (entry 1)
     natPut32(opt, 152, relocRVA)                    // base reloc (entry 5)
     natPut32(opt, 156, relocBlocks)
-    natPut32(opt, 208, idataRVA + natPEIATOff())    // IAT (entry 12)
-    natPut32(opt, 212, natPENumImports() * 8)
+    natPut32(opt, 208, idataRVA + natPEIATOff(extra))    // IAT (entry 12)
+    natPut32(opt, 212, natPENumImports(extra) * 8)
     out = natMachoAppend(out, opt)
 
     out = natMachoAppend(out, natPESectHeader(".text", codeLen, natPETextRVA(), textRaw, natPETextOff(), natPESectTextChars()))
@@ -447,14 +465,14 @@ func natPELink(text, rodata, heap, patches, ipatches, apatches, hpatches, textOf
     while (i < len(ipatches)) {
         string badi = natPECheckPatch(ipatches[i], len(text), "iat", i, len(ipatches))
         if (badi != "") { return badi }
-        img = natPEStore64(img, natPETextOff(), ipatches[i], idataBase + natPEIATOff() + ipatches[i + 1] * 8)
+        img = natPEStore64(img, natPETextOff(), ipatches[i], idataBase + natPEIATOff(extra) + ipatches[i + 1] * 8)
         i = i + 2
     }
     i = 0
     while (i < len(apatches)) {
         string bada = natPECheckPatch(apatches[i], len(text), "import", i, len(apatches))
         if (bada != "") { return bada }
-        img = natPEStore64(img, natPETextOff(), apatches[i], idataBase + natPEIATOff() + apatches[i + 1] * 8)
+        img = natPEStore64(img, natPETextOff(), apatches[i], idataBase + natPEIATOff(extra) + apatches[i + 1] * 8)
         i = i + 2
     }
     i = 0
@@ -521,16 +539,16 @@ func natPEHeap() {
 //   3 - refuse  : an unsupported text offset must be refused, not rounded.
 func natPECorpus(which) {
     if (which == 0) {
-        return "bare " + natToHex(natPELink(natPEText(), [], [], [], [], [], [], natPETextOff(), natPETextOff()))
+        return "bare " + natToHex(natPELink(natPEText(), [], [], [], [], [], [], natPETextOff(), natPETextOff(), 0))
     }
     if (which == 1) {
-        return "text " + natToHex(natPELink(natPEText(), natPERodata(), [], [2, 0], [], [], [], natPETextOff(), natPETextOff() + 32))
+        return "text " + natToHex(natPELink(natPEText(), natPERodata(), [], [2, 0], [], [], [], natPETextOff(), natPETextOff() + 32, 0))
     }
     if (which == 2) {
-        return "arena " + natToHex(natPELink(natPEText(), natPERodata(), natPEHeap(), [2, 0], [12, 0], [22, 1], [32, 4], natPETextOff(), natPETextOff() + 32))
+        return "arena " + natToHex(natPELink(natPEText(), natPERodata(), natPEHeap(), [2, 0], [12, 0], [22, 1], [32, 4], natPETextOff(), natPETextOff() + 32, 0))
     }
     if (which == 3) {
-        return "refuse " + natPELink(natPEText(), [], [], [], [], [], [], 999, 0)
+        return "refuse " + natPELink(natPEText(), [], [], [], [], [], [], 999, 0, 0)
     }
     return ""
 }

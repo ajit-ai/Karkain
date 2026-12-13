@@ -725,6 +725,10 @@ func natPrintCorpus(which) {
 func natIatExitProcess()  { return 0 }
 func natIatGetStdHandle() { return 1 }
 func natIatWriteFile()    { return 2 }
+// KP-0 appends the two imports a Windows file write needs. Appended, never
+// inserted: the three slots above are baked into every shipped Windows image.
+func natIatCreateFileA()   { return 3 }
+func natIatCloseHandle()   { return 4 }
 
 // ============================================================
 // 6. Integer statement and expression lowering (Step 2)
@@ -1742,7 +1746,7 @@ func natWinResolve(s, c0, c1, c2, c3, c4, c5, loopLbl, nextLbl, doneLbl, failLbl
 }
 
 // natWinBootstrap emits the loader-independent kernel32 resolution, mirroring
-// emitWinBootstrap. R10 keeps the module base across all three resolves.
+// emitWinBootstrap. R10 keeps the module base across all five resolves.
 //
 // The module walk matches the NAME "kernel32.dll" and never a position: the
 // entry list order is not stable across boots. The 64-entry bound is a backstop,
@@ -1751,7 +1755,8 @@ func natWinResolve(s, c0, c1, c2, c3, c4, c5, loopLbl, nextLbl, doneLbl, failLbl
 // Pair constants are the aligned 16-bit little-endian character pairs derived
 // from each name: name[k] | name[k+1]<<8, with a zero high byte on the tail of an
 // odd-length name. "ExitProcess" is 11 characters (6 pairs), "GetStdHandle" is 12
-// (6 pairs, NO tail pair) and "WriteFile" is 9 (5 pairs, odd tail).
+// (6 pairs, NO tail pair), "WriteFile" is 9 (5 pairs, odd tail), and KP-0's
+// "CreateFileA"/"CloseHandle" are both 11 (6 pairs, odd tail).
 func natWinBootstrap(s) {
     s = natMovRegGsMem(s, natRegRAX(), 96)
     s = natLoadBaseOff(s, natRegRAX(), natRegRAX(), 24)
@@ -1798,6 +1803,14 @@ func natWinBootstrap(s) {
     s = natWinResolve(s, 25927, 21364, 25716, 24904, 25710, 25964, "wx$loop$1", "wx$next$1", "wx$done$1", "wx$fail$1", 1)
     // "WriteFile": W|r=0x7257 i|t=0x7469 e|F=0x4665 i|l=0x6C69 e|\0=0x65
     s = natWinResolve(s, 29271, 29801, 18021, 27753, 101, 0, "wx$loop$2", "wx$next$2", "wx$done$2", "wx$fail$2", 2)
+    // KP-0: the file-write imports exist only when the program writes a file,
+    // so a program that does not keeps the exact three-import bootstrap bytes.
+    if (natStExtraImports(s) == 1) {
+        // "CreateFileA": C|r e|a t|e F|i l|e A|\0 -- the file-open import.
+        s = natWinResolve(s, 29251, 24933, 25972, 26950, 25964, 65, "wx$loop$3", "wx$next$3", "wx$done$3", "wx$fail$3", 3)
+        // "CloseHandle": C|l o|s e|H a|n d|l e|\0 -- the handle-release import.
+        s = natWinResolve(s, 27715, 29551, 18533, 28257, 27748, 101, "wx$loop$4", "wx$next$4", "wx$done$4", "wx$fail$4", 4)
+    }
     return s
 }
 
@@ -1914,7 +1927,7 @@ func natWinExe(code) {
     Value ip = []
     ip = appendArray(ip, p[3])
     ip = appendArray(ip, natIatExitProcess())
-    return natToHex(natPELink(text, [], [], [], ip, ap, [], natPETextOff(), natPETextOff()))
+    return natToHex(natPELink(text, [], [], [], ip, ap, [], natPETextOff(), natPETextOff(), 0))
 }
 
 // natWinExeC assembles _start + a synthetic main that CALLS GetStdHandle.
@@ -1956,7 +1969,7 @@ func natWinExeC() {
     ip = appendArray(ip, natIatExitProcess())
     ip = appendArray(ip, p[4])
     ip = appendArray(ip, natIatGetStdHandle())
-    return natToHex(natPELink(text, [], [], [], ip, ap, [], natPETextOff(), natPETextOff()))
+    return natToHex(natPELink(text, [], [], [], ip, ap, [], natPETextOff(), natPETextOff(), 0))
 }
 
 // natIatCall emits `movabs rax, <IAT slot>`, the Win64 import-call shape the
@@ -3595,7 +3608,7 @@ func natPEProgram() {
     // A positional reader would pair the wrong ones.
     int ap = natFlatPairs(natStAbsPos(s), natStAbsIdx(s))
     int ip = natFlatPairs(natStIatPos(s), natStIatIdx(s))
-    return natPELink(text, ro[0], [], rp, ip, ap, [], natPETextOff(), natPETextOff())
+    return natPELink(text, ro[0], [], rp, ip, ap, [], natPETextOff(), natPETextOff(), 0)
 }
 
 // natPECorpusProg renders the Step 9b composition in four shapes, so a failure
@@ -4686,7 +4699,12 @@ func natNativeScanDecl(n, plan, tbl, fns, isMain) {
             if (natNativeStrKind(args2[i2], [], plan) != 1) { allStr = 0 }
             i2 = i2 + 1
         }
-        if (allStr == 1 && len(args2) > 0) {
+        // KP-0: writeFile/os_file_write take all-string arguments but are
+        // lowered as INTEGER calls. Letting them take this shortcut would route
+        // them to the string-call emitter and fail with the K117 "undefined
+        // label 'fn_writeFile'" instead of the real lowering.
+        string callee2 = callFunc(v)
+        if (allStr == 1 && len(args2) > 0 && callee2 != "writeFile" && callee2 != "os_file_write") {
             return ""
         }
         // STD-001 (v1.2.x): a call to a USER function may initialise an int
@@ -4948,6 +4966,29 @@ func natNativeScanCall(e, plan, line, fns) {
                 return natNativeRefuse("`" + identName(a) + "` is not a string local", line)
             }
             i = i + 1
+        }
+        return ""
+    }
+    // KP-0: the C23 `writeFile` builtin, lowered by the native driver. Its two
+    // arguments are string locals, the same restriction os_file_write has, so
+    // their (ptr, len) pairs are frame loads the emitter can stage.
+    if (fname == "writeFile") {
+        Value wargs = callArgs(e)
+        if (len(wargs) != 2) {
+            return natNativeRefuse("writeFile() takes 2 arguments (got " +
+                str(len(wargs)) + ")", line)
+        }
+        int wi = 0
+        while (wi < 2) {
+            Value wa = wargs[wi]
+            if (nodeType(wa) != NODE_IDENT()) {
+                return natNativeRefuse("writeFile arguments must be string locals", line)
+            }
+            int word = natNativeSlotIndex(plan, identName(wa))
+            if (word < 0 || natNativeSlotKind(plan, word) != natKindString()) {
+                return natNativeRefuse("`" + identName(wa) + "` is not a string local", line)
+            }
+            wi = wi + 1
         }
         return ""
     }
@@ -7337,15 +7378,31 @@ func natEmitIntCall(s, e, plan, fns, binTemp, extrasBase, frame, depth, rctx) {
         s = natMovRegImm32(s, natRegRAX(), natABISysGetPid(isMac))
         return natSyscall(s)
     }
-    // NAT-FS: POSIX file write is inline syscalls, not a user-function call.
-    // The whole-program pre-scan has already refused it on Windows.
+    // NAT-FS: file write is inline syscalls on POSIX and kernel32 calls on
+    // Windows (KP-0). `os_file_write` keeps its historical always-0 result.
     if (fname == "os_file_write") {
         int isMac = 0
         if (natStTargetOS(s) == natOSMac()) { isMac = 1 }
         int po = natNativeSlotIndex(plan, identName(args[0]))
         int to = natNativeSlotIndex(plan, identName(args[1]))
+        if (natStTargetOS(s) == natOSWindows()) {
+            s = natEmitFileWriteWin(s, natNativeSlotOff(plan, po),
+                natNativeSlotOff(plan, to), binTemp)
+            return natMovRegImm32(s, natRegRAX(), 0)
+        }
         return natEmitFileWrite(s, natNativeSlotOff(plan, po),
             natNativeSlotOff(plan, to), binTemp, isMac)
+    }
+    // KP-0: `writeFile` reports a real 1/0 status on every native target.
+    if (fname == "writeFile") {
+        int isMacW = 0
+        if (natStTargetOS(s) == natOSMac()) { isMacW = 1 }
+        int isWinW = 0
+        if (natStTargetOS(s) == natOSWindows()) { isWinW = 1 }
+        int wpo = natNativeSlotIndex(plan, identName(args[0]))
+        int wto = natNativeSlotIndex(plan, identName(args[1]))
+        return natEmitFileWriteStatus(s, natNativeSlotOff(plan, wpo),
+            natNativeSlotOff(plan, wto), binTemp + depth * 8, isMacW, isWinW)
     }
     int i = 0
     while (i < len(args)) {
@@ -9187,10 +9244,6 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMai
         natAstStmtsHasCall(stmts, "os_pid") == 1)) {
         return [natNativeRefuseNoLine("sysinfo-based metrics are available only on the Linux native target"), []]
     }
-    if (targetOS == 1 && natAstStmtsHasCall(stmts, "os_file_write") == 1) {
-        return [natNativeRefuseNoLine("os_file_write is not available on the Windows native target " +
-            "(no CreateFileA export in the PEB bootstrap)"), []]
-    }
     if (targetOS == 1 && natAstStmtsHasCall(stmts, "os_current_pid") == 1) {
         return [natNativeRefuseNoLine("os_current_pid is not available on the Windows native target " +
             "(no GetCurrentProcessId export in the PEB bootstrap)"), []]
@@ -9525,6 +9578,22 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMai
     Value s = natNewEmitter(0)
     s = natSetTargetOS(s, targetOS)
     s = natSetGlobalLits(s, lits)
+    // KP-0: the Windows file-write imports join the PE only when the program
+    // writes a file, so no existing image moves a byte. The detector is the
+    // same deep walk the platform gates use, over main and every callee.
+    int usesFileWrite = 0
+    if (natAstStmtsHasCall(body, "writeFile") == 1 ||
+        natAstStmtsHasCall(body, "os_file_write") == 1) { usesFileWrite = 1 }
+    if (usesFileWrite == 0) {
+        int fiw = 0
+        while (fiw < natNativeFuncCount(fns)) {
+            let fbw = natNativeFuncBodyAt(fns, fiw)
+            if (natAstStmtsHasCall(fbw, "writeFile") == 1 ||
+                natAstStmtsHasCall(fbw, "os_file_write") == 1) { usesFileWrite = 1 }
+            fiw = fiw + 1
+        }
+    }
+    if (usesFileWrite == 1) { s = natSetExtraImports(s, 1) }
     if (usesBoolPrint == 1) {
         s = natSetBoolOff(s, ro[1][boolBase], ro[1][boolBase + 1])
     }
@@ -9724,7 +9793,7 @@ func natNativeProgramOS(ast, targetOS, sourceBase, useRegAlloc, wantKOBJ, hasMai
         // zero bytes -- a garbage image where a diagnostic belonged.
         string badpe = natPECheckAllPatches(len(text), rp, ip, ap, hp)
         if (badpe != "") { return [badpe, []] }
-        return ["", natPELink(text, ro[0], heap, rp, ip, ap, hp, natPETextOff(), natPETextOff() + entryOff)]
+        return ["", natPELink(text, ro[0], heap, rp, ip, ap, hp, natPETextOff(), natPETextOff() + entryOff, natStExtraImports(s))]
     }
     if (targetOS == natOSMac()) {
         return ["", natNativeLinkMac(s, text, ro[0], heap, rp, hp, entryOff)]

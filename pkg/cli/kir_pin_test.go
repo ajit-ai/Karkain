@@ -82,6 +82,13 @@ package cli
 //     `[ok] kir verify: 26564 lines ok` (measured in BOTH the Test job and the
 //     Phase 122 job).
 //
+//   - 26712 - CI run 49119643299 (PR #201, KP-0 native file write): +148, the
+//     conditional PE import layout, the NUL-safe path copy and the Windows
+//     write lowering in src/compiler/{native_value,native_fs,native_pe,
+//     native_emit,main}.kark. Reported by the failed pin assertion as
+//     `[ok] kir text: 26712 lines` and `[ok] kir verify: 26712 lines ok`
+//     (measured in BOTH the Test job and the Phase 122 job).
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 26564
+const wholeTreeKIRPin = 26712
