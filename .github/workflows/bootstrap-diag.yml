@@ -1,0 +1,117 @@
+name: Bootstrap Diagnostics (manual)
+
+# P0-A2: an ISOLATED, manually triggered diagnostic for the Stage-2 -> Stage-3
+# self-compilation. It deliberately does not touch the normal CI acceptance
+# path (ci.yml is unchanged): the production gates keep their own jobs and
+# timeouts, and this workflow exists only to MEASURE.
+#
+# What it records, per run:
+#   - runner identity and total/available memory before compilation;
+#   - a timestamped log line stream (awk strftime), so the time spent in each
+#     stage and phase is recoverable from the log alone;
+#   - CPU time and peak RSS of the whole compilation (GNU time -v rusage);
+#   - the process exit code;
+#   - whether the run produced the stage2 == stage3 witness;
+#   - whether the log shows a K127 guard refusal (resource limit) or an
+#     external termination (no witness, no guard line, abrupt log end).
+#
+# It runs the SAME opt-in test as the phase154-closure job
+# (KARKAIN_SEED_CLOSURE=1, TestPhase154_PinRetired), so the measurement is about
+# the existing bootstrap, not about a parallel implementation.
+#
+# Two resource configurations are dispatched: GOMEMLIMIT unset and GOMEMLIMIT=4GiB.
+# GOMEMLIMIT is a Go MEMORY-MANAGEMENT TARGET (a soft heap limit that makes the
+# GC work harder near it) -- NOT a hard process-tree, container or runner memory
+# limit. Comparing the two runs therefore speaks only to Go heap pressure; a
+# run killed regardless of GOMEMLIMIT points at the host or the runner instead.
+# Do NOT lower the K127 threshold to make a run pass.
+#
+# RSS MEASUREMENT SCOPE: /usr/bin/time -v reports the rusage of the process it
+# waited on, and its "Maximum resident set size" is the peak of the LARGEST
+# single process in that waited tree -- not a sum over concurrent processes.
+# It is a peak-RSS indicator, not a process-tree total.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Runner label (ubuntu-latest is the only verified one)'
+        required: false
+        default: 'ubuntu-latest'
+      gomemlimit:
+        description: 'GOMEMLIMIT for this run (empty = unset)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  stage2-diag:
+    runs-on: ${{ inputs.runner }}
+    # Generous on purpose: this job measures where time goes, so cutting it
+    # short would hide the very phase we are looking for.
+    timeout-minutes: 120
+    env:
+      KARKAIN_SEED_CLOSURE: '1'
+      GOMEMLIMIT: ${{ inputs.gomemlimit }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Runner and memory inventory
+        run: |
+          echo "== runner =="; uname -a; nproc
+          echo "== memory (MiB) =="
+          free -m || true
+          echo "== disk =="; df -h . || true
+          echo "== go =="; go version
+          echo "== gcc =="; gcc --version | head -1
+          echo "GOMEMLIMIT='${GOMEMLIMIT}'"
+
+      - name: Stage-2 -> Stage-3 compilation with resource capture
+        # The step must not abort the job on failure: the whole point is to
+        # keep the evidence of a failed or terminated run.
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          # An empty GOMEMLIMIT means "unset" (configuration A); export only a
+          # real value so the two configurations are genuinely distinct.
+          if [ -z "${GOMEMLIMIT}" ]; then unset GOMEMLIMIT; fi
+          echo "effective GOMEMLIMIT='${GOMEMLIMIT}' (empty = unset)"
+          # Timestamp every line so per-stage/per-phase time is recoverable.
+          # GNU time reports user/sys CPU, elapsed wall clock and the maximum
+          # resident set size of the waited process tree.
+          /usr/bin/time -v \
+            go test ./pkg/bootstrap/ -run '^TestPhase154_PinRetired$' -count=1 -v 2>&1 \
+          | awk '{ print strftime("%Y-%m-%dT%H:%M:%SZ"), $0; fflush() }' \
+          | tee bootstrap-diag.log
+          echo "stage2_pipeline_exit=$?" | tee -a bootstrap-diag.log
+
+      - name: Summarise measurements
+        if: always()
+        run: |
+          echo "==== summary ===="
+          if [ -f bootstrap-diag.log ]; then
+            echo "-- elapsed / CPU / peak RSS --"
+            grep -E 'Elapsed \(wall clock\)|User time|System time|Maximum resident set size' bootstrap-diag.log || echo "(no rusage lines captured)"
+            echo "-- stage markers --"
+            grep -E '\[Stage [0-9]\]|Stage [0-9]|stage[0-9]' bootstrap-diag.log | tail -30 || true
+            echo "-- guard / limits --"
+            grep -E 'K127|insufficient|quarantined|signal|killed|SIGTERM|exit status' bootstrap-diag.log | tail -20 || true
+            echo "-- witness --"
+            grep -E 'phase154 witness' bootstrap-diag.log || echo "(no witness)"
+            echo "-- first / last lines --"
+            head -3 bootstrap-diag.log; echo '...'; tail -5 bootstrap-diag.log
+            echo "-- log size --"; wc -l bootstrap-diag.log
+          else
+            echo "no log produced"
+          fi
+
+      - name: Upload diagnostic log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bootstrap-diag-${{ inputs.gomemlimit == '' && 'default' || inputs.gomemlimit }}
+          path: |
+            bootstrap-diag.log
+          if-no-files-found: warn
