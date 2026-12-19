@@ -1,7 +1,8 @@
 # P0-A2 - Controlled Stage-2 Bootstrap Diagnostics
 
-Status: diagnostic workflow added; no measurement has been run yet (it requires
-dispatching the workflow on GitHub). No bootstrap claim is made.
+Status: diagnostic workflow added, dispatched and measured on 2026-12-19 in
+both configurations; the closure proof was NOT achieved in either (see
+"Measured 2026-12-19"). No bootstrap claim is made.
 
 ## What exists
 
@@ -17,10 +18,11 @@ but wraps it so the RESOURCE evidence survives a failure:
 |---|---|
 | Runner identity, total/available memory before compilation | `uname`, `nproc`, `free -m`, `df -h` |
 | Per-phase wall time | every log line is timestamped (`awk strftime`) before `tee` |
-| CPU time, wall clock, peak RSS of the process tree | `/usr/bin/time -v` (rusage) |
-| Exit code | captured with `continue-on-error` and logged |
+| CPU time, wall clock, peak RSS of the LARGEST SINGLE waited process | `/usr/bin/time -v` (rusage `ru_maxrss`); NOT a summed process-tree total |
+| Exit code | pipeline status captured explicitly with `set +e` + `set -o pipefail` into `stage2_pipeline_exit`, then logged under `continue-on-error` |
 | Guard refusal vs external kill | the summary greps `K127`/`insufficient` against `signal`/`killed`/`exit status` |
 | Completion witness | greps `phase154 witness` |
+| Pass/fail verdict | `Verify diagnostic evidence`: a missing log, a missing `stage2_pipeline_exit`, a missing or zero-byte witness, `--- SKIP:`, `--- FAIL:`, K127 or an external-kill signature all FAIL the job |
 
 Two resource configurations are dispatched by hand: `GOMEMLIMIT` unset and
 `GOMEMLIMIT=4GiB`. Comparing them separates a Go-heap limit from a host or
@@ -39,6 +41,38 @@ runner limit. The K127 threshold is never changed to make a run pass.
   which points at AST/KIR lifetime reduction (option A) rather than runner
   configuration (option E).
 
+## Measured 2026-12-19 (both configurations)
+
+| | A: `GOMEMLIMIT` unset | B: `GOMEMLIMIT=4GiB` |
+|---|---|---|
+| Run | `50502276088` | `50502276214` |
+| Runner | ubuntu-26.04, 15,983 MiB total / 14,674 MiB available | ubuntu-26.04, 15,700 MiB total / 14,404 MiB available |
+| Stage 1 | clean: `compiler1` 3,856,184 bytes, SHA prefix `e69fe450e20e4653`, 22.0 s | clean: byte-identical `compiler1`, same SHA, 16.1 s |
+| Stage 2 | started 15:02:38Z, heartbeats to 270 s; at 322.18 s `karkain transpile failed: signal: killed` and `--- FAIL: TestPhase154_PinRetired` | started 15:02:46Z, heartbeats to 180 s; at 15:06:10Z the runner killed the step with exit 143 |
+| `/usr/bin/time -v` | wall 5:31.20, user 366.82 s, sys 11.57 s, `ru_maxrss` 2,316,692 KB (~2.21 GiB), 0 swaps, exit 1 | none captured (the step was killed first) |
+| Artifact | `bootstrap-diag-default` | none produced |
+| Witness | absent | absent |
+
+**Classification.** Neither run produced `stage2 == stage3 bitwise identical`;
+closure conditions 5/6 remain UNMET and increment 154 stays
+`implemented, unverified`. GOMEMLIMIT showed no demonstrated benefit: both
+configurations failed, and they ran on DIFFERENT runner machines, so this is
+not a controlled A/B. Run A's SIGKILL is **not proven OOM** — K127 did not fire,
+~14 GiB was free at start, and the largest single process peaked at ~2.21 GiB
+with zero swaps; a tree-wide figure was never measured. Run B's exit 143 is the
+documented hosted-runner shutdown class, not an OOM claim. The Stage-2 kill
+remains UNCLASSIFIED.
+
+**Harness defects found by these runs and corrected here.** GitHub runs steps
+under `bash -e`; with `set -o pipefail` the failing pipeline aborted the step
+before the old `echo "stage2_pipeline_exit=$?"`, so neither log contained a
+captured status (only the echoed command), and `continue-on-error` made Run A's
+job green despite a failing test. The old table also called `ru_maxrss` a
+process-tree figure and claimed the exit code was captured. The workflow now
+disables `-e` for that one step, records the status explicitly, and adds a
+verification step that fails on a missing status, a missing or zero-byte
+witness, a skip, a guard refusal or an external-termination signature.
+
 ## Deliberately NOT done
 
 - No K127 threshold change.
@@ -51,6 +85,9 @@ runner limit. The K127 threshold is never changed to make a run pass.
 
 ## Next step
 
-Dispatch the workflow twice (A: default, B: `gomemlimit=4GiB`) and classify the
-termination with the captured log before choosing between option A (AST/KIR
-lifetime), B (modular units), D (native codegen/linker) or E (CI configuration).
+The two dispatches (A: default, B: `gomemlimit=4GiB`) are done and classified
+above; neither produced a witness. Re-dispatch them with the corrected status
+capture and verification step for a controlled comparison on the SAME runner
+label before choosing between option A (AST/KIR lifetime), B (modular units),
+D (native codegen/linker) or E (CI configuration). No K127 threshold change,
+compiler instrumentation or static-GMP change is authorized by this diagnosis.
