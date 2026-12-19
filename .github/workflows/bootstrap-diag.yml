@@ -73,19 +73,30 @@ jobs:
         # keep the evidence of a failed or terminated run.
         continue-on-error: true
         run: |
+          # GitHub runs every step under `bash -e`. With `set -o pipefail` a
+          # failing `go test` aborts the shell at the pipeline below, so the
+          # old `echo "stage2_pipeline_exit=$?"` NEVER ran: a failed or
+          # externally-terminated run produced no captured status, while
+          # `continue-on-error` still made the step (and job) green. Disable
+          # -e for this one step so the outcome is recorded even on failure.
+          set +e
           set -o pipefail
           # An empty GOMEMLIMIT means "unset" (configuration A); export only a
           # real value so the two configurations are genuinely distinct.
           if [ -z "${GOMEMLIMIT}" ]; then unset GOMEMLIMIT; fi
           echo "effective GOMEMLIMIT='${GOMEMLIMIT}' (empty = unset)"
           # Timestamp every line so per-stage/per-phase time is recoverable.
-          # GNU time reports user/sys CPU, elapsed wall clock and the maximum
-          # resident set size of the waited process tree.
+          # GNU time reports user/sys CPU, elapsed wall clock and ru_maxrss:
+          # the peak RSS of the LARGEST SINGLE waited process (the go test
+          # process), NOT a summed process-tree total. Reading it as a tree
+          # figure would understate a multi-process build by an unknown amount.
           /usr/bin/time -v \
             go test ./pkg/bootstrap/ -run '^TestPhase154_PinRetired$' -count=1 -v 2>&1 \
           | awk '{ print strftime("%Y-%m-%dT%H:%M:%SZ"), $0; fflush() }' \
           | tee bootstrap-diag.log
-          echo "stage2_pipeline_exit=$?" | tee -a bootstrap-diag.log
+          pipeline_status=$?
+          echo "stage2_pipeline_exit=${pipeline_status}" | tee -a bootstrap-diag.log
+          echo "captured stage2_pipeline_exit=${pipeline_status}"
 
       - name: Summarise measurements
         if: always()
@@ -115,3 +126,40 @@ jobs:
           path: |
             bootstrap-diag.log
           if-no-files-found: warn
+
+      - name: Verify diagnostic evidence
+        if: always()
+        # A green `continue-on-error` compile step is NOT a pass. The job must
+        # fail when the run produced no captured exit, no closure witness, or
+        # a guard/skip/external-termination signature instead of an actual
+        # stage2 == stage3 proof. This is the same verdict rule the closure
+        # discovery jobs use, applied to the diagnostic workflow itself.
+        run: |
+          fail=0
+          if [ ! -f bootstrap-diag.log ]; then
+            echo "VERIFY: FAIL - bootstrap-diag.log was not produced"
+            fail=1
+          else
+            if grep -q 'stage2_pipeline_exit=' bootstrap-diag.log; then
+              echo "VERIFY: exit captured: $(grep 'stage2_pipeline_exit=' bootstrap-diag.log | tail -1)"
+            else
+              echo "VERIFY: FAIL - stage2_pipeline_exit was not captured"
+              fail=1
+            fi
+            if grep -qE 'phase154 witness: pin RETIRED, stage2 == stage3 bitwise identical \([1-9][0-9]* bytes\)' bootstrap-diag.log; then
+              echo "VERIFY: closure witness present with a non-zero byte count"
+            else
+              echo "VERIFY: FAIL - no stage2==stage3 witness with a non-zero byte count"
+              fail=1
+            fi
+            if grep -qE -- '--- SKIP:|--- FAIL:|error\[K127\]|signal: killed|exit status 143|Process completed with exit code 143|no tests to run' bootstrap-diag.log; then
+              echo "VERIFY: FAIL - skip / guard refusal / external termination signature present"
+              fail=1
+            fi
+          fi
+          if [ "${fail}" -ne 0 ]; then
+            echo "VERIFY RESULT: FAIL (see the artifact for the measured evidence)"
+          else
+            echo "VERIFY RESULT: PASS"
+          fi
+          exit "${fail}"
