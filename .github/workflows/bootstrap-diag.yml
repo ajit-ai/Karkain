@@ -67,6 +67,53 @@ jobs:
           echo "== go =="; go version
           echo "== gcc =="; gcc --version | head -1
           echo "GOMEMLIMIT='${GOMEMLIMIT}'"
+          # Two helpers shared by the steps below. cgroup memory is the only
+          # direct evidence of a job-level cap/OOM (memory.events oom_kill,
+          # memory.max, memory.peak). The tree sampler sums RSS across the WHOLE
+          # process tree: /usr/bin/time's ru_maxrss is only the largest single
+          # child, so it cannot see a multi-process cgroup limit being hit.
+          cat > capture-cgroup.sh <<'SCRIPT'
+          #!/usr/bin/env bash
+          echo "== cgroup memory =="
+          if [ -f /sys/fs/cgroup/memory.max ]; then
+            echo "cgroup.memory.max=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo unavailable)"
+            echo "cgroup.memory.current=$(cat /sys/fs/cgroup/memory.current 2>/dev/null || echo unavailable)"
+            echo "cgroup.memory.peak=$(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo unavailable)"
+            echo "cgroup.memory.events=$(tr '\n' ' ' < /sys/fs/cgroup/memory.events 2>/dev/null || echo unavailable)"
+          elif [ -f /sys/fs/cgroup/memory/memory.limit_in_bytes ]; then
+            echo "cgroup.memory.limit_in_bytes=$(cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null || echo unavailable)"
+            echo "cgroup.memory.usage_in_bytes=$(cat /sys/fs/cgroup/memory/memory.usage_in_bytes 2>/dev/null || echo unavailable)"
+            echo "cgroup.memory.max_usage_in_bytes=$(cat /sys/fs/cgroup/memory/memory.max_usage_in_bytes 2>/dev/null || echo unavailable)"
+            echo "cgroup.memory.failcnt=$(cat /sys/fs/cgroup/memory/memory.failcnt 2>/dev/null || echo unavailable)"
+          else
+            echo "cgroup memory interface: unavailable"
+          fi
+          SCRIPT
+          chmod +x capture-cgroup.sh
+          ./capture-cgroup.sh
+          cat > sample-tree-rss.sh <<'SCRIPT'
+          #!/usr/bin/env bash
+          root=${1:-$PPID}
+          : > tree-rss.log
+          peak=0
+          while :; do
+            ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            total=$(ps -eo pid=,ppid=,rss= | awk -v root="${root}" '
+              { ppid[$1]=$2; rss[$1]=$3; kids[$2]=kids[$2] " " $1 }
+              function walk(p,   a,n,i,t) {
+                t=rss[p]+0
+                n=split(kids[p],a," ")
+                for(i=1;i<=n;i++) if(a[i]!="") t+=walk(a[i])
+                return t
+              }
+              END { printf "%d\n", walk(root) }
+            ')
+            if [ "${total}" -gt "${peak}" ]; then peak=${total}; fi
+            echo "${ts} tree_rss_kib=${total} peak_kib=${peak}" >> tree-rss.log
+            sleep 1
+          done
+          SCRIPT
+          chmod +x sample-tree-rss.sh
 
       - name: Stage-2 -> Stage-3 compilation with resource capture
         # The step must not abort the job on failure: the whole point is to
@@ -90,13 +137,26 @@ jobs:
           # the peak RSS of the LARGEST SINGLE waited process (the go test
           # process), NOT a summed process-tree total. Reading it as a tree
           # figure would understate a multi-process build by an unknown amount.
+          ./capture-cgroup.sh | tee -a bootstrap-diag.log
+          ./sample-tree-rss.sh $$ &
+          sampler_pid=$!
           /usr/bin/time -v \
             go test ./pkg/bootstrap/ -run '^TestPhase154_PinRetired$' -count=1 -v 2>&1 \
           | awk '{ print strftime("%Y-%m-%dT%H:%M:%SZ"), $0; fflush() }' \
           | tee bootstrap-diag.log
           pipeline_status=$?
+          kill "${sampler_pid}" 2>/dev/null || true
+          wait "${sampler_pid}" 2>/dev/null || true
           echo "stage2_pipeline_exit=${pipeline_status}" | tee -a bootstrap-diag.log
           echo "captured stage2_pipeline_exit=${pipeline_status}"
+          if [ -f tree-rss.log ]; then
+            echo "-- tree RSS (sampled once per second) --" | tee -a bootstrap-diag.log
+            tail -1 tree-rss.log | tee -a bootstrap-diag.log
+            echo "samples=$(wc -l < tree-rss.log)" | tee -a bootstrap-diag.log
+          else
+            echo "no tree RSS samples captured" | tee -a bootstrap-diag.log
+          fi
+          ./capture-cgroup.sh | tee -a bootstrap-diag.log
 
       - name: Summarise measurements
         if: always()
@@ -109,6 +169,10 @@ jobs:
             grep -E '\[Stage [0-9]\]|Stage [0-9]|stage[0-9]' bootstrap-diag.log | tail -30 || true
             echo "-- guard / limits --"
             grep -E 'K127|insufficient|quarantined|signal|killed|SIGTERM|exit status' bootstrap-diag.log | tail -20 || true
+            echo "-- cgroup memory (cap / peak / oom_kill) --"
+            grep -E 'cgroup\.memory\.' bootstrap-diag.log | tail -20 || echo "(no cgroup memory evidence)"
+            echo "-- tree RSS sample tail --"
+            grep 'tree_rss_kib=' bootstrap-diag.log | tail -2 || echo "(no tree RSS samples)"
             echo "-- witness --"
             grep -E 'phase154 witness' bootstrap-diag.log || echo "(no witness)"
             echo "-- first / last lines --"
@@ -125,6 +189,7 @@ jobs:
           name: bootstrap-diag-${{ inputs.gomemlimit == '' && 'default' || inputs.gomemlimit }}
           path: |
             bootstrap-diag.log
+            tree-rss.log
           if-no-files-found: warn
 
       - name: Verify diagnostic evidence

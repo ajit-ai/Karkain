@@ -20,6 +20,8 @@ but wraps it so the RESOURCE evidence survives a failure:
 | Per-phase wall time | every log line is timestamped (`awk strftime`) before `tee` |
 | CPU time, wall clock, peak RSS of the LARGEST SINGLE waited process | `/usr/bin/time -v` (rusage `ru_maxrss`); NOT a summed process-tree total |
 | Exit code | pipeline status captured explicitly with `set +e` + `set -o pipefail` into `stage2_pipeline_exit`, then logged under `continue-on-error` |
+| Cgroup cap and OOM counter | `/sys/fs/cgroup/memory.max`, `memory.peak`, `memory.events` (`oom_kill`) read before and after the test; cgroup-v1 fallbacks included |
+| Whole-process-tree RSS | a 1-second sampler sums RSS over the step shell's entire descendant tree into `tree-rss.log`; `ru_maxrss` alone sees only the largest single child |
 | Guard refusal vs external kill | the summary greps `K127`/`insufficient` against `signal`/`killed`/`exit status` |
 | Completion witness | greps `phase154 witness` |
 | Pass/fail verdict | `Verify diagnostic evidence`: a missing log, a missing `stage2_pipeline_exit`, a missing or zero-byte witness, `--- SKIP:`, `--- FAIL:`, K127 or an external-kill signature all FAIL the job |
@@ -37,11 +39,17 @@ runner limit. The K127 threshold is never changed to make a run pass.
 - No witness AND no guard line AND the log ends abruptly (or `exit status 143`)
   -> external termination, not (proven) OOM; compare the timestamped last line
   with the stage markers to see which phase was running.
+- `memory.events` `oom_kill` > 0 (or cgroup-v1 `failcnt` rising) -> a real
+  cgroup OOM kill; `oom_kill` = 0 with a SIGKILL means the kill came from
+  outside that cgroup. Compare the sampled tree RSS peak with `memory.max`:
+  tree peak near the cap supports an infra memory limit, while a tree peak
+  far below the cap rules one out. `ru_maxrss` is NOT usable for this
+  comparison because it covers only one process.
 - Different outcome between A and B -> the Go heap limit is the constraint,
   which points at AST/KIR lifetime reduction (option A) rather than runner
   configuration (option E).
 
-## Measured 2026-12-19 (both configurations)
+## Measured 2026-12-19 - first pair (before status-capture fix)
 
 | | A: `GOMEMLIMIT` unset | B: `GOMEMLIMIT=4GiB` |
 |---|---|---|
@@ -73,6 +81,34 @@ disables `-e` for that one step, records the status explicitly, and adds a
 verification step that fails on a missing status, a missing or zero-byte
 witness, a skip, a guard refusal or an external-termination signature.
 
+## Measured 2026-12-19 - second pair (corrected capture, same runner label)
+
+Both dispatched with `runner=ubuntu-latest` from `main` at `e8a7d2c`, so the
+only intended input difference is `GOMEMLIMIT`.
+
+| | A: unset | B: `4GiB` |
+|---|---|---|
+| Run | `50508598553` | `50508598521` |
+| Runner | ubuntu-26.04, 15,983 MiB total / 14,664 MiB available | ubuntu-26.04, 15,983 MiB total / 14,688 MiB available |
+| Stage 1 | clean: `compiler1` 3,856,184 bytes, `e69fe450e20e4653`, 21.1 s | clean, same compiler bytes |
+| Stage 2 | SIGKILL at 321.32 s: `karkain transpile failed: signal: killed`, `--- FAIL: TestPhase154_PinRetired` | runner killed the step at ~3m30s with exit 143 (heartbeats reached 180 s) |
+| `stage2_pipeline_exit` | **1** (captured; the old workflow recorded nothing) | not captured: the runner killed the step before the echo |
+| `/usr/bin/time -v` | wall 5:30.30, user 365.21 s, sys 11.87 s, `ru_maxrss` 2,687,132 KB (~2.56 GiB), 0 swaps | none captured |
+| Verify step | FAIL: no witness + external-termination signature | FAIL: job terminated before upload |
+| Artifact | `bootstrap-diag-default` | none produced |
+
+**This settles the "4 GB RAM" question: it is NOT host RAM exhaustion on CI.**
+Both runners had ~14.3 GiB free and 3 GiB of unused swap at start; K127 never
+fired; the largest single process peaked at ~2.2–2.6 GiB with zero swaps.
+`GOMEMLIMIT=4GiB` produced no benefit and died *earlier*. A is an external
+SIGKILL and B is the documented hosted-runner shutdown (exit 143) — neither is
+a proven OOM, and the Stage-2 kill remains UNCLASSIFIED.
+
+Cgroup cap and whole-tree RSS evidence were added after this pair and will be
+collected by the next dispatch: `memory.events` `oom_kill` decides whether a
+job-level cgroup OOM occurred, and the sampled tree peak compared with
+`memory.max` decides whether an infra cap below the host's 16 GB was hit.
+
 ## Deliberately NOT done
 
 - No K127 threshold change.
@@ -85,9 +121,10 @@ witness, a skip, a guard refusal or an external-termination signature.
 
 ## Next step
 
-The two dispatches (A: default, B: `gomemlimit=4GiB`) are done and classified
-above; neither produced a witness. Re-dispatch them with the corrected status
-capture and verification step for a controlled comparison on the SAME runner
-label before choosing between option A (AST/KIR lifetime), B (modular units),
-D (native codegen/linker) or E (CI configuration). No K127 threshold change,
-compiler instrumentation or static-GMP change is authorized by this diagnosis.
+Two pairs have been dispatched and classified above; neither produced a
+witness. The next dispatch collects cgroup `memory.events`/`memory.max` and the
+whole-tree RSS peak, which decides between an infra-level cap, an external
+runner kill and an unproven cause. That decides whether to pursue option A
+(AST/KIR lifetime), B (modular units), D (native codegen/linker) or E (CI
+configuration). No K127 threshold change, compiler instrumentation or
+static-GMP change is authorized by this diagnosis.
