@@ -1,8 +1,8 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -171,19 +171,41 @@ func KCCNativeRunCommand(targetFile string, cfg codegen.Config, verbose bool) Co
 	}
 
 	cmd := exec.Command(tmpName)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	// The program's stdout and stderr are DISTINCT streams. This mirrors the
+	// C23 engine's KCCRunCommand (pkg/cli/kcc_engine.go): the runtime reporter
+	// writes diagnostics such as `runtime error: division by zero at f.kark:3`
+	// to fd 2, and the CLI is what makes them observable on its stdout. When
+	// this path inherited stdio directly, a failing native program surfaced
+	// only `Execution Error: exit status 1` on the captured stdout -- the
+	// Phase-100 diagnostic never reached the user (and TestKCCRun_ failed on
+	// a real division-by-zero). Capture both streams, then assemble the same
+	// Message contract on failure so a runtime diagnostic wins over the bare
+	// exec error, while a genuinely empty output still reports the exec error.
+	// On success the program's stdout is returned verbatim (no TrimSpace), so
+	// the exact bytes it wrote are what the CLI prints -- byte-for-byte what
+	// the C23 path returns and what the Go engine streams.
+	var progOut, progErr bytes.Buffer
+	cmd.Stdout = &progOut
+	cmd.Stderr = &progErr
 	cmd.Stdin = os.Stdin
-	if err := cmd.Run(); err != nil {
-		// Phase-100 contract (mirrors the Go backend): a program that fails at
-		// runtime is a program failure, not a compilation failure.
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("Execution Error: %v", err)}
+	runErr := cmd.Run()
+	msg := progOut.String()
+	if runErr != nil {
+		// Phase-100 contract (mirrors the Go and C23 backends): a program that
+		// fails at runtime is a program failure, not a compilation failure.
+		if detail := strings.TrimSpace(progErr.String()); detail != "" {
+			if msg != "" {
+				msg += "\n"
+			}
+			msg += detail
+		} else if msg != "" {
+			msg += "\n"
+		} else {
+			msg = fmt.Sprintf("Execution Error: %v", runErr)
 		}
-		return CommandResult{ExitCode: classifyCompileError(err), Message: fmt.Sprintf("Execution Error: %v", err)}
+		return CommandResult{ExitCode: ExitFailure, Message: msg}
 	}
-	return CommandResult{ExitCode: ExitSuccess, Message: ""}
+	return CommandResult{ExitCode: ExitSuccess, Message: msg}
 }
 
 // kccNativeBuild is the Phase 151D true arm: kcc emits the image, and this
