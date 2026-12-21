@@ -100,14 +100,57 @@ only intended input difference is `GOMEMLIMIT`.
 **This settles the "4 GB RAM" question: it is NOT host RAM exhaustion on CI.**
 Both runners had ~14.3 GiB free and 3 GiB of unused swap at start; K127 never
 fired; the largest single process peaked at ~2.2–2.6 GiB with zero swaps.
-`GOMEMLIMIT=4GiB` produced no benefit and died *earlier*. A is an external
-SIGKILL and B is the documented hosted-runner shutdown (exit 143) — neither is
-a proven OOM, and the Stage-2 kill remains UNCLASSIFIED.
+`GOMEMLIMIT=4GiB` produced no benefit and died *earlier*. B is the documented
+hosted-runner shutdown (exit 143), not an OOM claim. A's SIGKILL was not yet
+explained at this point; the third pair below identifies it exactly.
 
-Cgroup cap and whole-tree RSS evidence were added after this pair and will be
-collected by the next dispatch: `memory.events` `oom_kill` decides whether a
-job-level cgroup OOM occurred, and the sampled tree peak compared with
-`memory.max` decides whether an infra cap below the host's 16 GB was hit.
+Cgroup cap and whole-tree RSS evidence were added after this pair and collected
+by the next dispatch.
+
+## Measured 2026-12-21 - third pair (cgroup + tree RSS) and ROOT CAUSE
+
+Both dispatched with `runner=ubuntu-latest` from `main` at `e833e9d`.
+
+| | A: unset | B: `4GiB` |
+|---|---|---|
+| Run | `50756973882` | `50756973812` |
+| Runner | ubuntu-26.04, 15,983 MiB total / 14,668 MiB available | ubuntu-26.04, 15,983 MiB total / 14,668 MiB available |
+| Stage 1 | clean: `compiler1` 3,856,184 bytes, `e69fe450e20e4653`, 20.2 s | clean, same bytes |
+| Stage 2 | started 08:07:30Z, SIGKILL at 08:12:30Z | started 08:07:32Z, exit 143 at 08:11:42Z (heartbeats to 225 s) |
+| `stage2_pipeline_exit` | 1 | not captured (runner killed the step) |
+| `ru_maxrss` | 2,717,700 KB (~2.59 GiB), 0 swaps | none captured |
+| Tree RSS | 330 samples; 40,508 KB -> **2,774,508 KB (~2.65 GiB)**, rising monotonically to the last sample | no artifact |
+| Cgroup | `cgroup memory interface: unavailable` (no v2 `memory.max` and no v1 `memory.limit_in_bytes` on this runner) | same |
+| Artifact | `bootstrap-diag-default` (both `bootstrap-diag.log` and `tree-rss.log`) | none produced |
+
+### A's SIGKILL is the bootstrap subprocess timeout, NOT RAM
+
+The stage-2 start-to-kill interval is **exactly 300 seconds in all three A runs**:
+
+| A run | Stage 2 start | SIGKILL | Delta |
+|---|---|---|---|
+| `50502276088` | 15:02:38Z | 15:07:38Z | 300 s |
+| `50508598553` | 16:04:30Z | 16:09:30Z | 300 s |
+| `50756973882` | 08:07:30Z | 08:12:30Z | 300 s |
+
+`pkg/bootstrap/bootstrap.go:107` (`runCmdLabel`) and `:120`
+(`runCmdOutputLabel`) both use `exec.CommandContext(ctx, ...)` with
+`context.WithTimeout(context.Background(), 5*time.Minute)`. The heartbeat label
+`[run karkain-compiler1]` in the log is `runCmd`'s label, so the Stage-2
+transpile child is governed by that 5-minute context; `exec.CommandContext`
+sends SIGKILL when it expires. `signal: killed` at exactly 300 s is the timeout
+firing, not an OOM killer.
+
+The tree RSS never approached available memory: it peaked at ~2.65 GiB against
+~14 GiB free, with zero swaps and no K127. The growth is incidental to a
+transpile that needs just over five minutes on this runner. No cgroup interface
+was exposed, so `oom_kill` could not be read — but the exact 300 s correlation
+does not depend on it. B's exit 143 is a separate, earlier runner-level kill
+(250 s into stage 2, before the timeout could fire).
+
+**Status:** conditions 5/6 remain UNMET and increment 154 stays
+`implemented, unverified`. This diagnosis does not authorize a timeout change,
+compiler instrumentation, a K127 threshold change or static GMP.
 
 ## Deliberately NOT done
 
@@ -121,10 +164,9 @@ job-level cgroup OOM occurred, and the sampled tree peak compared with
 
 ## Next step
 
-Two pairs have been dispatched and classified above; neither produced a
-witness. The next dispatch collects cgroup `memory.events`/`memory.max` and the
-whole-tree RSS peak, which decides between an infra-level cap, an external
-runner kill and an unproven cause. That decides whether to pursue option A
-(AST/KIR lifetime), B (modular units), D (native codegen/linker) or E (CI
-configuration). No K127 threshold change, compiler instrumentation or
-static-GMP change is authorized by this diagnosis.
+Three pairs have been dispatched and classified; none produced a witness. The
+root cause of the A failure is identified as the hard 5-minute bootstrap
+subprocess timeout, and B remains a runner-level exit-143 class. Raising that
+timeout is a separate, owner-authorized change with its own baseline and gate —
+it is NOT authorized by this diagnostic record. No K127 threshold change,
+compiler instrumentation or static-GMP change is authorized here either.
