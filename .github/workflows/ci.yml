@@ -2111,6 +2111,9 @@ jobs:
       - name: Run kcc run stdout parity gate
         run: go test ./pkg/cli/ -run 'TestKCCRun_' -count=1 -timeout 30m
 
+      - name: Run kcc print-statement source-line gate
+        run: go test ./pkg/cli/ -run '^TestPhasePrintLine_' -count=1 -timeout 20m
+
       # P1 (docs/audit/KARKAIN-1.1.0-MATURITY-MATRIX.md §12): map key
       # equality on the self-hosted engine. kcc compared map keys with strcmp
       # against k.strVal, so every integer key collapsed onto the empty string:

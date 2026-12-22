@@ -545,7 +545,19 @@ func nkParseExpr(toks, pos, line) {
     if (len(args2) != 2) {
         return [makeIntLit("0", line), p, "expected two operands for '" + op + "'"]
     }
-    return [makeBinary(op, args2[0], args2[1], line), p + 1, ""]
+    // KIR v1 records one line per STATEMENT; the parser gives a binary
+    // EXPRESSION the following line, which is what the Phase-100 runtime
+    // reporter bakes into rodata (NAT-DIV uses binaryLine(e)). Restore the
+    // same `line + 1` the `index` branch above applies, so the KIR-driven
+    // image agrees with the AST-driven image and the Go oracle. KIR v2
+    // should carry expression-level lines instead of reconstructing them here.
+    // KIR v1 records one line per STATEMENT; the parser gives a binary
+    // EXPRESSION the following line, which is what the Phase-100 runtime
+    // reporter bakes into rodata (NAT-DIV uses binaryLine(e)). Restore the
+    // same `line + 1` the `index` branch above applies, so the KIR-driven
+    // image agrees with the AST-driven image and the Go oracle. KIR v2
+    // should carry expression-level lines instead of reconstructing them here.
+    return [makeBinary(op, args2[0], args2[1], line + 1), p + 1, ""]
 }
 
 // nkNumberKind returns 0 for a non-number, 1 for an integer and 2 for a
