@@ -8,6 +8,10 @@
 // enumeration-only via os_process_list (v1.2.19).
 // <time.h> is needed on both platforms for time_t/struct tm/strftime and is
 // not included by kcc's Windows preamble, so include it unconditionally.
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #ifdef _WIN32
 #include <windows.h>
@@ -61,5 +65,14 @@ Value karkain_time_format(Value epoch, Value fmt);
 Value karkain_time_sleep(Value seconds);
 Value karkain_rand_int(Value lo, Value hi);
 Value karkain_rand_float(void);
+
+// Portable replacements for the std.system shell-outs (v1.3.0 GA Condition 8).
+Value karkain_fs_is_file(Value path);
+Value karkain_platform(void);
+Value karkain_cwd(void);
+Value karkain_temp_dir(void);
+Value karkain_fs_rename(Value oldPath, Value newPath);
+Value karkain_fs_copy(Value src, Value dst);
+Value karkain_exit(Value code);
 
 #endif /* KARKAIN_OSCTL_H */

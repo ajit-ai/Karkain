@@ -121,6 +121,53 @@ func TestPhaseV130_PortableTimeBothEngines(t *testing.T) {
 	}
 }
 
+const v130SystemSource = `import std.system
+
+func main() {
+    print(platform_name() == "Windows" || platform_name() == "Linux" || platform_name() == "macOS")
+    print(len(current_dir()) > 0)
+    print(len(temp_dir()) > 0)
+    string base = "__BASE__/v130"
+    print(make_dir(base) == 0)
+    print(is_dir(base))
+    string f = base + "/a.txt"
+    writeFile(f, "hello")
+    print(file_exists(f))
+    print(is_file(f))
+    print(copy_file(f, base + "/b.txt") == 0)
+    print(readFile(base + "/b.txt") == "hello")
+    print(rename(base + "/b.txt", base + "/c.txt") == 0)
+    print(file_exists(base + "/c.txt"))
+    print(remove_file(base + "/c.txt") == 0)
+    print(file_exists(f))
+    print(remove_file(f) == 0)
+    print(set_env("KARKAIN_V130_PROBE", "ok") == 0)
+    print(get_env("KARKAIN_V130_PROBE") == "ok")
+    print("ok")
+}
+`
+
+func TestPhaseV130_PortableSystemBothEngines(t *testing.T) {
+	bin := buildKarkain(t)
+	base := filepath.ToSlash(t.TempDir())
+	src := strings.ReplaceAll(v130SystemSource, "__BASE__", base)
+	want := []string{
+		"1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "ok",
+	}
+	for _, engine := range []string{"go", "kcc"} {
+		out := v130RunEngine(t, bin, src, engine, "system_portable")
+		lines := v130Lines(t, out)
+		if len(lines) != len(want) {
+			t.Fatalf("%s: got %d lines, want %d:\n%s", engine, len(lines), len(want), out)
+		}
+		for i, w := range want {
+			if lines[i] != w {
+				t.Errorf("%s: line %d = %q, want %q (full output:\n%s)", engine, i, lines[i], w, out)
+			}
+		}
+	}
+}
+
 func TestPhaseV130_PortableRandomBothEngines(t *testing.T) {
 	bin := buildKarkain(t)
 	for _, engine := range []string{"go", "kcc"} {

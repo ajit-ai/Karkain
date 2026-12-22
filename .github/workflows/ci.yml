@@ -490,7 +490,7 @@ jobs:
       - name: Run v1.2.49 OS stdlib gates
         run: go test ./pkg/cli/ -run 'TestPhaseV1249_' -count=1 -timeout 30m
 
-      - name: Run v1.3.0 portable time/random stdlib gates
+      - name: Run v1.3.0 portable OS stdlib gates
         run: go test ./pkg/cli/ -run '^TestPhaseV130_Portable' -count=1 -timeout 30m
 
       # v1.2.50: executable atomic litmus programs.
@@ -1206,7 +1206,7 @@ jobs:
       - name: Run v1.2.49 OS stdlib gates
         run: go test ./pkg/cli/ -run 'TestPhaseV1249_' -count=1 -timeout 30m
 
-      - name: Run v1.3.0 portable time/random stdlib gates
+      - name: Run v1.3.0 portable OS stdlib gates
         run: go test ./pkg/cli/ -run '^TestPhaseV130_Portable' -count=1 -timeout 30m
 
       # v1.2.50: executable atomic litmus programs.
