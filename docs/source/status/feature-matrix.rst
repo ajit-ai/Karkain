@@ -1239,9 +1239,12 @@ source presence completion.
    * - ``std.filesystem``
      - PARTIAL
      - gated with ``std.env``; alone it fails on ``env_get_or``
-   * - ``std.time`` / ``std.random`` / ``std.log`` / ``std.system``
+   * - ``std.time`` / ``std.random``
+     - VERIFIED
+     - portable C23 ``osctl_time_*`` / ``osctl_rand_*`` builtins; ``TestPhaseV130_PortableTimeBothEngines`` and ``TestPhaseV130_PortableRandomBothEngines`` (Go + kcc C23)
+   * - ``std.log`` / ``std.system``
      - UNVERIFIED
-     - nondeterministic, functional no-ops, or ungated surfaces
+     - deterministic surfaces gated; host-dependent APIs remain named boundaries
    * - ``std.gpu`` / ``std.async``
      - SOURCE ONLY
      - not importable on either engine; no runtime backing
@@ -1451,14 +1454,14 @@ Native KAMA memory foundation (v1.2.x)
      - Stable (bounded)
      - kcc native
      - ``TestPhaseV1248_FullNoCStdlibV2``
-   * - ``std.time`` pure duration formatting
-     - Stable (bounded; shell-backed clock functions excluded)
+   * - ``std.time`` duration formatting + portable wall-clock/date APIs
+     - Stable (bounded; C23 ``osctl_time_*``, no shell dependency)
      - Go + kcc C23
-     - ``TestPhaseV1249_OSStdlibBothEngines``
-   * - ``std.random`` pure seeded values
-     - Stable (bounded; no persistent seed state)
+     - ``TestPhaseV1249_OSStdlibBothEngines``, ``TestPhaseV130_PortableTimeBothEngines``
+   * - ``std.random`` seeded values + portable PRNG
+     - Stable (bounded; non-cryptographic ``osctl_rand_*``, no persistent seed state)
      - Go + kcc C23
-     - ``TestPhaseV1249_SeededDeterminism``
+     - ``TestPhaseV1249_SeededDeterminism``, ``TestPhaseV130_PortableRandomBothEngines``
    * - ``std.log`` / ``std.system`` deterministic surfaces
      - Stable (bounded; host-dependent APIs excluded)
      - Go + kcc C23

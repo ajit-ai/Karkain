@@ -124,7 +124,10 @@ func isOSCtlBuiltin(name string) bool {
 		"osctl_fs_exists", "osctl_fs_is_dir", "osctl_fs_stat_size", "osctl_fs_stat_mtime",
 		"osctl_fs_mkdir", "osctl_fs_remove",
 		"osctl_proc_spawn", "osctl_proc_kill", "osctl_proc_wait",
-		"osctl_sig_ignore", "osctl_sig_default", "osctl_sig_raise":
+		"osctl_sig_ignore", "osctl_sig_default", "osctl_sig_raise",
+		// v1.3.0 GA Condition 1: portable wall-clock and PRNG builtins.
+		"osctl_time_now", "osctl_time_now_ms", "osctl_time_format", "osctl_time_sleep",
+		"osctl_rand_int", "osctl_rand_float":
 		return true
 	}
 	return false

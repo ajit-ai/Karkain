@@ -5,8 +5,10 @@ std.random — Random number generation
 
 :implemented:`Implemented` — importable on both engines.
 
-``std.random`` provides random number generation utilities using system
-calls. Platform-dependent behavior may vary.
+``std.random`` provides random number generation through portable C23
+``osctl_rand_*`` builtins (a non-cryptographic PRNG seeded once from the wall
+clock), with no shell or PowerShell dependency. Use ``random_seeded`` for
+reproducible values; do not use this module for security-sensitive keys.
 
 Importing
 ---------
