@@ -34,6 +34,10 @@ name: Bootstrap Diagnostics (manual)
 on:
   workflow_dispatch:
     inputs:
+      target_ref:
+        description: 'Git ref to check out and test (default develop)'
+        required: true
+        default: 'develop'
       runner:
         description: 'Runner label (ubuntu-latest is the only verified one)'
         required: false
@@ -55,11 +59,17 @@ jobs:
     env:
       KARKAIN_SEED_CLOSURE: '1'
       GOMEMLIMIT: ${{ inputs.gomemlimit }}
+      TARGET_REF: ${{ inputs.target_ref }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_ref }}
 
       - name: Runner and memory inventory
         run: |
+          echo "== selected target =="
+          echo "target_ref=${TARGET_REF}"
+          echo "checked_out_sha=$(git rev-parse HEAD)"
           echo "== runner =="; uname -a; nproc
           echo "== memory (MiB) =="
           free -m || true
