@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 )
 
@@ -72,6 +73,39 @@ func runCmdOutput(dir, name string, args ...string) ([]byte, error) {
 // so the parent prints a liveness line every interval instead of sitting silent.
 const progressTick = 45 * time.Second
 
+// childTimeout is the hard cap for ordinary bootstrap children (go build,
+// gcc links). It stays at the historical 5 minutes: those commands finish in
+// seconds, and a longer cap would only hide a hang.
+const childTimeout = 5 * time.Minute
+
+// defaultTranspileTimeout is the cap for the self-hosted transpile child in
+// stages 2 and 3. Measured on ubuntu-latest, that transpile needs just over
+// five minutes; the historical 5-minute child cap SIGKILLed it at exactly
+// 300 s in three consecutive runs (docs/audit/P0-A2-BOOTSTRAP-DIAGNOSTICS.md).
+// 20 minutes leaves headroom for a slower runner without weakening the guard:
+// the child is still killed on expiry, and the K127 memory guard is untouched.
+const defaultTranspileTimeout = 20 * time.Minute
+
+// transpileTimeoutEnv overrides the transpile cap with a Go duration string
+// (e.g. "15m", "30m"). An empty value means the default; a malformed or
+// non-positive value is an error, never silently swallowed.
+const transpileTimeoutEnv = "KARKAIN_BOOTSTRAP_TRANSPILE_TIMEOUT"
+
+func transpileTimeout() (time.Duration, error) {
+	raw := strings.TrimSpace(os.Getenv(transpileTimeoutEnv))
+	if raw == "" {
+		return defaultTranspileTimeout, nil
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil {
+		return 0, fmt.Errorf("invalid %s=%q: %w", transpileTimeoutEnv, raw, err)
+	}
+	if d <= 0 {
+		return 0, fmt.Errorf("invalid %s=%q: must be positive", transpileTimeoutEnv, raw)
+	}
+	return d, nil
+}
+
 // startProgress prints a heartbeat line every progressTick while a child
 // command is alive, so a multi-minute step reads as "still working" instead of
 // "hung". The returned stop function stops the heartbeat and waits for the
@@ -104,7 +138,7 @@ func startProgress(ctx context.Context, label string) func() {
 }
 
 func runCmdLabel(dir, label, name string, args ...string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), childTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
@@ -117,7 +151,14 @@ func runCmdLabel(dir, label, name string, args ...string) error {
 }
 
 func runCmdOutputLabel(dir, label, name string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	return runCmdOutputLabelTimeout(dir, label, name, childTimeout, args...)
+}
+
+// runCmdOutputLabelTimeout is runCmdOutputLabel with an explicit cap. It is
+// used only for the long self-hosted transpile; every other child keeps the
+// historical childTimeout.
+func runCmdOutputLabelTimeout(dir, label, name string, timeout time.Duration, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
@@ -129,6 +170,10 @@ func runCmdOutputLabel(dir, label, name string, args ...string) ([]byte, error) 
 	stop := startProgress(ctx, label)
 	defer stop()
 	return cmd.CombinedOutput()
+}
+
+func runCmdOutputTimeout(dir, name string, timeout time.Duration, args ...string) ([]byte, error) {
+	return runCmdOutputLabelTimeout(dir, "run "+filepath.Base(name), name, timeout, args...)
 }
 
 // setSourceDateEpoch injects a fixed SOURCE_DATE_EPOCH into the child process
@@ -307,6 +352,15 @@ func runCompileStage(projectRoot string, stage int, outputName, compilerBinary s
 		return nil, err
 	}
 
+	// The self-hosted transpile is the one child that legitimately exceeds the
+	// ordinary 5-minute cap on a slow runner. Resolve its cap here so a bad
+	// override is an actionable error before any work starts.
+	tmo, err := transpileTimeout()
+	if err != nil {
+		return nil, err
+	}
+	fmt.Printf("[Stage %d] transpile timeout: %v (env %s)\n", stage, tmo, transpileTimeoutEnv)
+
 	bd := binDir(projectRoot)
 	if err := os.MkdirAll(bd, 0755); err != nil {
 		return nil, fmt.Errorf("creating bin directory: %w", err)
@@ -317,7 +371,7 @@ func runCompileStage(projectRoot string, stage int, outputName, compilerBinary s
 
 	// Step a: Use the compiler to transpile main.kark -> C
 	fmt.Printf("[Stage %d] Transpiling %s -> C using %s\n", stage, karSource, filepath.Base(compilerBinary))
-	output, err := runCmdOutput(projectRoot, compilerBinary, "build", karSource, "--target", "c23")
+	output, err := runCmdOutputTimeout(projectRoot, compilerBinary, tmo, "build", karSource, "--target", "c23")
 	if err != nil {
 		return nil, fmt.Errorf("karkain transpile failed: %v: %s", err, string(output))
 	}
