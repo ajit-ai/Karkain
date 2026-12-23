@@ -104,6 +104,13 @@ package cli
 //     `[ok] kir verify: 26955 lines ok` (measured in BOTH the Test job and the
 //     Phase 122 job).
 //
+//   - 27000 - CI run 51241587594 (PR #216, portable proc_exit / proc_which):
+//     +45, the osctl_which builtin registered in src/compiler/{checker,sema,
+//     osctl_runtime}.kark plus regenerated runtime lines. Reported by the
+//     failed pin assertions as `[ok] kir text: 27000 lines` and
+//     `[ok] kir verify: 27000 lines ok` (measured in BOTH the Test job and the
+//     Phase 122 job).
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 26955
+const wholeTreeKIRPin = 27000
