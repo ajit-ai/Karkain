@@ -23,14 +23,14 @@ func WitCommand(args ...string) CommandResult {
 			continue
 		}
 		if strings.HasPrefix(a, "-") {
-			return CommandResult{ExitCode: ExitUsage, Message: fmt.Sprintf("unknown flag '%s' (usage: karkain wit [--stubs] <file.wit>)", a)}
+			return CommandResult{ExitCode: ExitUsage, Message: fmt.Sprintf("unknown flag '%s' (usage: kark wit [--stubs] <file.wit>)", a)}
 		}
 		if file == "" {
 			file = a
 		}
 	}
 	if file == "" {
-		return CommandResult{ExitCode: ExitUsage, Message: "usage: karkain wit [--stubs] <file.wit>"}
+		return CommandResult{ExitCode: ExitUsage, Message: "usage: kark wit [--stubs] <file.wit>"}
 	}
 	if !strings.HasSuffix(file, ".wit") {
 		return CommandResult{ExitCode: ExitUsage, Message: fmt.Sprintf("not a WIT file: '%s' (want a .wit path)", file)}

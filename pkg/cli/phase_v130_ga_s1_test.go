@@ -178,6 +178,34 @@ func TestPhaseV130GA_S1_NoSilentFallback(t *testing.T) {
 	}
 }
 
+// TestPhaseV130GA_S1_CanonicalCommandStrings pins REQ-058: user-facing help,
+// usage and advice name the canonical `kark` command, while `karkain` remains
+// a byte-identical compatibility alias.
+func TestPhaseV130GA_S1_CanonicalCommandStrings(t *testing.T) {
+	kark, karkain := v130BuildCommands(t)
+	help, code := v130Run(t, kark, nil, "--help")
+	if code != 0 {
+		t.Fatalf("--help exited %d", code)
+	}
+	for _, want := range []string{"kark run ", "kark build ", "kark new ", "kark pkg deps "} {
+		if !strings.Contains(help, want) {
+			t.Errorf("--help missing canonical %q", want)
+		}
+	}
+	if strings.Contains(help, "karkain ") {
+		t.Errorf("--help still names legacy alias 'karkain':\n%s", help)
+	}
+	aliasHelp, code := v130Run(t, karkain, nil, "--help")
+	if code != 0 || aliasHelp != help {
+		t.Errorf("karkain --help alias diverged from kark --help (exit %d)", code)
+	}
+	explainUsage, code := v130Run(t, kark, nil, "explain", "--help")
+	if (code != 0 && code != 2) || !strings.Contains(explainUsage, "Usage: kark explain <error-code>") ||
+		!strings.Contains(explainUsage, "Run 'kark --help'") {
+		t.Errorf("explain usage not canonical: exit %d, output %q", code, explainUsage)
+	}
+}
+
 func TestPhaseV130GA_S1_GateIsWiredInCI(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(repoRoot(t), ".github", "workflows", "ci.yml"))
 	if err != nil {

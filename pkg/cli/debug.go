@@ -16,7 +16,7 @@ import (
 func DebugCommand(targetFile, engine string, verbose bool) CommandResult {
 	if engine != "" && !strings.EqualFold(engine, "go") {
 		return CommandResult{ExitCode: ExitFailure,
-			Message: "Debug Error: karkain debug supports the Go engine only; the self-hosted kcc engine is not yet trace-aware (deferred, Phase 112 boundary)."}
+			Message: "Debug Error: kark debug supports the Go engine only; the self-hosted kcc engine is not yet trace-aware (deferred, Phase 112 boundary)."}
 	}
 
 	if err := ValidateKarFile(targetFile); err != nil {

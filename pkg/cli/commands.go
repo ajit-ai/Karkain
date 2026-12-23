@@ -97,7 +97,7 @@ func RunCommand(targetFile string, cfg codegen.Config, verbose bool) CommandResu
 	// host pipeline.)
 	if tg, isTriple := SelectedTarget(cfg.Target); isTriple && !tg.SameMachine(target.Host()) {
 		return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf(
-			"cannot run a %s binary on the host (%s): cross-run requires an emulator or a remote target; use `karkain build --target %s -o <path>` to build only",
+			"cannot run a %s binary on the host (%s): cross-run requires an emulator or a remote target; use `kark build --target %s -o <path>` to build only",
 			tg, target.Host(), tg)}
 	}
 

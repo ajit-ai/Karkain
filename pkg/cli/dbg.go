@@ -77,7 +77,7 @@ func DbgCommand(targetFile string, verbose bool) CommandResult {
 	gdb := findGDB()
 	if gdb == "" {
 		return CommandResult{ExitCode: ExitEnv,
-			Message: "gdb not found on PATH: `karkain dbg` needs GDB (install Cypress/MinGW gdb on Windows, the gdb package on Linux) — no trace was produced"}
+			Message: "gdb not found on PATH: `kark dbg` needs GDB (install Cypress/MinGW gdb on Windows, the gdb package on Linux) — no trace was produced"}
 	}
 
 	sandbox, err := os.MkdirTemp("", "karkain-dbg")

@@ -25,7 +25,7 @@ func printHelp() {
 	fmt.Println(`Karkain Programming Language Toolchain
 
 Usage:
-  karkain [command] [options] <file.kark>
+  kark [command] [options] <file.kark>
 
 COMPILER COMMANDS:
   run <file.kark>          Compile and run (default)
@@ -63,51 +63,51 @@ WORKSPACE COMMANDS:
   workspace remove <path>  Remove member package
 
 PACKAGE MANAGEMENT (top-level):
-  karkain init [name]                Create new project (in current dir)
-  karkain new <name>                 Create a new project directory
-  karkain add <pkg> [version]        Add dependency
-  karkain remove <pkg>               Remove dependency
-  karkain fetch                      Fetch resolved dependencies (lockfile)
-  karkain update [pkg]               Re-resolve versions, write karkain.lock
-  karkain list                       List direct + transitive dependencies
-  karkain tree                       Show recursive dependency graph
+  kark init [name]                Create new project (in current dir)
+  kark new <name>                 Create a new project directory
+  kark add <pkg> [version]        Add dependency
+  kark remove <pkg>               Remove dependency
+  kark fetch                      Fetch resolved dependencies (lockfile)
+  kark update [pkg]               Re-resolve versions, write karkain.lock
+  kark list                       List direct + transitive dependencies
+  kark tree                       Show recursive dependency graph
 
 PACKAGE MANAGEMENT (detailed):
-  karkain pkg init [name]                Create new project
-  karkain pkg add <pkg> [version]        Add dependency
-  karkain pkg add <pkg> --source git --url <url>
-  karkain pkg add <pkg> --source local --url <path>
-  karkain pkg remove <pkg>               Remove dependency
-  karkain pkg update [pkg]               Re-resolve versions
-  karkain pkg upgrade                    Update all to latest compatible
-  karkain pkg fetch                      Fetch resolved dependencies (lockfile)
-  karkain pkg deps                       List dependencies
-  karkain pkg deps --tree                Show dependency tree
-  karkain pkg deps --outdated            Check for newer versions
-  karkain pkg list                       List direct + transitive dependencies
-  karkain pkg tree                       Show recursive dependency graph
-  karkain pkg search <query>             Search package registry
-  karkain pkg info <pkg>                 Show package details
-  karkain pkg publish                    Publish to registry
-  karkain pkg publish --registry <dir>   Publish to a local registry (no login)
-  karkain pkg registry init <dir>        Create a local registry (local-only)
-  karkain pkg login                      Authenticate with registry
-  karkain pkg logout                     Clear auth token
-  karkain pkg whoami                     Show current user
-  karkain pkg audit                      Check for vulnerabilities
-  karkain pkg audit --licenses           License compatibility check
-  karkain pkg verify                     Verify checksums of all deps
-  karkain pkg cache list                 Show cached packages
-  karkain pkg cache clean                Remove all cached packages
-  karkain pkg cache clean --stale        Remove unused packages (>30 days)
-  karkain pkg cache path                 Show cache directory
-  karkain pkg workspace init             Initialize workspace root
-  karkain pkg workspace add <path>       Add member package
-  karkain pkg workspace remove <path>    Remove member package
-  karkain pkg workspace build            Build all packages
-  karkain pkg workspace test             Test all packages
-  karkain pkg workspace lint             Full front-end analysis of all packages
-  karkain pkg workspace graph            Show member dependency graph
+  kark pkg init [name]                Create new project
+  kark pkg add <pkg> [version]        Add dependency
+  kark pkg add <pkg> --source git --url <url>
+  kark pkg add <pkg> --source local --url <path>
+  kark pkg remove <pkg>               Remove dependency
+  kark pkg update [pkg]               Re-resolve versions
+  kark pkg upgrade                    Update all to latest compatible
+  kark pkg fetch                      Fetch resolved dependencies (lockfile)
+  kark pkg deps                       List dependencies
+  kark pkg deps --tree                Show dependency tree
+  kark pkg deps --outdated            Check for newer versions
+  kark pkg list                       List direct + transitive dependencies
+  kark pkg tree                       Show recursive dependency graph
+  kark pkg search <query>             Search package registry
+  kark pkg info <pkg>                 Show package details
+  kark pkg publish                    Publish to registry
+  kark pkg publish --registry <dir>   Publish to a local registry (no login)
+  kark pkg registry init <dir>        Create a local registry (local-only)
+  kark pkg login                      Authenticate with registry
+  kark pkg logout                     Clear auth token
+  kark pkg whoami                     Show current user
+  kark pkg audit                      Check for vulnerabilities
+  kark pkg audit --licenses           License compatibility check
+  kark pkg verify                     Verify checksums of all deps
+  kark pkg cache list                 Show cached packages
+  kark pkg cache clean                Remove all cached packages
+  kark pkg cache clean --stale        Remove unused packages (>30 days)
+  kark pkg cache path                 Show cache directory
+  kark pkg workspace init             Initialize workspace root
+  kark pkg workspace add <path>       Add member package
+  kark pkg workspace remove <path>    Remove member package
+  kark pkg workspace build            Build all packages
+  kark pkg workspace test             Test all packages
+  kark pkg workspace lint             Full front-end analysis of all packages
+  kark pkg workspace graph            Show member dependency graph
 
 OPTIONS:
   -o <path>               Output binary path (build)
@@ -127,20 +127,20 @@ EXIT CODES:
   6  infrastructure (e.g. no usable C compiler)
 
 Examples:
-  karkain run examples/01-fundamentals/01_hello_world.kark
-  karkain build examples/02-algorithms/06_fibonacci.kark -o app.exe
-  karkain clean --all
-  karkain pkg init my_project
-  karkain pkg add stdlib ^0.14.0
-  karkain pkg add utils --source git --url https://github.com/bob/utils.git
-  karkain pkg fetch
-  karkain pkg deps --tree
-  karkain pkg search quantum
-  karkain new my_app && cd my_app
-  karkain add ./deps/libs
-  karkain update
-  karkain list
-  karkain tree`)
+  kark run examples/01-fundamentals/01_hello_world.kark
+  kark build examples/02-algorithms/06_fibonacci.kark -o app.exe
+  kark clean --all
+  kark pkg init my_project
+  kark pkg add stdlib ^0.14.0
+  kark pkg add utils --source git --url https://github.com/bob/utils.git
+  kark pkg fetch
+  kark pkg deps --tree
+  kark pkg search quantum
+  kark new my_app && cd my_app
+  kark add ./deps/libs
+  kark update
+  kark list
+  kark tree`)
 }
 
 // takeRegistryFlag extracts `--registry <dir>` from args, returning the flag
@@ -188,15 +188,15 @@ func setRegistryEnv(reg string) func() {
 // into one. There is no network registry yet.
 func handleRegistryCommand(cwd string, args []string) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Println("Usage: karkain pkg registry <command> [options]")
-		fmt.Println("  karkain pkg registry init <dir>              Create a local registry")
-		fmt.Println("  karkain pkg publish --registry <dir>         Publish the current project locally")
+		fmt.Println("Usage: kark pkg registry <command> [options]")
+		fmt.Println("  kark pkg registry init <dir>              Create a local registry")
+		fmt.Println("  kark pkg publish --registry <dir>         Publish the current project locally")
 		return cli.ExitSuccess
 	}
 	switch args[0] {
 	case "init":
 		if len(args) < 2 || strings.HasPrefix(args[1], "-") {
-			fmt.Fprintln(os.Stderr, "Error: registry directory required\n  Usage: karkain pkg registry init <dir>")
+			fmt.Fprintln(os.Stderr, "Error: registry directory required\n  Usage: kark pkg registry init <dir>")
 			return cli.ExitUsage
 		}
 		if err := kpkg.InitLocalRegistry(args[1]); err != nil {
@@ -207,7 +207,7 @@ func handleRegistryCommand(cwd string, args []string) int {
 		fmt.Printf("Local registry initialized at %s\n", abs)
 		return cli.ExitSuccess
 	default:
-		fmt.Fprintf(os.Stderr, "Error: unknown registry command %q\n  Usage: karkain pkg registry init <dir>\n", args[0])
+		fmt.Fprintf(os.Stderr, "Error: unknown registry command %q\n  Usage: kark pkg registry init <dir>\n", args[0])
 		return cli.ExitUsage
 	}
 }
@@ -223,8 +223,8 @@ func handlePackageCommand(args []string) int {
 	}
 
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Println("Usage: karkain pkg <command> [options]")
-		fmt.Println("Run 'karkain --help' for full command list")
+		fmt.Println("Usage: kark pkg <command> [options]")
+		fmt.Println("Run 'kark --help' for full command list")
 		return cli.ExitSuccess
 	}
 
@@ -257,7 +257,7 @@ func handlePackageCommand(args []string) int {
 		for _, f := range result.Created {
 			fmt.Printf("  %s\n", f)
 		}
-		fmt.Printf("\nNext steps:\n  cd %s\n  karkain pkg add <dependency>\n  karkain run\n", name)
+		fmt.Printf("\nNext steps:\n  cd %s\n  kark pkg add <dependency>\n  kark run\n", name)
 
 	// --- NEW PROJECT (distinct from init: requires a name, creates a dir) ---
 	case "new":
@@ -303,7 +303,7 @@ func handlePackageCommand(args []string) int {
 		}
 		rest = restArgs
 		if len(rest) < 1 {
-			fmt.Fprintln(os.Stderr, "Error: package name required\n  Usage: karkain pkg add <pkg> [version]")
+			fmt.Fprintln(os.Stderr, "Error: package name required\n  Usage: kark pkg add <pkg> [version]")
 			return cli.ExitUsage
 		}
 		pkgName := rest[0]
@@ -338,7 +338,7 @@ func handlePackageCommand(args []string) int {
 		// usage error, never last-option-wins.
 		if regFlag != "" {
 			if sourceGiven || urlGiven {
-				fmt.Fprintln(os.Stderr, "Error: --registry cannot be combined with --source or --url (the registry directory is the source)\n  Usage: karkain pkg add <pkg> [version] --registry <dir>")
+				fmt.Fprintln(os.Stderr, "Error: --registry cannot be combined with --source or --url (the registry directory is the source)\n  Usage: kark pkg add <pkg> [version] --registry <dir>")
 				return cli.ExitUsage
 			}
 			source = "registry"
@@ -357,7 +357,7 @@ func handlePackageCommand(args []string) int {
 		fmt.Printf("Added %s@%s (%s)\n", pkgName, version, source)
 		dep := kpkg.Dependency{Name: pkgName, Version: version, Source: source, URL: url}
 		if fetchErr := kpkg.FetchModule(projectDir, dep); fetchErr != nil {
-			fmt.Fprintf(os.Stderr, "Warning: fetch failed: %v\n  Run 'karkain pkg fetch' to retry\n", fetchErr)
+			fmt.Fprintf(os.Stderr, "Warning: fetch failed: %v\n  Run 'kark pkg fetch' to retry\n", fetchErr)
 		} else {
 			fmt.Printf("Cached to .karkain/cache/\n")
 		}
@@ -365,7 +365,7 @@ func handlePackageCommand(args []string) int {
 	// --- REMOVE DEPENDENCY ---
 	case "remove", "rm":
 		if len(rest) < 1 {
-			fmt.Fprintln(os.Stderr, "Error: package name required\n  Usage: karkain pkg remove <pkg>")
+			fmt.Fprintln(os.Stderr, "Error: package name required\n  Usage: kark pkg remove <pkg>")
 			return cli.ExitUsage
 		}
 		projectDir, err := kpkg.FindProjectRoot(cwd)
@@ -403,7 +403,7 @@ func handlePackageCommand(args []string) int {
 			return cli.ExitPackage
 		}
 		if lf == nil {
-			fmt.Fprintln(os.Stderr, "Error: no karkain.lock found; run 'karkain pkg update' first to resolve dependencies")
+			fmt.Fprintln(os.Stderr, "Error: no karkain.lock found; run 'kark pkg update' first to resolve dependencies")
 			return cli.ExitPackage
 		}
 		if _, ferr := kpkg.FetchLockedWithRegistry(projectDir, regFlag); ferr != nil {
@@ -669,7 +669,7 @@ func handlePackageCommand(args []string) int {
 			return cli.ExitUsage
 		}
 		if len(kept) < 1 {
-			fmt.Fprintln(os.Stderr, "Error: search query required\n  Usage: karkain pkg search <query>")
+			fmt.Fprintln(os.Stderr, "Error: search query required\n  Usage: kark pkg search <query>")
 			return cli.ExitUsage
 		}
 		query := strings.Join(kept, " ")
@@ -697,7 +697,7 @@ func handlePackageCommand(args []string) int {
 			return cli.ExitUsage
 		}
 		if len(kept) < 1 {
-			fmt.Fprintln(os.Stderr, "Error: package name required\n  Usage: karkain pkg info <pkg>")
+			fmt.Fprintln(os.Stderr, "Error: package name required\n  Usage: kark pkg info <pkg>")
 			return cli.ExitUsage
 		}
 		restore := setRegistryEnv(reg)
@@ -750,7 +750,7 @@ func handlePackageCommand(args []string) int {
 		}
 		token, tErr := kpkg.LoadToken()
 		if tErr != nil {
-			fmt.Fprintln(os.Stderr, "Error: not logged in. Run 'karkain pkg login' first")
+			fmt.Fprintln(os.Stderr, "Error: not logged in. Run 'kark pkg login' first")
 			return cli.ExitPackage
 		}
 		fmt.Printf("Publishing %s@%s...\n", manifest.Name, manifest.Version)
@@ -947,7 +947,7 @@ func handlePackageCommand(args []string) int {
 	// --- CACHE ---
 	case "cache":
 		if len(rest) == 0 {
-			fmt.Println("Usage: karkain pkg cache <list|clean|path>")
+			fmt.Println("Usage: kark pkg cache <list|clean|path>")
 			return cli.ExitUsage
 		}
 		switch rest[0] {
@@ -963,14 +963,14 @@ func handlePackageCommand(args []string) int {
 			}
 			fmt.Println(filepath.Join(pDir, kpkg.CacheModules))
 		default:
-			fmt.Println("Usage: karkain pkg cache <list|clean|path>")
+			fmt.Println("Usage: kark pkg cache <list|clean|path>")
 		}
 
 	// --- WORKSPACE ---
 	case "workspace", "ws":
 		wsArgs := rest
 		if len(wsArgs) == 0 {
-			fmt.Println("Usage: karkain pkg workspace <init|add|remove|list|build|test|check|run|clean|lint|graph>")
+			fmt.Println("Usage: kark pkg workspace <init|add|remove|list|build|test|check|run|clean|lint|graph>")
 			return cli.ExitUsage
 		}
 		wscfg := codegen.NewConfig()
@@ -1054,7 +1054,7 @@ func handlePackageCommand(args []string) int {
 
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown pkg command: %s\n", subCmd)
-		fmt.Println("Run 'karkain --help' for available commands")
+		fmt.Println("Run 'kark --help' for available commands")
 		return cli.ExitUsage
 	}
 
@@ -1071,7 +1071,7 @@ func handleWorkspaceCommand(args []string, verbose bool) int {
 	}
 
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Println("Usage: karkain workspace <list|build|test|check|run|clean|lint|graph|init|add|remove>")
+		fmt.Println("Usage: kark workspace <list|build|test|check|run|clean|lint|graph|init|add|remove>")
 		return cli.ExitSuccess
 	}
 
@@ -1303,7 +1303,7 @@ func runCoverageCommand(args []string) int {
 		case arg == "--verbose":
 			verbose = true
 		case arg == "-h" || arg == "--help":
-			fmt.Println("Usage: karkain coverage <file.kark> [--verbose]")
+			fmt.Println("Usage: kark coverage <file.kark> [--verbose]")
 			return cli.ExitSuccess
 		case strings.HasPrefix(arg, "-"):
 			fmt.Printf("Error: Unknown flag '%s'\n", arg)
@@ -1316,7 +1316,7 @@ func runCoverageCommand(args []string) int {
 		}
 	}
 	if file == "" {
-		fmt.Println("Error: No input .kark file specified (usage: karkain coverage <file.kark>)")
+		fmt.Println("Error: No input .kark file specified (usage: kark coverage <file.kark>)")
 		return cli.ExitUsage
 	}
 	result := cli.CoverageCommand(file, verbose)
@@ -1327,7 +1327,7 @@ func runCoverageCommand(args []string) int {
 }
 
 func printProfHelp() {
-	fmt.Println(`Usage: karkain prof [options] <file.kark>
+	fmt.Println(`Usage: kark prof [options] <file.kark>
 
 Compile, run, and profile a Karkain program. The program executes once with
 compiler-inserted instrumentation; the report contains per-function counts and
@@ -1344,7 +1344,7 @@ Options:
   --verbose                    Emit detailed pipeline logs
   -h, --help                   Show this help
 
-Profiling is opt-in: ` + "`karkain run`" + `/` + "`karkain build`" + ` never instrument the
+Profiling is opt-in: ` + "`kark run`" + `/` + "`kark build`" + ` never instrument the
 program. WASM and kcc profiling are explicit "unsupported/deferred" boundaries
 with no silent native fallback.`)
 }
@@ -1402,14 +1402,14 @@ func runDebugCommand(args []string) int {
 }
 
 func printDebugHelp() {
-	fmt.Println(`Usage: karkain debug [options] <file.kark>
+	fmt.Println(`Usage: kark debug [options] <file.kark>
 
 Compile and run a Karkain program with debug tracing enabled. Every function
 enter/leave records a deterministic trace line on stderr while the program's
-normal stdout passes through exactly as ` + "`karkain run`" + ` would.
+normal stdout passes through exactly as ` + "`kark run`" + ` would.
 
 The trace format is ` + "`karkain:<file>:enter/leave <func>`" + ` for each function call
-and return. Trace is opt-in — ` + "`karkain run`" + `/` + "`karkain build`" + ` never instrument
+and return. Trace is opt-in — ` + "`kark run`" + `/` + "`kark build`" + ` never instrument
 the program. WASM and kcc tracing are explicit "unsupported/deferred" boundaries
 with no silent native fallback.
 
@@ -1458,7 +1458,7 @@ func main() {
 		os.Exit(cli.ExitSuccess)
 	case "dbg":
 		if len(args) < 2 {
-			fmt.Println("Error: No input .kark file specified (usage: karkain dbg <file.kark>)")
+			fmt.Println("Error: No input .kark file specified (usage: kark dbg <file.kark>)")
 			os.Exit(cli.ExitUsage)
 		}
 		result := cli.DbgCommand(args[1], false)
@@ -1476,14 +1476,14 @@ func main() {
 	cfg := codegen.NewConfig()
 	verbose := false
 	extraArgs := []string{}
-	testFilter := ""              // KTF-001: deterministic substring filter for `karkain test`
+	testFilter := ""              // KTF-001: deterministic substring filter for `kark test`
 	compileCorpus := false        // KTF-002: run the compile-pass/compile-fail corpus
 	formatJSON := false           // Phase 82: machine-readable structured output (e.g. check --format=json)
-	fmtCheck := false             // Phase 82: `karkain fmt --check` verifies canonical formatting
+	fmtCheck := false             // Phase 82: `kark fmt --check` verifies canonical formatting
 	engine := cli.EngineFromEnv() // Phase 95: KARKAIN_ENGINE / --engine selects self-hosted kcc
-	incrementalBuild := false     // Phase 105: `karkain build --incremental` uses the content-addressed cache
+	incrementalBuild := false     // Phase 105: `kark build --incremental` uses the content-addressed cache
 	incrementalCache := ""        // Phase 105: optional cache directory override for --incremental
-	kirVerify := false            // Phase 121: `karkain kir --verify` runs the KIR structural verifier
+	kirVerify := false            // Phase 121: `kark kir --verify` runs the KIR structural verifier
 	targetExplicit := false       // v1.2.35 slice 2: an explicit --target is never rewritten
 
 	for i := 0; i < len(args); i++ {
@@ -2111,7 +2111,7 @@ func main() {
 	// against independently computed bytes rather than a fixed corpus.
 	if command == "native-link" {
 		if targetFile == "" || len(extraArgs) < 1 {
-			fmt.Println("Usage: karkain native-link <hex-object-a> <hex-object-b>")
+			fmt.Println("Usage: kark native-link <hex-object-a> <hex-object-b>")
 			os.Exit(cli.ExitUsage)
 		}
 		result := cli.KCCNativeLinkCommand(targetFile, extraArgs[0])
@@ -2126,7 +2126,7 @@ func main() {
 	// across the whole list.
 	if command == "native-link-many" {
 		if targetFile == "" || len(extraArgs) < 1 {
-			fmt.Println("Usage: karkain native-link-many <hex-obj-1> <hex-obj-2> [more ...]")
+			fmt.Println("Usage: kark native-link-many <hex-obj-1> <hex-obj-2> [more ...]")
 			os.Exit(cli.ExitUsage)
 		}
 		result := cli.KCCNativeLinkManyCommand(append([]string{targetFile}, extraArgs...))
@@ -2142,7 +2142,7 @@ func main() {
 	// kcc.
 	if command == "native-ast" {
 		if targetFile == "" {
-			fmt.Println("Usage: karkain native-ast <file.kark>")
+			fmt.Println("Usage: kark native-ast <file.kark>")
 			os.Exit(cli.ExitUsage)
 		}
 		result := cli.KCCNativeASTCommand(targetFile, verbose)

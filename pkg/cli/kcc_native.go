@@ -148,7 +148,7 @@ func KCCNativeRunCommand(targetFile string, cfg codegen.Config, verbose bool) Co
 	// Go backend's Phase-111 contract rather than inventing a second one.
 	if !nativeHostCanRun(targetOS) {
 		return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf(
-			"cannot run a %s binary on %s/%s: cross-run requires an emulator or a remote target; use `karkain build --target %s -o <path>` to build only",
+			"cannot run a %s binary on %s/%s: cross-run requires an emulator or a remote target; use `kark build --target %s -o <path>` to build only",
 			target, runtime.GOOS, runtime.GOARCH, target)}
 	}
 

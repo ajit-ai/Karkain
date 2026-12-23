@@ -197,7 +197,7 @@ func buildNativeIncremental(targetFile, outputPath string, cfg codegen.Config, v
 			objects = append(objects, objPath)
 			reused++
 			if verbose {
-				fmt.Printf("  karkain incremental object: reused %s\n", base)
+				fmt.Printf("  kark incremental object: reused %s\n", base)
 			}
 			continue
 		}
@@ -223,7 +223,7 @@ func buildNativeIncremental(targetFile, outputPath string, cfg codegen.Config, v
 		objects = append(objects, objPath)
 		compiled++
 		if verbose {
-			fmt.Printf("  karkain incremental object: compiled %s\n", base)
+			fmt.Printf("  kark incremental object: compiled %s\n", base)
 		}
 	}
 

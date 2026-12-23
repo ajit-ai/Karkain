@@ -122,7 +122,7 @@ func ProfCommand(targetFile, format, output, engine, target string, verbose bool
 
 	if engine != "" && !strings.EqualFold(engine, "go") {
 		return CommandResult{ExitCode: ExitFailure,
-			Message: "Profiling Error: karkain prof supports the Go engine only; the self-hosted kcc engine is not yet profiler-aware (deferred, Phase 110 boundary)."}
+			Message: "Profiling Error: kark prof supports the Go engine only; the self-hosted kcc engine is not yet profiler-aware (deferred, Phase 110 boundary)."}
 	}
 
 	if target != "" && target != "native" && target != "c23" {
