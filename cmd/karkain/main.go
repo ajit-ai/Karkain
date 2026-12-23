@@ -262,10 +262,26 @@ func handlePackageCommand(args []string) int {
 	// --- NEW PROJECT (distinct from init: requires a name, creates a dir) ---
 	case "new":
 		if len(rest) < 1 || strings.HasPrefix(rest[0], "-") {
-			fmt.Fprintln(os.Stderr, "Error: project name required\n  Usage: karkain new <name>")
+			fmt.Fprintln(os.Stderr, "Error: project name required\n  Usage: kark new <name>")
 			return cli.ExitUsage
 		}
 		name := rest[0]
+		// v1.3.0 GA Condition 4: kcc owns project scaffolding. The Go
+		// NewProject body below remains the differential oracle.
+		if cli.EngineFromEnv() == cli.EngineKCC {
+			res := cli.KCCPkgNewCommand(cwd, name)
+			if res.Message != "" {
+				if res.ExitCode != cli.ExitSuccess {
+					fmt.Fprint(os.Stderr, res.Message)
+					if !strings.HasSuffix(res.Message, "\n") {
+						fmt.Fprintln(os.Stderr)
+					}
+				} else {
+					fmt.Print(res.Message)
+				}
+			}
+			return res.ExitCode
+		}
 		result, err := kpkg.NewProject(cwd, name)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -276,7 +292,7 @@ func handlePackageCommand(args []string) int {
 		for _, f := range result.Created {
 			fmt.Printf("  %s\n", f)
 		}
-		fmt.Printf("\nNext steps:\n  cd %s\n  karkain add <dependency>\n  karkain run\n", name)
+		fmt.Printf("\nNext steps:\n  cd %s\n  kark add <dependency>\n  kark run\n", name)
 
 	// --- ADD DEPENDENCY ---
 	case "add":

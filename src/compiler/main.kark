@@ -64,6 +64,16 @@ func main() {
         return
     }
 
+    // v1.3.0 GA Condition 4: kcc owns `karkain new <name>` scaffolding.
+    if (command == "pkg-new") {
+        if (argc < 4) {
+            print("Usage: kcc pkg-new <cwd> <name>")
+            return
+        }
+        pkgNew(args[2], args[3])
+        return
+    }
+
     // v1.2.60: kcc owns `explain`. The registry is stdlib/diagnostics, so the
     // code table lives in .kark; the Go command stays as the differential
     // oracle until parity is proven.
@@ -2331,6 +2341,81 @@ func padRight20(s) {
     string out = s
     while (len(out) < 20) { out = out + " " }
     return out
+}
+
+// pkgNew is the kcc-owned `karkain new <name>` scaffolding (v1.3.0 GA
+// Condition 4). It mirrors pkg.NewProject / pkg.InitProject and the Go CLI's
+// `new` branch byte for byte, including platform path separators and the
+// exact created-path listing.
+func pkgNew(cwd, name) {
+    string sep = "/"
+    if (osctl_platform() == "Windows") { sep = "\\" }
+    string projectDir = cwd + sep + name
+    if (osctl_fs_exists(projectDir) != 0) {
+        print("Error: directory \"" + projectDir + "\" already exists")
+        return
+    }
+    int rc = osctl_fs_mkdir(projectDir)
+    if (rc != 0) {
+        print("Error: cannot create directory " + projectDir)
+        return
+    }
+    string dirSrc = projectDir + sep + "src"
+    string dirTests = projectDir + sep + "tests"
+    string dirCache = projectDir + sep + ".karkain"
+    string dirCacheModules = dirCache + sep + "cache"
+    int i = 0
+    while (i < 4) {
+        string d = ""
+        if (i == 0) { d = dirSrc }
+        if (i == 1) { d = dirTests }
+        if (i == 2) { d = dirCache }
+        if (i == 3) { d = dirCacheModules }
+        if (osctl_fs_mkdir(d) != 0) {
+            print("Error: cannot create directory " + d)
+            return
+        }
+        i = i + 1
+    }
+    string manifestPath = projectDir + sep + "karkain.toml"
+    string mainPath = dirSrc + sep + "main.kark"
+    string testPath = dirTests + sep + "main_test.kark"
+    string gitignorePath = projectDir + sep + ".gitignore"
+    writeFile(manifestPath,
+        "name = \"" + name + "\"\n" +
+        "version = \"0.1.0\"\n" +
+        "description = \"A Karkain project\"\n" +
+        "license = \"MIT\"\n" +
+        "targets = [\"native\"]\n")
+    writeFile(mainPath,
+        "// " + name + " - Main entry point\n\n" +
+        "func main() {\n" +
+        "    print(\"Hello from " + name + "!\")\n" +
+        "}\n")
+    writeFile(testPath,
+        "// Test file for the project\n\n" +
+        "func test_basic() {\n" +
+        "    let result = 1 + 1\n" +
+        "    print(result)\n" +
+        "}\n")
+    writeFile(gitignorePath,
+        "bin/\ndist/\n*.exe\n*.o\n*.c\n.karkain/\n")
+
+    print("Created new project '" + name + "' in " + projectDir)
+    print("Created:")
+    print("  " + dirSrc)
+    print("  " + dirTests)
+    print("  " + dirCache)
+    print("  " + dirCacheModules)
+    print("  " + manifestPath)
+    print("  " + mainPath)
+    print("  " + testPath)
+    print("  " + gitignorePath)
+    print("")
+    print("Next steps:")
+    print("  cd " + name)
+    print("  kark add <dependency>")
+    print("  kark run")
 }
 
 // pkgList is the kcc-owned `karkain pkg list`: the same text the Go path
