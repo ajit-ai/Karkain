@@ -74,5 +74,6 @@ Value karkain_temp_dir(void);
 Value karkain_fs_rename(Value oldPath, Value newPath);
 Value karkain_fs_copy(Value src, Value dst);
 Value karkain_exit(Value code);
+Value karkain_which(Value cmd);
 
 #endif /* KARKAIN_OSCTL_H */

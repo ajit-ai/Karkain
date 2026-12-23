@@ -50,15 +50,15 @@ bool proc_is_running(string name) {
     return false
 }
 
-// proc_exit: exit the current process with the given code
+// proc_exit: exit the current process with the given code (portable CRT exit)
 int proc_exit(int code) {
-    system("exit " + str(code))
-    return code
+    osctl_exit(code)
+    return code // unreachable
 }
 
-// proc_which: find a command on PATH (shell-backed, platform-agnostic)
+// proc_which: find an executable on PATH (portable PATH scan; "" if missing)
 string proc_which(string cmd) {
-    return system("which " + cmd)
+    return osctl_which(cmd)
 }
 
 // --- v1.2.34 follow-up: portable signal control ---

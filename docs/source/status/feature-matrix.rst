@@ -1232,7 +1232,7 @@ source presence completion.
      - Gate / reason
    * - ``std.env`` / ``std.process`` / ``std.config``
      - VERIFIED
-     - ``TestPhaseV1234_`` / ``TestPhaseV1234S_`` / ``TestPhaseP0_``
+     - ``TestPhaseV1234_`` / ``TestPhaseV1234S_`` / ``TestPhaseP0_`` / ``TestPhaseV130_PortableProcessBothEngines`` / ``TestPhaseV130_ProcExitExitsProcessBothEngines`` (``proc_run``/``proc_run_bg`` remain shell-dispatch helpers by design)
    * - ``std.core`` / ``std.math``
      - VERIFIED
      - ``TestPhaseV1245C_CoreAndMathWitnesses``

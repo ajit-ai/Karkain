@@ -130,7 +130,7 @@ func isOSCtlBuiltin(name string) bool {
 		"osctl_rand_int", "osctl_rand_float",
 		// Portable std.system replacements.
 		"osctl_fs_is_file", "osctl_platform", "osctl_cwd", "osctl_temp_dir",
-		"osctl_fs_rename", "osctl_fs_copy", "osctl_exit":
+		"osctl_fs_rename", "osctl_fs_copy", "osctl_exit", "osctl_which":
 		return true
 	}
 	return false

@@ -97,7 +97,7 @@ var builtinNames = map[string]bool{
 	// Portable std.system replacements.
 	"osctl_fs_is_file": true, "osctl_platform": true, "osctl_cwd": true,
 	"osctl_temp_dir": true, "osctl_fs_rename": true, "osctl_fs_copy": true,
-	"osctl_exit": true,
+	"osctl_exit": true, "osctl_which": true,
 	"trim": true, "contains": true, "split": true,
 	// Phase 109: stdlib v2 runtime byte helpers (encoding / crypto / map iteration).
 	"hex_encode_bytes": true, "hex_decode_bytes": true,
