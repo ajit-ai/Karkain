@@ -214,6 +214,14 @@ lowest-numbered open item. In particular D6 is explicitly not promoted below.
 
 ### 5.1 Current recommendation
 
+> **Superseded-in-part (2026-12-23, measured condition reconciliation).** The
+> dated paragraphs below are retained for audit continuity. For the actual
+> v1.3.0 GA condition status derived from `origin/develop` gate files and CI
+> steps, see `docs/audit/V1.3.0-CONDITION-RECONCILIATION.md`: Conditions 1–8
+> have gates or recorded platform decisions in-tree, while Conditions 9
+> (`stage2 == stage3`, no Go) and 10 (full QA battery green) remain
+> UNMET/BLOCKED on hardware. `VERSION` stays `1.2.0`; no v1.3.0 tag or RC.
+
 > **Current state (2026-12-10, supersedes the 2026-12-07 banner below for
 > v1.3.0 GA work):** `main` = `70dc92a`, `develop` = `df6e79e` (2 ahead — PR
 > #182 merged into `develop`; CI #1248 on `df6e79e` still in progress, so
@@ -396,6 +404,7 @@ owner-authorized amendment. An agent may propose one; it may not record one.
 
 | Date | Change |
 |------|--------|
+| 2026-12-23 | **Measured v1.3.0 GA condition reconciliation.** Added `docs/audit/V1.3.0-CONDITION-RECONCILIATION.md` from actual `origin/develop` gate files and `ci.yml` patterns at `main` = `2991b0e` / `develop` = `af54f02`. Conditions 1–8 have executable gates or recorded platform decisions in-tree; Conditions 9 (`stage2 == stage3`, no Go) and 10 (full QA battery green) remain UNMET/BLOCKED on hardware. Added superseded-in-part pointers at `v1.3.0-CHECKLIST.md` §2.1 and this document §5.1 without rewriting dated tables. Automatic Promotion conflict on `bootstrap-diag.yml` fixed by PR #217; promotion `51292988407` succeeded. `VERSION` stays `1.2.0`; no tag or release. |
 | 2026-10-15 | Control system established. Queue, status vocabulary, evidence conventions, selection policy, staleness rules and deferral process added. Derived statuses from commits, gate files and `ci.yml` patterns at `develop` = `64c63c6` |
 | 2026-10-15 | Cross-workstream consistency review: `TYPE-DESIGN` corrected from `approved` to `proposed`. The design document and the version plan both state the design is awaiting owner sign-off, so `approved` was a contradiction introduced by this control system and is corrected here under Rule 3 |
 | 2026-10-29 | Queue re-derived at `develop` = `fb7cbf6` (the D8 corrective change). Added the **D8** row. Closed **REL-005** on a third, independent measurement from a different host and OS (CI job *kcc whole-tree self-check (Phase 122)*, run `40815666047`, pin exactly **14050**), which also turns **KIR-REMEASURE** from `blocked` into `completed` with CI as the measurement path. Re-recorded **GOV-001** as `blocked` by capacity (427 MB free physical against the 1536 MiB K127 threshold, measured this date) rather than by ordering. Recommendation rewritten: **STD-001** - the carried v1.2.0 conditions 2-3, entered through native user-call lowering - replaces REL-001, whose remaining hypotheses have no cheap decisive experiment left; the **type-system foundation** becomes the runner-up |
