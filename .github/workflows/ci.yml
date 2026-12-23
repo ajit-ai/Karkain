@@ -502,6 +502,9 @@ jobs:
       - name: Run v1.3.0 log/config stdlib gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_LogAndConfigBothEngines$' -count=1 -timeout 20m
 
+      - name: Run v1.3.0 kcc pkg-new ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_PkgNew' -count=1 -timeout 20m
+
       # v1.2.50: executable atomic litmus programs.
       - name: Run v1.2.50 atomic litmus gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1250_' -count=1 -timeout 30m
@@ -1226,6 +1229,9 @@ jobs:
 
       - name: Run v1.3.0 log/config stdlib gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_LogAndConfigBothEngines$' -count=1 -timeout 20m
+
+      - name: Run v1.3.0 kcc pkg-new ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_PkgNew' -count=1 -timeout 20m
 
       # v1.2.50: executable atomic litmus programs.
       - name: Run v1.2.50 atomic litmus gate

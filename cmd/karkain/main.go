@@ -266,6 +266,22 @@ func handlePackageCommand(args []string) int {
 			return cli.ExitUsage
 		}
 		name := rest[0]
+		// v1.3.0 GA Condition 4: kcc owns project scaffolding. The Go
+		// NewProject body below remains the differential oracle.
+		if cli.EngineFromEnv() == cli.EngineKCC {
+			res := cli.KCCPkgNewCommand(cwd, name)
+			if res.Message != "" {
+				if res.ExitCode != cli.ExitSuccess {
+					fmt.Fprint(os.Stderr, res.Message)
+					if !strings.HasSuffix(res.Message, "\n") {
+						fmt.Fprintln(os.Stderr)
+					}
+				} else {
+					fmt.Print(res.Message)
+				}
+			}
+			return res.ExitCode
+		}
 		result, err := kpkg.NewProject(cwd, name)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)

@@ -1,6 +1,9 @@
 package cli
 
-import "io"
+import (
+	"io"
+	"strings"
+)
 
 // KCCPkgDepsCommand routes `karkain pkg deps` through the self-hosted engine
 // when the kcc engine is selected. The manifest parser and deterministic
@@ -34,6 +37,21 @@ func KCCPkgTreeCommand(w io.Writer, projectDir string) CommandResult {
 	out, code := runKCC(bin, "pkg-tree", projectDir)
 	if code != 0 {
 		return CommandResult{ExitCode: ExitFailure, Message: out}
+	}
+	return CommandResult{ExitCode: ExitSuccess, Message: out}
+}
+
+// KCCPkgNewCommand routes `karkain new <name>` through the self-hosted engine.
+// The directory scaffold and its exact output live in src/compiler/main.kark;
+// kcc always exits 0, so an "Error: ..." line is mapped to ExitPackage here.
+func KCCPkgNewCommand(cwd, name string) CommandResult {
+	bin, err := kccBinaryPath(io.Discard)
+	if err != nil {
+		return CommandResult{ExitCode: ExitEnv, Message: err.Error()}
+	}
+	out, code := runKCC(bin, "pkg-new", cwd, name)
+	if code != 0 || strings.HasPrefix(out, "Error: ") {
+		return CommandResult{ExitCode: ExitPackage, Message: out}
 	}
 	return CommandResult{ExitCode: ExitSuccess, Message: out}
 }
