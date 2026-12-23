@@ -545,3 +545,47 @@ Value karkain_exit(Value code) {
     exit((int)c);
     return make_int(0); /* unreachable */
 }
+
+Value karkain_which(Value cmd) {
+    _karkain_osctl_error[0] = '\0';
+    const char *name = cmd.strVal ? cmd.strVal : "";
+    if (!name[0]) { return make_string(""); }
+    const char *path = getenv("PATH");
+    if (!path || !path[0]) { return make_string(""); }
+#ifdef _WIN32
+    const char sep = ';';
+#else
+    const char sep = ':';
+#endif
+    char buf[4096];
+    const char *p = path;
+    while (*p) {
+        const char *end = strchr(p, sep);
+        size_t n = end ? (size_t)(end - p) : strlen(p);
+        if (n > 0 && n < sizeof(buf) - 64) {
+            memcpy(buf, p, n);
+            buf[n] = '\0';
+            size_t blen = n;
+            if (buf[blen - 1] != '/' && buf[blen - 1] != '\\') { buf[blen++] = '/'; }
+            snprintf(buf + blen, sizeof(buf) - blen, "%s", name);
+#ifdef _WIN32
+            DWORD attr = GetFileAttributesA(buf);
+            if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) { return make_string(buf); }
+            blen = strlen(buf);
+            if (blen + 4 < sizeof(buf)) {
+                snprintf(buf + blen, sizeof(buf) - blen, ".exe");
+                attr = GetFileAttributesA(buf);
+                if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) { return make_string(buf); }
+            }
+#else
+            if (access(buf, X_OK) == 0) {
+                struct stat st;
+                if (stat(buf, &st) == 0 && S_ISREG(st.st_mode)) { return make_string(buf); }
+            }
+#endif
+        }
+        if (!end) { break; }
+        p = end + 1;
+    }
+    return make_string("");
+}
