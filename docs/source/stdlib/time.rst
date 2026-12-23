@@ -5,8 +5,10 @@ std.time — Time and date utilities
 
 :implemented:`Implemented` — importable on both engines.
 
-``std.time`` provides time and date utilities using system calls.
-Platform-dependent behavior may vary.
+``std.time`` provides time and date utilities through portable C23
+``osctl_time_*`` builtins (Win32 ``FILETIME`` / POSIX ``clock_gettime`` and
+``strftime``), with no shell or PowerShell dependency. Local-time formatting
+follows the host timezone.
 
 Importing
 ---------

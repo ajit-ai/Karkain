@@ -1,8 +1,10 @@
 // Karkain Standard Library - Time Module
 //
-// The shell-backed functions below are host-dependent. These two PURE helpers
-// format a caller-supplied duration with integer arithmetic only, so they are
-// deterministic on every engine and every host; v1.2.49 gates this surface.
+// v1.3.0 GA Condition 1: all wall-clock operations now use portable C23
+// osctl_time_* builtins (Win32 FILETIME / POSIX clock_gettime + strftime),
+// so the module works identically on both engines and every host with no
+// powershell or other shell dependency. The pure duration helpers remain
+// deterministic on every host.
 
 string time_pad2(int v) {
     if (v < 10) { return "0" + str(v) }
@@ -17,45 +19,53 @@ string time_duration(int totalSeconds) {
 }
 
 string time_now() {
-    return system("powershell -c [DateTimeOffset]::Now.ToUnixTimeSeconds()")
+    return osctl_time_now()
 }
 
 string time_now_ms() {
-    return system("powershell -c [DateTimeOffset]::Now.ToUnixTimeMilliseconds()")
+    return osctl_time_now_ms()
 }
 
+// time_format interprets ts as Unix epoch seconds and applies a strftime
+// format string in local time.
 string time_format(string ts, string fmt) {
-    return system("powershell -c [DateTimeOffset]::FromUnixTimeSeconds(" + ts + ").ToString('" + fmt + "')")
+    return osctl_time_format(ts, fmt)
 }
 
 string time_today() {
-    return system("powershell -c Get-Date -Format yyyy-MM-dd")
+    return osctl_time_format(time_now(), "%Y-%m-%d")
 }
 
 string time_str() {
-    return system("powershell -c Get-Date -Format HH:mm:ss")
+    return osctl_time_format(time_now(), "%H:%M:%S")
 }
 
 string time_year() {
-    return system("powershell -c (Get-Date).Year")
+    return osctl_time_format(time_now(), "%Y")
 }
 
 string time_month() {
-    return system("powershell -c (Get-Date).Month")
+    return osctl_time_format(time_now(), "%m")
 }
 
 string time_day() {
-    return system("powershell -c (Get-Date).Day")
+    return osctl_time_format(time_now(), "%d")
 }
 
+// Sunday = 0, matching the previous PowerShell DayOfWeek.value__.
 string time_weekday() {
-    return system("powershell -c (Get-Date).DayOfWeek.value__")
+    return osctl_time_format(time_now(), "%w")
 }
 
 void time_sleep(int seconds) {
-    system("powershell -c Start-Sleep -Seconds " + str(seconds))
+    osctl_time_sleep(seconds)
 }
 
+// time_measure runs cmd through the shell and returns elapsed milliseconds as
+// a decimal string. Previously this returned PowerShell Measure-Command text;
+// the numeric result is portable across hosts.
 string time_measure(string cmd) {
-    return system("powershell -c Measure-Command {" + cmd + "}")
+    int t0 = int(time_now_ms())
+    system(cmd)
+    return str(int(time_now_ms()) - t0)
 }

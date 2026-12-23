@@ -89,6 +89,21 @@ package cli
 //     `[ok] kir text: 26712 lines` and `[ok] kir verify: 26712 lines ok`
 //     (measured in BOTH the Test job and the Phase 122 job).
 //
+//   - 26828 - CI run 51114552533 (PR #214, portable std.time / std.random):
+//     +116, the six osctl_time_* / osctl_rand_* builtins registered in
+//     src/compiler/{checker,sema,osctl_runtime}.kark and the regenerated
+//     generated-C runtime lines. Reported by the failed pin assertions as
+//     `[ok] kir text: 26828 lines` and `[ok] kir verify: 26828 lines ok`
+//     (measured in BOTH the Test job and the Phase 122 job).
+//
+//   - 26955 - CI run 51121634919 (PR #214, portable std.system follow-up):
+//     +127, the seven osctl_{fs_is_file,platform,cwd,temp_dir,fs_rename,
+//     fs_copy,exit} builtins registered in src/compiler/{checker,sema,
+//     osctl_runtime}.kark plus regenerated runtime lines. Reported by the
+//     failed pin assertions as `[ok] kir text: 26955 lines` and
+//     `[ok] kir verify: 26955 lines ok` (measured in BOTH the Test job and the
+//     Phase 122 job).
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 26712
+const wholeTreeKIRPin = 26955
