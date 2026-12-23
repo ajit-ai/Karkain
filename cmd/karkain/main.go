@@ -183,7 +183,7 @@ func setRegistryEnv(reg string) func() {
 	}
 }
 
-// handleRegistryCommand dispatches `karkain pkg registry <subcommand>`.
+// handleRegistryCommand dispatches `kark pkg registry <subcommand>`.
 // Phase 135 is local-only: init creates a directory registry; publish stores
 // into one. There is no network registry yet.
 func handleRegistryCommand(cwd string, args []string) int {
@@ -212,7 +212,7 @@ func handleRegistryCommand(cwd string, args []string) int {
 	}
 }
 
-// handlePackageCommand dispatches all 'karkain pkg' subcommands and returns the
+// handlePackageCommand dispatches all 'kark pkg' subcommands and returns the
 // process exit code to use. Operational failures classify as ExitPackage(5),
 // CLI usage errors within the package namespace as ExitUsage(2).
 func handlePackageCommand(args []string) int {
@@ -1061,7 +1061,7 @@ func handlePackageCommand(args []string) int {
 	return cli.ExitSuccess
 }
 
-// handleWorkspaceCommand is the top-level `karkain workspace` dispatcher. It
+// handleWorkspaceCommand is the top-level `kark workspace` dispatcher. It
 // shares the pkg/workspace implementation so both spellings behave identically.
 func handleWorkspaceCommand(args []string, verbose bool) int {
 	cwd, err := os.Getwd()
@@ -1189,7 +1189,7 @@ func handleWorkspaceCommand(args []string, verbose bool) int {
 	return cli.ExitSuccess
 }
 
-// runProfCommand is the Phase 110 `karkain prof` dispatcher. It parses the
+// runProfCommand is the Phase 110 `kark prof` dispatcher. It parses the
 // prof-specific flags (--format, --output, --engine, --target), validates the
 // inputs, and hands off to cli.ProfCommand. Profiling defaults to the Go
 // engine regardless of KARKAIN_ENGINE/--engine defaults because the profiling
@@ -1292,7 +1292,7 @@ func runProfCommand(args []string) int {
 	return result.ExitCode
 }
 
-// runCoverageCommand is the v1.2.27 dispatcher for `karkain coverage`.
+// runCoverageCommand is the v1.2.27 dispatcher for `kark coverage`.
 // Coverage instrumentation lives in the Go backend, so this command does not
 // consult the default-engine setting (kcc coverage is a separate boundary).
 func runCoverageCommand(args []string) int {
@@ -1587,7 +1587,7 @@ func main() {
 		case "--json":
 			formatJSON = true
 		case "--check":
-			// `karkain fmt --check <file>` verifies without rewriting.
+			// `kark fmt --check <file>` verifies without rewriting.
 			fmtCheck = true
 		case "--format":
 			if i+1 < len(args) {

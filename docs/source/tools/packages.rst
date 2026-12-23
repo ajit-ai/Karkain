@@ -9,19 +9,19 @@ namespace.
 Usage
 =====
 
-Top-level shortcuts, all of which have an equivalent ``karkain pkg
+Top-level shortcuts, all of which have an equivalent ``kark pkg
 <verb>`` spelling:
 
 .. code-block:: console
 
-    $ karkain init [name]          # create a new project (in current dir)
-    $ karkain new <name>           # create a new project directory
-    $ karkain add <pkg> [version]  # add a dependency
-    $ karkain remove|rm <pkg>      # remove a dependency
-    $ karkain update [pkg]         # re-resolve versions, write karkain.lock
-    $ karkain fetch                # fetch resolved dependencies (lockfile)
-    $ karkain list                 # list direct + transitive dependencies
-    $ karkain tree                 # show recursive dependency graph
+    $ kark init [name]          # create a new project (in current dir)
+    $ kark new <name>           # create a new project directory
+    $ kark add <pkg> [version]  # add a dependency
+    $ kark remove|rm <pkg>      # remove a dependency
+    $ kark update [pkg]         # re-resolve versions, write karkain.lock
+    $ kark fetch                # fetch resolved dependencies (lockfile)
+    $ kark list                 # list direct + transitive dependencies
+    $ kark tree                 # show recursive dependency graph
 
 Full command set
 ================
@@ -102,11 +102,11 @@ wins) or the ``KARKAIN_REGISTRY`` environment variable.
 
 .. code-block:: console
 
-    $ karkain pkg registry init ./my-registry   # create packages/ + index/
-    $ karkain pkg publish --registry ./my-registry
-    $ karkain add hello 1.0.0 --registry ./my-registry
-    $ karkain fetch                             # resolve, verify, cache
-    $ karkain run src/main.kark                 # build against the dep, run
+    $ kark pkg registry init ./my-registry   # create packages/ + index/
+    $ kark pkg publish --registry ./my-registry
+    $ kark add hello 1.0.0 --registry ./my-registry
+    $ kark fetch                             # resolve, verify, cache
+    $ kark run src/main.kark                 # build against the dep, run
 
 Layout: ``packages/<name>/<version>/`` holds the manifest copy, the
 published source tree and a digest; ``index/<name>`` lists the published
@@ -146,7 +146,7 @@ name to a version, source flavor and optional URL.
 Workspaces
 ==========
 
-A workspace root is marked with ``karkain pkg workspace init`` and gains
+A workspace root is marked with ``kark pkg workspace init`` and gains
 members through ``workspace add <path>``. Member operations run in
 dependency order.
 
@@ -175,7 +175,7 @@ toolchain stays with ``kark``. The registry *protocol* is part of KPack;
 operating a registry *service* is a separate decision.
 
 KPack is **not implemented**: no ``kpack`` executable, command, test or CI
-gate exists in this release. The ``karkain pkg`` commands documented above
+gate exists in this release. The ``kark pkg`` commands documented above
 remain the only package manager. The architecture, measured starting point,
 ordered slices and acceptance gates are recorded in the repository's
 ``docs/audit/KPACK-GA-BASELINE.md``.

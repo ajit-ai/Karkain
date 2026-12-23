@@ -112,21 +112,21 @@ Workspace commands
 Package commands
 ----------------
 
-Top-level shortcuts and the full ``karkain pkg`` namespace are
+Top-level shortcuts and the full ``kark pkg`` namespace are
 implemented. See :doc:`packages` for the complete reference.
 
 .. code-block:: console
 
-    $ karkain init [name]            # create new project
-    $ karkain new <name>             # create a new project directory
-    $ karkain add <pkg> [version]    # add dependency
-    $ karkain remove <pkg>           # remove dependency
-    $ karkain fetch                  # fetch resolved dependencies (lockfile)
-    $ karkain update [pkg]           # re-resolve versions, write karkain.lock
-    $ karkain list                   # list direct + transitive dependencies
-    $ karkain tree                   # show recursive dependency graph
+    $ kark init [name]            # create new project
+    $ kark new <name>             # create a new project directory
+    $ kark add <pkg> [version]    # add dependency
+    $ kark remove <pkg>           # remove dependency
+    $ kark fetch                  # fetch resolved dependencies (lockfile)
+    $ kark update [pkg]           # re-resolve versions, write karkain.lock
+    $ kark list                   # list direct + transitive dependencies
+    $ kark tree                   # show recursive dependency graph
 
-These are equivalent to the ``karkain pkg <verb>`` spellings.
+These are equivalent to the ``kark pkg <verb>`` spellings.
 
 Options
 =======
@@ -186,8 +186,8 @@ The engine is selected by (in order of priority):
 
 .. code-block:: console
 
-    $ karkain run --engine go hello.kark   # force Go engine
-    $ KARKAIN_ENGINE=go karkain run hello.kark  # same via env var
+    $ kark run --engine go hello.kark   # force Go engine
+    $ KARKAIN_ENGINE=go kark run hello.kark  # same via env var
 
 .. note::
 
@@ -238,7 +238,7 @@ Version
 
 .. code-block:: console
 
-    $ karkain -v
+    $ kark -v
     Karkain Compiler v1.2.0 (linux/amd64, Stable Build)
 
 The version string reports the toolchain version, host OS and host

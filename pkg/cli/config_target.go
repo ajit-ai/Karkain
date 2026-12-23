@@ -20,7 +20,7 @@ func sortedTargets() []string {
 	return out
 }
 
-// TargetCommand implements `karkain target [compute-target]`: it lists the
+// TargetCommand implements `kark target [compute-target]`: it lists the
 // host platform, the closed set of targets the toolchain can genuinely
 // produce output for today, and the default used when --target is omitted.
 // With an optional compute-target argument it prints the Phase-124 capability
@@ -101,7 +101,7 @@ func aliasTargetNote(name string) string {
 	return ""
 }
 
-// ConfigCommand implements `karkain config`: it prints the effective codegen
+// ConfigCommand implements `kark config`: it prints the effective codegen
 // configuration a build would use with the current defaults and flags (the
 // same Config produced by codegen.NewConfig), plus the active engine.
 func ConfigCommand() CommandResult {
@@ -118,7 +118,7 @@ func ConfigCommand() CommandResult {
 	return CommandResult{ExitCode: ExitSuccess, Message: ""}
 }
 
-// engineName renders an EngineKind for `karkain config`.
+// engineName renders an EngineKind for `kark config`.
 func engineName(k EngineKind) string {
 	if k == EngineGo {
 		return "go"

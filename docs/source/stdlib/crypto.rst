@@ -76,7 +76,7 @@ Example
        println(len(sha512("karkain")))   // 128
    }
 
-   $ karkain run example.kark
+   $ kark run example.kark
    00e0cba20c10cac449eb885a9926a4b646f0ac163ed7fbc5704d9d8a057ef44d
    64
    128

@@ -86,7 +86,7 @@ func incrementalCName(targetFile string) string {
 }
 
 // CacheDirFor returns the default incremental cache directory: `.karkain-cache`
-// next to the project root file, so `karkain clean` (which walks the project
+// next to the project root file, so `kark clean` (which walks the project
 // tree) removes it alongside source-anchored artifacts.
 func CacheDirFor(targetFile string) string {
 	return filepath.Join(filepath.Dir(effectiveRootFile(targetFile)), compiler.CacheDirName)

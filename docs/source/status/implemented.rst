@@ -26,10 +26,10 @@ carries a one-line description.
        same-machine/foreign-machine detection, deterministic failure on a
        missing cross-linker.
    * - **Debug / trace** (Phase 112)
-     - ``karkain debug`` emits an opt-in function enter/leave trace.
+     - ``kark debug`` emits an opt-in function enter/leave trace.
        Go engine only.
    * - **Profiling** (Phase 110)
-     - ``karkain prof`` emits deterministic per-function counts, timings,
+     - ``kark prof`` emits deterministic per-function counts, timings,
        call graph and folded stacks in text/json/folded formats. Go engine
        only.
    * - **Concurrency runtime** (Phase 107)
@@ -63,7 +63,7 @@ carries a one-line description.
      - Content-addressed whole-assembly cache with interface hashing and
        dependency-aware invalidation.
    * - **Format / lint toolchain** (Phases 82–86)
-     - ``karkain fmt`` (idempotent, recursive) and ``karkain lint`` with a
+     - ``kark fmt`` (idempotent, recursive) and ``kark lint`` with a
        real diagnostics pipeline.
    * - **VS Code extension**
      - ``extension.js`` with check/compile/run/format commands and a
@@ -71,7 +71,7 @@ carries a one-line description.
    * - **LSP server**
      - Real language-server features (diagnostics, completion, hover,
        go-to-definition, formatting) on a shared analyzer driver with
-       ``karkain check``.
+       ``kark check``.
 
 .. seealso::
 

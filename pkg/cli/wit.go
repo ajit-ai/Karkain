@@ -8,7 +8,7 @@ import (
 	"karkain/pkg/wit"
 )
 
-// WitCommand implements `karkain wit [--stubs] <file.wit>`: it parses a WIT
+// WitCommand implements `kark wit [--stubs] <file.wit>`: it parses a WIT
 // (WebAssembly Interface Types) file from Phase 139's subset and prints the
 // canonical interface summary, or with --stubs the compilable Karkain type
 // declarations. Missing files are usage errors; malformed WIT fails the

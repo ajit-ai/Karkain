@@ -121,7 +121,7 @@ Example
        println(utf8_valid("hello"))          // true
    }
 
-   $ karkain run example.kark
+   $ kark run example.kark
    616263
    abc
    Zm9v

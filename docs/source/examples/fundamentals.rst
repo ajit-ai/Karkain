@@ -64,7 +64,7 @@ Run it:
 
 .. code-block:: console
 
-   $ karkain run examples/01-fundamentals/01_hello_world.kark
+   $ kark run examples/01-fundamentals/01_hello_world.kark
 
 Expected output:
 

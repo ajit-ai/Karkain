@@ -18,7 +18,7 @@ type explanation struct {
 
 // errorRegistry is the curated, deterministic set of error codes the toolchain
 // can produce (compiler classes from pkg/diagnostics plus the package-manager
-// codes owned by pkg/pm). It backs `karkain explain <code>`.
+// codes owned by pkg/pm). It backs `kark explain <code>`.
 var errorRegistry = []explanation{
 	{string(diagnostics.CodeSyntax), "Syntax error from the lexer or parser: the source does not conform to the Karkain grammar.", "Inspect the reported line/column and the caret. Balance braces and parentheses, quote strings, and only use tokens the grammar recognizes."},
 	{string(diagnostics.CodeResolve), "Name-resolution error: an undefined function reference, a duplicate top-level definition, or access to a private function from another file.", "Define the referenced name exactly once, or remove the duplicate definition. Mark names public when they must be callable across files."},
@@ -82,7 +82,7 @@ func explainCode(code string) (string, bool) {
 	return "", false
 }
 
-// ExplainCommand implements `karkain explain <code>`.
+// ExplainCommand implements `kark explain <code>`.
 func ExplainCommand(code string) CommandResult {
 	if code == "" {
 		fmt.Println("Usage: kark explain <error-code>")

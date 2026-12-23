@@ -30,7 +30,7 @@ Repository top-level
 The CLI
 -------
 
-``cmd/karkain/main.go`` is the single binary: ``karkain build``, ``run``,
+``cmd/karkain/main.go`` is the single binary: ``kark build``, ``run``,
 ``test``, ``check``, ``fmt``, ``lint``, ``debug``, ``prof``, ``target``,
 ``pkg``, ``lsp`` and more are all dispatched from one ``main`` function.
 The command surface is documented in :doc:`/tools/cli`.
@@ -126,7 +126,7 @@ Karkain is in a transitional state:
 
 * **Go front end** — handles all exotic backends (SIMD, profiling, tracing,
   WASM, native linking), is the reference for runtime behavior, and is the
-  only engine that supports concurrency, ``karkain debug`` and ``karkain prof``.
+  only engine that supports concurrency, ``kark debug`` and ``kark prof``.
 * **Self-hosted kcc** — the default engine for ``check``/``build``/``run``/
   ``test`` on ordinary single-threaded programs; kcc parity for concurrency
   and some advanced surfaces is deferred.

@@ -2,7 +2,7 @@
 Build
 ======
 
-``karkain build`` compiles a ``.kark`` file into a native executable
+``kark build`` compiles a ``.kark`` file into a native executable
 without running it.
 
 Usage
@@ -10,7 +10,7 @@ Usage
 
 .. code-block:: console
 
-    $ karkain build <file.kark> [-o <output>]
+    $ kark build <file.kark> [-o <output>]
 
 Options:
 
@@ -27,19 +27,19 @@ Examples
 .. code-block:: console
 
     # Build hello.kark → hello (Linux/macOS) or hello.exe (Windows)
-    $ karkain build hello.kark
+    $ kark build hello.kark
 
     # Build with a custom output name
-    $ karkain build hello.kark -o hello_world
+    $ kark build hello.kark -o hello_world
 
     # Cross-compile for Linux amd64 on a Windows host
-    $ karkain build hello.kark --target x86_64-linux -o hello_linux
+    $ kark build hello.kark --target x86_64-linux -o hello_linux
 
     # Emit C only (no gcc/clang invocation)
-    $ karkain build hello.kark --compile-only
+    $ kark build hello.kark --compile-only
 
     # Show pipeline steps
-    $ karkain build hello.kark --verbose
+    $ kark build hello.kark --verbose
 
 Incremental builds
 ==================
@@ -50,15 +50,15 @@ skips recompilation and reuses the cached output:
 
 .. code-block:: console
 
-    $ karkain build main.kark --incremental
-    $ karkain build main.kark --incremental   # much faster: cached
+    $ kark build main.kark --incremental
+    $ kark build main.kark --incremental   # much faster: cached
 
 The incremental cache is stored in ``.karkain-cache/`` at the project root.
 To clear it:
 
 .. code-block:: console
 
-    $ karkain clean
+    $ kark clean
 
 Engine selection
 ================
@@ -68,7 +68,7 @@ To use the Go front end instead:
 
 .. code-block:: console
 
-    $ karkain build --engine go hello.kark
+    $ kark build --engine go hello.kark
 
 See :doc:`/compiler/kcc` for more on the two engines.
 

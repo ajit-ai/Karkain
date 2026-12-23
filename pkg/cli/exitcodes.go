@@ -84,7 +84,7 @@ func IsNativeTarget(value string) bool {
 }
 
 // supportedTargetsLine is the deterministic human list appended to target
-// diagnostics and shown by `karkain target`.
+// diagnostics and shown by `kark target`.
 func supportedTargetsLine() string {
 	names := []string{"native, c23, native-link, wasm32-wasi, native-x86_64-linux, native-x86_64-windows, native-x86_64-macos"}
 	for _, t := range target.SupportedTargets() {

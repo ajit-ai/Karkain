@@ -15,7 +15,7 @@ Run the front end without producing an executable:
 
 .. code-block:: console
 
-   $ karkain check myfile.kark
+   $ kark check myfile.kark
 
 Exit code ``0`` indicates no diagnostics. Exit code ``3`` indicates one or
 more diagnostics were emitted.
@@ -27,7 +27,7 @@ Request machine-readable diagnostics:
 
 .. code-block:: console
 
-   $ karkain check --format=json myfile.kark
+   $ kark check --format=json myfile.kark
 
 The output conforms to the ``karkain-diagnostics-v1`` schema. Each entry
 contains:

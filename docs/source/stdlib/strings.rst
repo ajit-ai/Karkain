@@ -161,7 +161,7 @@ Example
        println(str_repeat("ab", 3))             // ababab
    }
 
-   $ karkain run example.kark
+   $ kark run example.kark
    KARKAIN
    hello world
    3

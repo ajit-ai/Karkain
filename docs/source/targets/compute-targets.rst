@@ -21,7 +21,7 @@ dependency anywhere in the model. Compute targets express what a program may
 Catalog
 =======
 
-``karkain target`` lists the registered compute targets with an honest
+``kark target`` lists the registered compute targets with an honest
 readiness label:
 
 .. list-table:: Compute targets
@@ -69,7 +69,7 @@ The full view of either set for any registered target is available through:
 
 .. code-block:: console
 
-    $ karkain target npu-experimental
+    $ kark target npu-experimental
     Compute target: npu-experimental
     Family:         npu
     Maturity:       experimental
@@ -82,7 +82,7 @@ The full view of either set for any registered target is available through:
 KIR lowering boundary
 =====================
 
-`ComputeTarget.Lower` validates KIR v1 text (``karkain kir`` output) against a
+`ComputeTarget.Lower` validates KIR v1 text (``kark kir`` output) against a
 target's accepted classes and capability requirements. It returns a
 deterministic ``LowerPlan`` on success or an ``UnsupportedError`` naming the
 first operation the target cannot lower, always of the form::

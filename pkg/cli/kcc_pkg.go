@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// KCCPkgDepsCommand routes `karkain pkg deps` through the self-hosted engine
+// KCCPkgDepsCommand routes `kark pkg deps` through the self-hosted engine
 // when the kcc engine is selected. The manifest parser and deterministic
 // listing live in src/compiler/main.kark; this Go side only locates kcc and
 // routes, with no second implementation of the package listing.
@@ -13,7 +13,7 @@ func KCCPkgDepsCommand(w io.Writer, projectDir string) CommandResult {
 	return KCCPkgDepsCommandArgs(w, projectDir, nil)
 }
 
-// KCCPkgListCommand routes `karkain pkg list` through the self-hosted engine.
+// KCCPkgListCommand routes `kark pkg list` through the self-hosted engine.
 // The manifest and lockfile rendering live in src/compiler/main.kark.
 func KCCPkgListCommand(w io.Writer, projectDir string) CommandResult {
 	bin, err := kccBinaryPath(w)
@@ -27,7 +27,7 @@ func KCCPkgListCommand(w io.Writer, projectDir string) CommandResult {
 	return CommandResult{ExitCode: ExitSuccess, Message: out}
 }
 
-// KCCPkgTreeCommand routes `karkain tree` through the self-hosted engine.
+// KCCPkgTreeCommand routes `kark tree` through the self-hosted engine.
 // The recursive local-dependency expansion lives in src/compiler/main.kark.
 func KCCPkgTreeCommand(w io.Writer, projectDir string) CommandResult {
 	bin, err := kccBinaryPath(w)
@@ -41,7 +41,7 @@ func KCCPkgTreeCommand(w io.Writer, projectDir string) CommandResult {
 	return CommandResult{ExitCode: ExitSuccess, Message: out}
 }
 
-// KCCPkgNewCommand routes `karkain new <name>` through the self-hosted engine.
+// KCCPkgNewCommand routes `kark new <name>` through the self-hosted engine.
 // The directory scaffold and its exact output live in src/compiler/main.kark;
 // kcc always exits 0, so an "Error: ..." line is mapped to ExitPackage here.
 func KCCPkgNewCommand(cwd, name string) CommandResult {

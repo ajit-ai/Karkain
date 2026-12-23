@@ -7,7 +7,7 @@ import (
 )
 
 // toolchainInfoVersion is the schema version of the machine-readable
-// LanguageProvider contract emitted by `karkain ide info`.
+// LanguageProvider contract emitted by `kark ide info`.
 const toolchainInfoVersion = 1
 
 // ToolchainInfo is the machine-readable contract that an IDE host (LiteIDE, VS

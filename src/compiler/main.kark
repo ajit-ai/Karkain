@@ -27,7 +27,7 @@ func main() {
     // manifest. The Go CLI only routes here when the kcc engine is selected.
     if (command == "pkg-deps") {
         if (argc < 3) {
-            print("Usage: karkain pkg-deps <project-dir> [--tree|--outdated]")
+            print("Usage: kark pkg-deps <project-dir> [--tree|--outdated]")
             return
         }
         // v1.2.51: the two flags the Go CLI used to handle itself are now
@@ -47,7 +47,7 @@ func main() {
     // v1.2.51b: kcc owns the dependency LIST as well.
     if (command == "pkg-list") {
         if (argc < 3) {
-            print("Usage: karkain pkg-list <project-dir>")
+            print("Usage: kark pkg-list <project-dir>")
             return
         }
         pkgList(args[2])
@@ -57,14 +57,14 @@ func main() {
     // v1.2.51c: kcc owns the recursive dependency TREE.
     if (command == "pkg-tree") {
         if (argc < 3) {
-            print("Usage: karkain pkg-tree <project-dir>")
+            print("Usage: kark pkg-tree <project-dir>")
             return
         }
         pkgTree(args[2])
         return
     }
 
-    // v1.3.0 GA Condition 4: kcc owns `karkain new <name>` scaffolding.
+    // v1.3.0 GA Condition 4: kcc owns `kark new <name>` scaffolding.
     if (command == "pkg-new") {
         if (argc < 4) {
             print("Usage: kcc pkg-new <cwd> <name>")
@@ -97,7 +97,7 @@ func main() {
 
     if (command == "check") {
         if (argc < 3) {
-            print("Usage: karkain check <file.kark>")
+            print("Usage: kark check <file.kark>")
             return
         }
         checkFile(args[2])
@@ -108,7 +108,7 @@ func main() {
     // contract. The validation pipeline lives in kark_cli.kark, not in Go.
     if (command == "kark-check") {
         if (argc < 3) {
-            print("Usage: karkain kark-check <file.kark>")
+            print("Usage: kark kark-check <file.kark>")
             return
         }
         karkCheckFile(args[2])
@@ -119,7 +119,7 @@ func main() {
     // Arguments after the source file are forwarded verbatim to the program.
     if (command == "kark-run") {
         if (argc < 3) {
-            print("Usage: karkain kark-run <file.kark> [args...]")
+            print("Usage: kark kark-run <file.kark> [args...]")
             return
         }
         string argLine = ""
@@ -138,7 +138,7 @@ func main() {
     // compatibility adapter and is named, never silently substituted.
     if (command == "kark-build") {
         if (argc < 3) {
-            print("Usage: karkain kark-build <file.kark> [--target native-x86_64-*] [--output <path>]")
+            print("Usage: kark kark-build <file.kark> [--target native-x86_64-*] [--output <path>]")
             return
         }
         string btarget = natHostTarget()
@@ -163,7 +163,7 @@ func main() {
 
     if (command == "build") {
         if (argc < 3) {
-            print("Usage: karkain build <file.kark> [--target c23|wgsl|opencl|openqasm|qir|kbc|native-x86_64-linux|native-x86_64-windows|native-x86_64-macos] [--kobj] [--output <path>] [--regalloc] [--ast]")
+            print("Usage: kark build <file.kark> [--target c23|wgsl|opencl|openqasm|qir|kbc|native-x86_64-linux|native-x86_64-windows|native-x86_64-macos] [--kobj] [--output <path>] [--regalloc] [--ast]")
             return
         }
         string target = "c23"
@@ -188,7 +188,7 @@ func main() {
 
     if (command == "run") {
         if (argc < 3) {
-            print("Usage: karkain run <file.kark> [--target c23|native-x86_64-*]")
+            print("Usage: kark run <file.kark> [--target c23|native-x86_64-*]")
             return
         }
         string target = "c23"
@@ -211,7 +211,7 @@ func main() {
 
     if (command == "test") {
         if (argc < 3) {
-            print("Usage: karkain test <path> [filter]")
+            print("Usage: kark test <path> [filter]")
             return
         }
         string filter = ""
@@ -227,7 +227,7 @@ func main() {
     // assertion evaluation here.
     if (command == "kark-test") {
         if (argc < 3) {
-            print("Usage: karkain kark-test <path> [filter]")
+            print("Usage: kark kark-test <path> [filter]")
             return
         }
         string tfilter = ""
@@ -238,7 +238,7 @@ func main() {
 
     if (command == "kir") {
         if (argc < 3) {
-            print("Usage: karkain kir <file.kark>")
+            print("Usage: kark kir <file.kark>")
             return
         }
         kirFile(args[2])
@@ -250,7 +250,7 @@ func main() {
     // each top-level `var` binding as stack or escaping. No C, no image.
     if (command == "escape") {
         if (argc < 3) {
-            print("Usage: karkain escape <file.kark>")
+            print("Usage: kark escape <file.kark>")
             return
         }
         escapeFile(args[2])
@@ -261,7 +261,7 @@ func main() {
     // Slice 3's escape classification to decide which bindings need cleanup.
     if (command == "destroy") {
         if (argc < 3) {
-            print("Usage: karkain destroy <file.kark>")
+            print("Usage: kark destroy <file.kark>")
             return
         }
         destroyFile(args[2])
@@ -272,7 +272,7 @@ func main() {
     // measured `alloc int[n]` indexing defect is left intact and gated.
     if (command == "alloc-plan") {
         if (argc < 3) {
-            print("Usage: karkain alloc-plan <file.kark>")
+            print("Usage: kark alloc-plan <file.kark>")
             return
         }
         allocPlanFile(args[2])
@@ -283,7 +283,7 @@ func main() {
     // runtime is claimed; cycles and imbalances are named, not collected.
     if (command == "rc-plan") {
         if (argc < 3) {
-            print("Usage: karkain rc-plan <file.kark>")
+            print("Usage: kark rc-plan <file.kark>")
             return
         }
         rcPlanFile(args[2])
@@ -294,7 +294,7 @@ func main() {
     // reclamation and invalid escapes are named; no native runtime is claimed.
     if (command == "arena-plan") {
         if (argc < 3) {
-            print("Usage: karkain arena-plan <file.kark>")
+            print("Usage: kark arena-plan <file.kark>")
             return
         }
         arenaPlanFile(args[2])
@@ -305,7 +305,7 @@ func main() {
     // five earlier KAMA analyses; selecting a strategy emits no allocation.
     if (command == "strategy") {
         if (argc < 3) {
-            print("Usage: karkain strategy <file.kark>")
+            print("Usage: kark strategy <file.kark>")
             return
         }
         strategyFile(args[2])
@@ -318,7 +318,7 @@ func main() {
     // engines silently.
     if (command == "native-check") {
         if (argc < 3) {
-            print("Usage: karkain native-check <file.kark> [--target native-x86_64-*]")
+            print("Usage: kark native-check <file.kark> [--target native-x86_64-*]")
             return
         }
         string ntarget = natHostTarget()
@@ -413,7 +413,7 @@ func main() {
 // below while proving nothing about kcc.
 if (command == "native-ast") {
         if (argc < 3) {
-            print("Usage: karkain native-ast <file.kark>")
+            print("Usage: kark native-ast <file.kark>")
             return
         }
         int src = assembleProject(args[2])
@@ -455,7 +455,7 @@ if (command == "native-ast") {
     // by name with error[K139] and no image is produced.
     if (command == "native-kir") {
         if (argc < 3) {
-            print("Usage: karkain native-kir <file.kark>")
+            print("Usage: kark native-kir <file.kark>")
             return
         }
         int srcKir = assembleProject(args[2])
@@ -498,7 +498,7 @@ if (command == "native-ast") {
     // file, no Go fallback -- same measurement contract as native-encode.
     if (command == "native-object") {
         if (argc < 3) {
-            print("Usage: karkain native-object <0|1|2>")
+            print("Usage: kark native-object <0|1|2>")
             return
         }
         int objN = int(args[2])
@@ -518,7 +518,7 @@ if (command == "native-ast") {
     // encoder and object-writer commands.
     if (command == "native-link") {
         if (argc < 4) {
-            print("Usage: karkain native-link <hex-object-a> <hex-object-b>")
+            print("Usage: kark native-link <hex-object-a> <hex-object-b>")
             return
         }
         Value res = natLinkHex(args[2], args[3])
@@ -532,7 +532,7 @@ if (command == "native-ast") {
     // whole list. Same no-file, no-Go-fallback contract as native-link.
     if (command == "native-link-many") {
         if (argc < 4) {
-            print("Usage: karkain native-link-many <hex-obj-1> <hex-obj-2> [more ...]")
+            print("Usage: kark native-link-many <hex-obj-1> <hex-obj-2> [more ...]")
             return
         }
         Value hexes = []
@@ -657,7 +657,7 @@ if (command == "native-ast") {
     // the test: the assertions are native instructions in a kcc-produced image.
     if (command == "native-test") {
         if (argc < 3) {
-            print("Usage: karkain native-test <path> [--target native-x86_64-*]")
+            print("Usage: kark native-test <path> [--target native-x86_64-*]")
             return
         }
         string ntTarget = natHostTarget()
@@ -878,7 +878,7 @@ if (command == "native-ast") {
 
     if (command == "verifykir") {
         if (argc < 3) {
-            print("Usage: karkain verifykir <file.kark>")
+            print("Usage: kark verifykir <file.kark>")
             return
         }
         verifyFile(args[2])
@@ -932,7 +932,7 @@ func checkFile(path) {
     }
 
     // Phase 99: run the two-pass type checker. Its error[K1XX] diagnostics are
-    // the semantic gate for `karkain check` — when any are present the file is
+    // the semantic gate for `kark check` — when any are present the file is
     // NOT reported as `[ok]`, so the CLI maps the result to ExitCompile.
     int typeErrs = typeCheckProgram(ast)
     if (len(typeErrs) > 0) {
@@ -1362,7 +1362,7 @@ func buildNativeFile(path, target, useRegAlloc, outPath, useKIR, wantKOBJ) {
       // for a real program.
       //
       // The emitter is not new code. It is natNativeProgram, the same
-      // whole-program driver that `karkain native-ast <file.kark>` drives and
+      // whole-program driver that `kark native-ast <file.kark>` drives and
       // that the 9c/9e/9f/9g/9h gates execute on Windows and structurally
       // check on Linux. What changed in 151D is that it is wired to the
       // user-facing `--target native-x86_64-windows` instead of living only
@@ -2343,7 +2343,7 @@ func padRight20(s) {
     return out
 }
 
-// pkgNew is the kcc-owned `karkain new <name>` scaffolding (v1.3.0 GA
+// pkgNew is the kcc-owned `kark new <name>` scaffolding (v1.3.0 GA
 // Condition 4). It mirrors pkg.NewProject / pkg.InitProject and the Go CLI's
 // `new` branch byte for byte, including platform path separators and the
 // exact created-path listing.
@@ -2418,7 +2418,7 @@ func pkgNew(cwd, name) {
     print("  kark run")
 }
 
-// pkgList is the kcc-owned `karkain pkg list`: the same text the Go path
+// pkgList is the kcc-owned `kark pkg list`: the same text the Go path
 // prints, built from the manifest plus the lockfile's resolved versions.
 // ResolveDirect only ever yields direct dependencies, so Transitive is empty.
 func pkgList(dir) {

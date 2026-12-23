@@ -22,7 +22,7 @@ backend. See :doc:`V1.1-TO-V1.2-CHANGELOG` for the technical detail.
 
 No source change required.
 
-``karkain --version`` now reports ``Karkain Compiler v1.2.0``. Update any CI
+``kark --version`` now reports ``Karkain Compiler v1.2.0``. Update any CI
 assertions, scripts or documentation that pin the old banner text::
 
    Karkain Compiler v1.2.0 (<arch>, Stable Build)
@@ -50,7 +50,7 @@ to **compile a user program** — that is the "Off Go" scope of this release.
 No source change required.
 
 The CLI surface is unchanged. One corrective behaviour worth knowing: under
-the default (kcc) engine, ``karkain run`` streams the program's stdout
+the default (kcc) engine, ``kark run`` streams the program's stdout
 verbatim — compiler build messages no longer appear on the program's stdout
 and the program's own line endings are preserved; the build banner is printed
 to stderr only under ``--verbose``. If a downstream script previously depended
@@ -63,9 +63,9 @@ Recommended change (only for C-free native builds).
 
 You can now build native machine-code images directly::
 
-   karkain build --target native-x86_64-linux   main.kark
-   karkain build --target native-x86_64-windows main.kark
-   karkain build --target native-x86_64-macos   main.kark
+   kark build --target native-x86_64-linux   main.kark
+   kark build --target native-x86_64-windows main.kark
+   kark build --target native-x86_64-macos   main.kark
 
 These previously fell through to the Go backend or were refused; they are now
 emitted by the self-hosted compiler with no C compiler and no Go toolchain in
@@ -155,11 +155,11 @@ No source change required; adjust verification expectations per target.
 11. Migration checklist
 =======================
 
-- [ ] Confirm ``karkain --version`` reports ``v1.2.0`` (update CI pin assertions).
+- [ ] Confirm ``kark --version`` reports ``v1.2.0`` (update CI pin assertions).
 - [ ] Re-verify downloaded archives against the published ``checksums.txt``.
 - [ ] If using native targets, confirm your program is inside the qualified
       subset (section 6); otherwise keep the C23 backend.
-- [ ] If a script consumed ``karkain run`` stdout, confirm it still works with
+- [ ] If a script consumed ``kark run`` stdout, confirm it still works with
       the verbatim-stdout behaviour (section 3).
 - [ ] Record the release's local-build provenance in your own release notes.
 - [ ] Do not treat Mach-O execution or full self-bootstrap as verified.
@@ -195,5 +195,5 @@ program output.
 v1.1.0 remains available as a historical release (tag ``v1.1.0``). Programs
 and toolchains pinned to it continue to work unchanged; rolling back does not
 require source changes. If a site depends on the old mixed-stdout behaviour of
-``karkain run``, that behaviour is the only CLI-level difference to account
+``kark run``, that behaviour is the only CLI-level difference to account
 for.

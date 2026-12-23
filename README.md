@@ -26,7 +26,7 @@ Karkain builds from source with Go 1.21+ and any C compiler.
 git clone https://github.com/ajit-ai/Karkain.git
 cd Karkain
 go build -o karkain ./cmd/karkain        # Windows: go build -o karkain.exe ./cmd/karkain
-./karkain --version                      # Karkain Compiler v1.2.0 (..., Stable Build)
+./kark --version                      # Karkain Compiler v1.2.0 (..., Stable Build)
 ```
 
 Write your first program:
@@ -41,9 +41,9 @@ func main() {
 Run it:
 
 ```bash
-karkain run hello.kark
-karkain check hello.kark      # syntax + semantics, exit 3 on error
-karkain build hello.kark      # native executable
+kark run hello.kark
+kark check hello.kark      # syntax + semantics, exit 3 on error
+kark build hello.kark      # native executable
 ```
 
 **Documentation:**
@@ -67,7 +67,7 @@ self-hosted `kcc` engine):
 - **Language core** — `let`/`var`/`const`, `func`, `while`, `if/else`,
   `for-in` and C-style `for`, structs (records), enums, `match` on literals
   and `Option`, arrays, strings, maps (with `std.collections` helpers)
-- **C-free native targets** (v1.2.0, Sovereignty I) — `karkain build --target
+- **C-free native targets** (v1.2.0, Sovereignty I) — `kark build --target
   native-x86_64-<windows|linux|macos>` emits a linked executable with **no C
   compiler and no Go toolchain** on `PATH`. The images are produced by the
   **self-hosted** engine: its own value model, machine-code encoder and ELF /
@@ -85,7 +85,7 @@ self-hosted `kcc` engine):
 - **Self-hosting** — `kcc` is the default engine for `check/build/run/test`,
   it owns the native back end and the machine-code encoders, and the
   stage-2 == stage-3 bootstrap identity was proven bitwise identical
-- **Cross-compilation** — `karkain build --target <triple>` with honest
+- **Cross-compilation** — `kark build --target <triple>` with honest
   "no cross-linker" diagnostics, never a silent host fallback
 - **Runtime error model** — checked div/mod/indexing report
   `runtime error: <kind> at <file>:<line>` with stack traces
@@ -95,7 +95,7 @@ self-hosted `kcc` engine):
 WASM bounds (Go engine; the self-hosted `kcc` parity is the documented
 boundary):
 
-- **WASM target** (Phases 108/123) — `karkain build --target wasm32-wasi`
+- **WASM target** (Phases 108/123) — `kark build --target wasm32-wasi`
   emits deterministic WASM binaries; run with `wasmtime`. WASI exit codes,
   `stderr` diagnostics and `getArgs()` are implemented. Classified
   **production candidate**.
@@ -130,7 +130,7 @@ Experimental means *real and testable, but the surface may change*:
   byte-identical on both engines since Phase 137.
 - **SIMD/vector types** (Phase 106) — `[N]f32`/`[N]f64`/`[N]i32`/`[N]i64`
   with `@simd_*` builtins.
-- **Profiling & debug trace** — `karkain prof` and `karkain debug`, both
+- **Profiling & debug trace** — `kark prof` and `kark debug`, both
   Go-engine instrumentation.
 
 ## Example corpus
@@ -139,8 +139,8 @@ Experimental means *real and testable, but the surface may change*:
 Runnable (incl. test-mode), 2 Stable, 1 Planned (README only).
 
 ```bash
-karkain run examples/01-fundamentals/01_hello_world.kark
-karkain test examples/15-developer-tools/02_assertions_test.kark
+kark run examples/01-fundamentals/01_hello_world.kark
+kark test examples/15-developer-tools/02_assertions_test.kark
 powershell -ExecutionPolicy Bypass -File scripts\verify-examples.ps1
 ```
 
@@ -203,19 +203,19 @@ func main() {
 ## CLI at a glance
 
 ```text
-karkain run hello.kark          # compile and run (default)
-karkain build hello.kark        # native executable
-karkain transpile hello.kark    # keep the generated C source
-karkain check hello.kark        # validate syntax + semantics
-karkain test path/              # discover *_test.kark, run, --filter
-karkain fmt hello.kark          # canonicalize formatting (--check to verify)
-karkain lint hello.kark         # full front-end analysis incl. borrow checking
-karkain debug hello.kark        # opt-in function enter/leave trace (Go engine)
-karkain prof hello.kark         # per-function counts/timings/flame-graph data (Go engine)
-karkain target                  # host triple + supported target matrix
-karkain build hello.kark --target wasm32-wasi   # WASM (needs wasmtime to run)
-karkain lsp                     # Language Server Protocol over stdio
-karkain pkg init myapp          # new project skeleton
+kark run hello.kark          # compile and run (default)
+kark build hello.kark        # native executable
+kark transpile hello.kark    # keep the generated C source
+kark check hello.kark        # validate syntax + semantics
+kark test path/              # discover *_test.kark, run, --filter
+kark fmt hello.kark          # canonicalize formatting (--check to verify)
+kark lint hello.kark         # full front-end analysis incl. borrow checking
+kark debug hello.kark        # opt-in function enter/leave trace (Go engine)
+kark prof hello.kark         # per-function counts/timings/flame-graph data (Go engine)
+kark target                  # host triple + supported target matrix
+kark build hello.kark --target wasm32-wasi   # WASM (needs wasmtime to run)
+kark lsp                     # Language Server Protocol over stdio
+kark pkg init myapp          # new project skeleton
 ```
 
 Use `-h/--help` on any command for its full options. Exit codes: 0 success,
@@ -253,19 +253,19 @@ selected with `KARKAIN_ENGINE=go` or `--engine go`.
 
 ## Cross-compilation
 
-`karkain build --target <triple>` compiles for a requested
+`kark build --target <triple>` compiles for a requested
 architecture/OS. Same-machine targets reuse the host C toolchain; foreign
 targets use a triple-prefixed GNU cross-gcc (then clang `--target`). Without
 a cross-linker the build fails deterministically with a diagnostic listing
 exactly what was searched — never a wrong-architecture binary.
 
 ```bash
-karkain build app.kark --target x86_64-windows   # native PE32+ on Windows
-karkain build app.kark --target x86_64-linux     # needs a cross-linker here
-karkain target                                   # host triple + matrix
+kark build app.kark --target x86_64-windows   # native PE32+ on Windows
+kark build app.kark --target x86_64-linux     # needs a cross-linker here
+kark target                                   # host triple + matrix
 ```
 
-`karkain run --target <foreign>` is refused (cross-run needs an emulator or
+`kark run --target <foreign>` is refused (cross-run needs an emulator or
 remote target). `wasm32-wasi` uses the Karkain-owned WASM backend (production
 candidate, `wasmtime`-gated).
 
@@ -326,7 +326,7 @@ Feedback and contributions are welcome. Start with
 Report bugs and feature requests at
 [https://github.com/ajit-ai/Karkain/issues](https://github.com/ajit-ai/Karkain/issues).
 Use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.yml); include
-`karkain --version` output and a minimal source file. For security
+`kark --version` output and a minimal source file. For security
 vulnerabilities use the **private** path in [SECURITY.md](SECURITY.md) — do
 not open a public issue.
 

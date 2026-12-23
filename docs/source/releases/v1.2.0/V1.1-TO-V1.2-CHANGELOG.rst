@@ -64,12 +64,12 @@ not the AST's shape). Evidence: ``TestPhase122_PipelineOwnership`` and
 3. Native compilation architecture
 ===================================
 
-``NEW`` — ``karkain build --target native-x86_64-<os>`` writes a machine-code
+``NEW`` — ``kark build --target native-x86_64-<os>`` writes a machine-code
 image directly::
 
-   karkain build --target native-x86_64-linux   main.kark   # ELF64
-   karkain build --target native-x86_64-windows main.kark   # PE32+
-   karkain build --target native-x86_64-macos   main.kark   # Mach-O PIE
+   kark build --target native-x86_64-linux   main.kark   # ELF64
+   kark build --target native-x86_64-windows main.kark   # PE32+
+   kark build --target native-x86_64-macos   main.kark   # Mach-O PIE
 
 All three targets are owned by ``kcc``; nothing refuses with ``error[K116]``.
 Evidence: ``TestPhase151_`` (anti-fallback invariant), ``TestPhaseD2_``, and

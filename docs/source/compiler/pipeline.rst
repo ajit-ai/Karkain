@@ -252,7 +252,7 @@ emitter. It embeds a WASI-compatible runtime (``fd_write``,
 ``wasi_snapshot_preview1``), boxed value semantics (``i64``-tagged
 integers, heap cells with type tag + length + data), 25 runtime bodies
 plus a ``_start`` bootstrap, and a pattern that derives the process exit
-code from ``main``'s returned value. It is invoked by ``karkain build
+code from ``main``'s returned value. It is invoked by ``kark build
 --target wasm32-wasi`` and run under ``wasmtime``. Unsupported language
 constructs are rejected deterministically with ``error K108 ...``
 (stderr on runtime errors; ``getArgs()`` returns the WASI argument
@@ -266,5 +266,5 @@ The native build path uses the Go codegen's ``NativeBuilder`` which
 produces an ``Object`` with sections, symbols, and relocations; a
 ``Linker`` resolves symbols, lays out sections, handles entry points,
 and produces an ``Executable``. DWARF debug sections are attached after
-address relocation. Invoked via ``karkain build`` with the default
+address relocation. Invoked via ``kark build`` with the default
 native target.

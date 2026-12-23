@@ -3,7 +3,7 @@
   //
   // Copy this file to YOUR workspace as .vscode/launch.json (it is a
   // template, not workspace state). Build first, then press F5:
-  //   karkain build -g prog.kark -o prog
+  //   kark build -g prog.kark -o prog
   // or run the `Karkain: Debug File (gdb)` command, which builds and
   // launches in one gesture. Requires the Microsoft C/C++ extension
   // (cppdbg) and GDB on PATH. lldb works by swapping MIMode/miDebuggerPath.

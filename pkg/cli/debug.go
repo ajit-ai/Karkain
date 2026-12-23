@@ -9,8 +9,8 @@ import (
 // DebugCommand compiles and runs targetFile with debug tracing enabled
 // (Phase 112). Every function enter/leave records a deterministic
 // karkain:<file>:enter/leave <func> trace line on stderr while the program's
-// normal stdout passes through exactly as `karkain run` would. The trace is
-// opt-in — `karkain run`/`karkain build` never instrument the program. The
+// normal stdout passes through exactly as `kark run` would. The trace is
+// opt-in — `kark run`/`kark build` never instrument the program. The
 // self-hosted kcc engine is not yet trace-aware (deferred, explicit boundary
 // with no silent fallback); only the Go engine supports tracing.
 func DebugCommand(targetFile, engine string, verbose bool) CommandResult {

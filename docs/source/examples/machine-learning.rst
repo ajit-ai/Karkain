@@ -41,7 +41,7 @@ Run:
 
 .. code-block:: console
 
-   $ karkain run examples/10-machine-learning/01_linear_regression.kark
+   $ kark run examples/10-machine-learning/01_linear_regression.kark
 
 .. seealso::
 

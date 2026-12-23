@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// FormatCommand implements `karkain fmt`: a deterministic, token-level
+// FormatCommand implements `kark fmt`: a deterministic, token-level
 // canonical formatter. With checkOnly=false it rewrites the file in place;
 // with checkOnly=true it only reports whether the file is already canonical
 // (for CI). It returns ExitSuccess when the file is (or becomes) canonical,

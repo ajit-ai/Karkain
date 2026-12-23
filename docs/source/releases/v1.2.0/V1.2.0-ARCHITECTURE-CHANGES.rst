@@ -13,7 +13,7 @@ What "Off C, Off Go" means — and what it does not
 In v1.2.0 the phrase is scoped to **compiling a user program to a C-free
 native target**:
 
-* **Off C** — ``karkain build --target native-x86_64-<os>`` does not invoke
+* **Off C** — ``kark build --target native-x86_64-<os>`` does not invoke
   ``gcc``, ``clang`` or ``cl``. The self-hosted compiler emits machine code
   and the container itself.
 * **Off Go** — the Go backend is not reached for those targets; the image is
@@ -72,7 +72,7 @@ Frontend and intermediate representation
 
 The Go front end, the self-hosted parser/checker and the KIR v1 text
 representation are carried forward. KIR is emitted and structurally verified
-(``native kir --verify``, ``karkain kir --verify``), but it is **not** the
+(``native kir --verify``, ``kark kir --verify``), but it is **not** the
 backend's input: the native driver consumes the parsed AST directly. This is a
 documented boundary, not a defect, and is recorded in
 ``docs/inventory/compiler-dependencies.json``.
@@ -185,7 +185,7 @@ Build-driver behaviour
 The CLI requires kcc provenance in the compiler's output before decoding and
 writing any native image. This closes the silent-fallback defect and makes
 "an image exists without kcc provenance" impossible. The stdout-rendering
-parity fix for ``karkain run`` is a corrective change against this baseline.
+parity fix for ``kark run`` is a corrective change against this baseline.
 
 Remaining host-toolchain dependencies
 ======================================

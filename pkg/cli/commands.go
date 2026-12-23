@@ -66,7 +66,7 @@ func RunCommand(targetFile string, cfg codegen.Config, verbose bool) CommandResu
 		return CommandResult{ExitCode: ExitCompile, Message: msg}
 	}
 
-	// Phase 117: same semantic gate as `karkain check` — an undefined
+	// Phase 117: same semantic gate as `kark check` — an undefined
 	// identifier or unknown @target must surface as a clean K00x diagnostic
 	// with ExitCompile (3), not as codegen/gcc noise with an unrelated code.
 	if errDiags := runSemanticPreflight(targetFile, sourceText, srcMap, prog); len(errDiags) > 0 {
@@ -155,7 +155,7 @@ func BuildCommand(targetFile string, outputPath string, cfg codegen.Config, verb
 		return CommandResult{ExitCode: ExitCompile, Message: msg}
 	}
 
-	// Phase 117: same semantic gate as `karkain check` (see RunCommand).
+	// Phase 117: same semantic gate as `kark check` (see RunCommand).
 	if errDiags := runSemanticPreflight(targetFile, sourceText, srcMap, prog); len(errDiags) > 0 {
 		renderDiagnostics(sourceText, errDiags)
 		return CommandResult{ExitCode: ExitCompile, Message: checkStageMessage(checkStageFor(errDiags), len(errDiags))}
@@ -178,7 +178,7 @@ func BuildCommand(targetFile string, outputPath string, cfg codegen.Config, verb
 	cfg.RunAfter = false
 	cfg.CompileOnly = true
 	cfg.Verbose = verbose
-	// Phase 111: a plain `karkain build` transpiles to C for the legacy
+	// Phase 111: a plain `kark build` transpiles to C for the legacy
 	// aliases (native/c23), but a concrete triple target must produce a real
 	// executable for the requested architecture/OS — otherwise cross-builds
 	// could never be binary-validated.

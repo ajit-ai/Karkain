@@ -1,7 +1,7 @@
 {
   "name": "karkain",
   "displayName": "Karkain Language Support",
-  "description": "Language support for the Karkain programming language: syntax highlighting, format-on-save, and compile/run/check wiring for the karkain toolchain",
+  "description": "Language support for the Karkain programming language: syntax highlighting, format-on-save, and compile/run/check wiring for the kark toolchain",
   "version": "0.2.0",
   "publisher": "karkain",
   "license": "MIT",
@@ -81,7 +81,7 @@
         "karkain.compilerPath": {
           "type": "string",
           "default": "karkain",
-          "description": "Path to the karkain executable (or a name found on PATH)."
+          "description": "Path to the kark executable (or a name found on PATH)."
         },
         "karkain.debuggerPath": {
           "type": "string",
@@ -91,7 +91,7 @@
         "karkain.formatOnSave": {
           "type": "boolean",
           "default": false,
-          "description": "Format .kark documents on save using `karkain fmt`."
+          "description": "Format .kark documents on save using `kark fmt`."
         }
       }
     }

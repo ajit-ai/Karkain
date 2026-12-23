@@ -1,4 +1,4 @@
-// v1.2.27: `karkain coverage <file.kark>` reports FUNCTION coverage from the
+// v1.2.27: `kark coverage <file.kark>` reports FUNCTION coverage from the
 // opt-in generated-C instrumentation. The runtime counts executions of each
 // Karkain function via the same name string used by karkain_frame_enter and
 // dumps name<TAB>count lines at exit. This is deliberately function coverage,

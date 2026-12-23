@@ -15,7 +15,7 @@ import (
 
 // Live-debugger walk, Phase 140.
 //
-// `karkain dbg <file.kark>` builds the program with debug symbols (the Go
+// `kark dbg <file.kark>` builds the program with debug symbols (the Go
 // engine's `-g` path — the self-hosted kcc engine is not yet trace-aware,
 // the same explicit boundary as Phase 112 tracing) and walks it under gdb
 // in batch mode: a breakpoint regex over the deterministic `karkain_user_*`
@@ -66,7 +66,7 @@ func findGDB() string {
 	return ""
 }
 
-// DbgCommand implements `karkain dbg <file.kark>`.
+// DbgCommand implements `kark dbg <file.kark>`.
 func DbgCommand(targetFile string, verbose bool) CommandResult {
 	if err := ValidateKarFile(targetFile); err != nil {
 		return CommandResult{ExitCode: ExitUsage, Message: err.Error()}

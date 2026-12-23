@@ -2,7 +2,7 @@
 Target
 ======
 
-``karkain target`` reports the host platform and the closed set of
+``kark target`` reports the host platform and the closed set of
 targets the toolchain can genuinely produce output for, using Karkain's
 own target model (:doc:`/targets/target-triples`).
 
@@ -11,7 +11,7 @@ Usage
 
 .. code-block:: console
 
-    $ karkain target
+    $ kark target
     Host: x86_64-windows
     Supported targets:
       native         (host default; x86_64-windows)
@@ -46,7 +46,7 @@ Phase 124 adds the accelerator-target catalog below the ``Default:`` line:
       simd                 implemented   CPU executor with lane-vector arithmetic (Phase 106 @simd_* surface)
       wasm32-wasi          experimental  WebAssembly/WASI executor (Phase 108 Karkain-owned wasm backend)
 
-``karkain target <name>`` prints the capability view of one compute target
+``kark target <name>`` prints the capability view of one compute target
 (capabilities, accepted KIR v1 classes, native tensor operations); unknown
 names are a usage error. The exact semantics and the KIR lowering boundary
 are documented in :doc:`/targets/compute-targets`.
@@ -54,7 +54,7 @@ are documented in :doc:`/targets/compute-targets`.
 Cross-compilation
 =================
 
-``karkain build --target <triple>`` cross-compiles for a foreign target.
+``kark build --target <triple>`` cross-compiles for a foreign target.
 The same-machine targets are compiled with the historical host probe
 (byte-identical flags); foreign targets are compiled with triple-prefixed
 GNU cross-gcc → clang ``--target``. See
@@ -64,15 +64,15 @@ deterministic toolchain failure behavior.
 Cross-run
 =========
 
-``karkain run --target <foreign>`` is **refused** with an explicit
+``kark run --target <foreign>`` is **refused** with an explicit
 hint — cross-run needs an emulator or remote target, so the CLI requires
 a build-only flow:
 
 .. code-block:: console
 
-    $ karkain run hello.kark --target x86_64-linux
+    $ kark run hello.kark --target x86_64-linux
     Error: cannot run a x86_64-linux binary on the host (x86_64-windows):
-    cross-run requires an emulator or a remote target; use `karkain build
+    cross-run requires an emulator or a remote target; use `kark build
     --target x86_64-linux -o <path>` to build only
 
 Target aliases vs triples
