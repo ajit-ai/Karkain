@@ -1237,8 +1237,8 @@ source presence completion.
      - VERIFIED
      - ``TestPhaseV1245C_CoreAndMathWitnesses``
    * - ``std.filesystem``
-     - PARTIAL
-     - gated with ``std.env``; alone it fails on ``env_get_or``
+     - VERIFIED
+     - importable alone (``std.path`` transitive); shell-free C23 ``osctl_fs_*`` / ``osctl_cwd`` / ``osctl_temp_dir``; ``TestPhaseV130_PortableFilesystemBothEngines`` (Go + kcc C23)
    * - ``std.time`` / ``std.random``
      - VERIFIED
      - portable C23 ``osctl_time_*`` / ``osctl_rand_*`` builtins; ``TestPhaseV130_PortableTimeBothEngines`` and ``TestPhaseV130_PortableRandomBothEngines`` (Go + kcc C23)
