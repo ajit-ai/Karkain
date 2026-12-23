@@ -1232,7 +1232,7 @@ source presence completion.
      - Gate / reason
    * - ``std.env`` / ``std.process`` / ``std.config``
      - VERIFIED
-     - ``TestPhaseV1234_`` / ``TestPhaseV1234S_`` / ``TestPhaseP0_`` / ``TestPhaseV130_PortableProcessBothEngines`` / ``TestPhaseV130_ProcExitExitsProcessBothEngines`` (``proc_run``/``proc_run_bg`` remain shell-dispatch helpers by design)
+     - ``TestPhaseV1234_`` / ``TestPhaseV1234S_`` / ``TestPhaseP0_`` / ``TestPhaseV130_PortableProcessBothEngines`` / ``TestPhaseV130_ProcExitExitsProcessBothEngines`` / ``TestPhaseV130_LogAndConfigBothEngines`` (``proc_run``/``proc_run_bg`` remain shell-dispatch helpers by design)
    * - ``std.core`` / ``std.math``
      - VERIFIED
      - ``TestPhaseV1245C_CoreAndMathWitnesses``
@@ -1246,8 +1246,8 @@ source presence completion.
      - VERIFIED
      - portable C23 ``osctl_*`` backing (no shell); ``TestPhaseV130_PortableSystemBothEngines`` (Go + kcc C23)
    * - ``std.log``
-     - UNVERIFIED
-     - deterministic surfaces gated; ``log_with_time`` depends on ``std.time``
+     - VERIFIED
+     - full surface (incl. ``log_with_time`` via portable ``std.time``); ``TestPhaseV130_LogAndConfigBothEngines`` (Go + kcc C23)
    * - ``std.gpu`` / ``std.async``
      - SOURCE ONLY
      - not importable on either engine; no runtime backing
