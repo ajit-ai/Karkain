@@ -2414,8 +2414,8 @@ func pkgNew(cwd, name) {
     print("")
     print("Next steps:")
     print("  cd " + name)
-    print("  karkain add <dependency>")
-    print("  karkain run")
+    print("  kark add <dependency>")
+    print("  kark run")
 }
 
 // pkgList is the kcc-owned `karkain pkg list`: the same text the Go path

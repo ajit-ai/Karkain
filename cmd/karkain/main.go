@@ -262,7 +262,7 @@ func handlePackageCommand(args []string) int {
 	// --- NEW PROJECT (distinct from init: requires a name, creates a dir) ---
 	case "new":
 		if len(rest) < 1 || strings.HasPrefix(rest[0], "-") {
-			fmt.Fprintln(os.Stderr, "Error: project name required\n  Usage: karkain new <name>")
+			fmt.Fprintln(os.Stderr, "Error: project name required\n  Usage: kark new <name>")
 			return cli.ExitUsage
 		}
 		name := rest[0]
@@ -292,7 +292,7 @@ func handlePackageCommand(args []string) int {
 		for _, f := range result.Created {
 			fmt.Printf("  %s\n", f)
 		}
-		fmt.Printf("\nNext steps:\n  cd %s\n  karkain add <dependency>\n  karkain run\n", name)
+		fmt.Printf("\nNext steps:\n  cd %s\n  kark add <dependency>\n  kark run\n", name)
 
 	// --- ADD DEPENDENCY ---
 	case "add":

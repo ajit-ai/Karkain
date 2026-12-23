@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -69,19 +70,40 @@ func v130NewFiles(t *testing.T, root string) map[string]string {
 
 func TestPhaseV130_PkgNewBothEngines(t *testing.T) {
 	cliBin, kccBin := a1Prepare(t)
+	// S1 establishes the canonical `kark` command as a byte-identical copy of
+	// the shared cmd/karkain implementation; exercise that canonical name.
+	karkBin := filepath.Join(t.TempDir(), "kark")
+	if runtime.GOOS == "windows" {
+		karkBin += ".exe"
+	}
+	data, err := os.ReadFile(cliBin)
+	if err != nil {
+		t.Fatalf("read cli binary: %v", err)
+	}
+	if err := os.WriteFile(karkBin, data, 0o755); err != nil {
+		t.Fatalf("write kark alias: %v", err)
+	}
+
 	out := map[string]string{}
 	files := map[string]map[string]string{}
 	for _, engine := range []string{"go", "kcc"} {
 		cwd := t.TempDir()
-		text, code := v130NewRun(t, cliBin, kccBin, cwd, engine)
+		text, code := v130NewRun(t, karkBin, kccBin, cwd, engine)
 		if code != 0 {
-			t.Fatalf("%s: new exited %d:\n%s", engine, code, text)
+			t.Fatalf("%s: kark new exited %d:\n%s", engine, code, text)
 		}
 		out[engine] = strings.ReplaceAll(text, cwd, "<CWD>")
 		files[engine] = v130NewFiles(t, filepath.Join(cwd, "demo"))
 	}
 	if out["go"] != out["kcc"] {
 		t.Errorf("stdout differs:\nGO:\n%s\nKCC:\n%s", out["go"], out["kcc"])
+	}
+	// The canonical user-facing command name must be `kark`, not `karkain`.
+	if !strings.Contains(out["go"], "  kark add <dependency>\n  kark run\n") {
+		t.Errorf("canonical Next steps missing 'kark':\n%s", out["go"])
+	}
+	if strings.Contains(out["go"], "karkain ") {
+		t.Errorf("user-facing output still names legacy alias 'karkain':\n%s", out["go"])
 	}
 	if len(files["go"]) != 4 || len(files["kcc"]) != 4 {
 		t.Fatalf("expected 4 scaffold files, got go=%d kcc=%d", len(files["go"]), len(files["kcc"]))
@@ -95,23 +117,43 @@ func TestPhaseV130_PkgNewBothEngines(t *testing.T) {
 
 func TestPhaseV130_PkgNewDuplicateAndOwnership(t *testing.T) {
 	cliBin, kccBin := a1Prepare(t)
+	karkBin := filepath.Join(t.TempDir(), "kark")
+	if runtime.GOOS == "windows" {
+		karkBin += ".exe"
+	}
+	data, err := os.ReadFile(cliBin)
+	if err != nil {
+		t.Fatalf("read cli binary: %v", err)
+	}
+	if err := os.WriteFile(karkBin, data, 0o755); err != nil {
+		t.Fatalf("write kark alias: %v", err)
+	}
 
 	// Duplicate name is refused by both engines with the same message.
 	for _, engine := range []string{"go", "kcc"} {
 		cwd := t.TempDir()
-		if _, code := v130NewRun(t, cliBin, kccBin, cwd, engine); code != 0 {
+		if _, code := v130NewRun(t, karkBin, kccBin, cwd, engine); code != 0 {
 			t.Fatalf("%s: first new exited %d", engine, code)
 		}
-		text, code := v130NewRun(t, cliBin, kccBin, cwd, engine)
+		text, code := v130NewRun(t, karkBin, kccBin, cwd, engine)
 		if code == 0 || !strings.Contains(text, "already exists") {
 			t.Errorf("%s: duplicate new gave exit %d and %q, want failure naming 'already exists'", engine, code, text)
 		}
 	}
 
+	// Usage error names the canonical `kark` command.
+	cwd := t.TempDir()
+	usageCmd := exec.Command(karkBin, "new")
+	usageCmd.Dir = cwd
+	usageOut, err := usageCmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(usageOut), "Usage: kark new <name>") {
+		t.Errorf("usage error did not name canonical 'kark': exit err %v, output %q", err, usageOut)
+	}
+
 	// Ownership proof: kcc engine with a missing kcc binary must fail and
 	// print no scaffold (a silent Go fallback would succeed).
-	cwd := t.TempDir()
-	text, code := v130NewRun(t, cliBin, filepath.Join(cwd, "no-such-kcc.exe"), cwd, "kcc")
+	cwd = t.TempDir()
+	text, code := v130NewRun(t, karkBin, filepath.Join(cwd, "no-such-kcc.exe"), cwd, "kcc")
 	if code == 0 || strings.Contains(text, "Created new project") {
 		t.Errorf("kcc new silently fell back when kcc is missing: exit %d, output %q", code, text)
 	}
