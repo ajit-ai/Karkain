@@ -1,10 +1,9 @@
 // Karkain Standard Library - Random Module
 //
-// The shell-backed functions below are host-dependent (and therefore not
-// usable in a deterministic both-engine gate). The language has no module-level
-// mutable state, so `random_seed(s)` cannot persist a generator state. The
-// PURE seeded helper below gives reproducible values without global state;
-// this is the deterministic surface v1.2.49 gates.
+// v1.3.0 GA Condition 1: random_int_range and random_float_01 now use portable
+// C23 osctl_rand_* builtins (rand() seeded once from the wall clock), so the
+// module works on both engines and every host with no powershell dependency.
+// This is a non-cryptographic PRNG; do not use it for security-sensitive keys.
 
 int random_seeded(int seed, int n) {
     if (n <= 0) { return 0 }
@@ -13,9 +12,9 @@ int random_seeded(int seed, int n) {
     return x % n
 }
 
+// Inclusive range [min, max].
 int random_int_range(int min, int max) {
-    string r = system("powershell -c Get-Random -Minimum " + str(min) + " -Maximum " + str(max + 1))
-    return int(r)
+    return osctl_rand_int(min, max)
 }
 
 int random_int_n(int n) {
@@ -23,8 +22,7 @@ int random_int_n(int n) {
 }
 
 float random_float_01() {
-    string r = system("powershell -c (Get-Random -Minimum 0 -Maximum 1000000) / 1000000.0")
-    return float(r)
+    return osctl_rand_float()
 }
 
 bool random_bool() {
@@ -38,10 +36,13 @@ string random_choice(string[] items) {
     return items[idx]
 }
 
+// Preserved historical behaviour: returns items unchanged.
 string[] random_shuffle(string[] items) {
     return items
 }
 
+// Kept for source compatibility. The C PRNG is seeded once from the wall
+// clock on first use; there is no module-level mutable seed state.
 void random_seed(int s) {
-    system("powershell -c $null")
+    return
 }

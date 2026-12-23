@@ -50,6 +50,12 @@ func isCheckerBuiltin(name) {
     if (name == "osctl_fs_stat_mtime" || name == "osctl_fs_mkdir" || name == "osctl_fs_remove") { return 1 }
     if (name == "osctl_proc_spawn" || name == "osctl_proc_kill" || name == "osctl_proc_wait") { return 1 }
     if (name == "osctl_sig_ignore" || name == "osctl_sig_default" || name == "osctl_sig_raise") { return 1 }
+    // v1.3.0 GA Condition 1: portable wall-clock and PRNG builtins.
+    if (name == "osctl_time_now" || name == "osctl_time_now_ms" || name == "osctl_rand_float") { return 1 }
+    if (name == "osctl_time_format" || name == "osctl_time_sleep" || name == "osctl_rand_int") { return 1 }
+    // Portable std.system replacements.
+    if (name == "osctl_fs_is_file" || name == "osctl_platform" || name == "osctl_cwd" || name == "osctl_temp_dir" || name == "osctl_exit" || name == "osctl_which") { return 1 }
+    if (name == "osctl_fs_rename" || name == "osctl_fs_copy") { return 1 }
     if (name == "removeFile") { return 1 }
     if (name == "readFile") { return 1 }
     if (name == "writeFile") { return 1 }
@@ -200,6 +206,13 @@ func checkerBuiltinArity(name) {
     if (name == "osctl_fs_stat_size" || name == "osctl_fs_stat_mtime" || name == "osctl_fs_mkdir" || name == "osctl_fs_remove") { return 1 }
     if (name == "osctl_proc_spawn" || name == "osctl_proc_kill" || name == "osctl_proc_wait") { return 1 }
     if (name == "osctl_sig_ignore" || name == "osctl_sig_default" || name == "osctl_sig_raise") { return 1 }
+    // v1.3.0 GA Condition 1 arities.
+    if (name == "osctl_time_now" || name == "osctl_time_now_ms" || name == "osctl_rand_float") { return 0 }
+    if (name == "osctl_time_sleep") { return 1 }
+    if (name == "osctl_time_format" || name == "osctl_rand_int") { return 2 }
+    if (name == "osctl_platform" || name == "osctl_cwd" || name == "osctl_temp_dir") { return 0 }
+    if (name == "osctl_fs_is_file" || name == "osctl_exit" || name == "osctl_which") { return 1 }
+    if (name == "osctl_fs_rename" || name == "osctl_fs_copy") { return 2 }
     if (name == "removeFile") { return 1 }
     if (name == "readFile") { return 1 }
     if (name == "writeFile") { return 2 }

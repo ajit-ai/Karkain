@@ -369,3 +369,223 @@ Value karkain_sig_raise(Value sig) {
     }
     return make_int(0);
 }
+
+/* ---- Wall-clock time and PRNG ------------------------------------------- */
+
+static long long karkain_osctl_unix_ms(void) {
+#ifdef _WIN32
+    FILETIME ft;
+    GetSystemTimeAsFileTime(&ft);
+    ULARGE_INTEGER uli;
+    uli.LowPart = ft.dwLowDateTime;
+    uli.HighPart = ft.dwHighDateTime;
+    /* 100ns intervals since 1601-01-01 -> Unix epoch ms */
+    return (long long)((uli.QuadPart - 116444736000000000ULL) / 10000ULL);
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    return (long long)ts.tv_sec * 1000LL + (long long)(ts.tv_nsec / 1000000L);
+#endif
+}
+
+Value karkain_time_now(void) {
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%lld", karkain_osctl_unix_ms() / 1000LL);
+    return make_string(buf);
+}
+
+Value karkain_time_now_ms(void) {
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%lld", karkain_osctl_unix_ms());
+    return make_string(buf);
+}
+
+Value karkain_time_format(Value epoch, Value fmt) {
+    const char *spec = fmt.strVal ? fmt.strVal : "%Y-%m-%d";
+    long long secs = (epoch.type == TYPE_STRING && epoch.strVal) ? atoll(epoch.strVal)
+                   : ((epoch.type == TYPE_INT || epoch.type == TYPE_BOOL) ? epoch.intVal
+                      : karkain_osctl_unix_ms() / 1000LL);
+    time_t t = (time_t)secs;
+    struct tm tmv;
+#ifdef _WIN32
+    /* Win32 CRT (MSVC and MinGW-w64) both use localtime_s(dst, src). */
+    if (localtime_s(&tmv, &t) != 0) { karkain_osctl_err("time_format: localtime failed"); return make_string(""); }
+#else
+    if (!localtime_r(&t, &tmv)) { karkain_osctl_err("time_format: localtime failed"); return make_string(""); }
+#endif
+    char buf[512];
+    if (strftime(buf, sizeof(buf), spec, &tmv) == 0) { karkain_osctl_err("time_format: format failed"); return make_string(""); }
+    return make_string(buf);
+}
+
+Value karkain_time_sleep(Value seconds) {
+    long long s = (seconds.type == TYPE_STRING && seconds.strVal) ? atoll(seconds.strVal)
+                : ((seconds.type == TYPE_INT || seconds.type == TYPE_BOOL) ? seconds.intVal : 0);
+    if (s < 0) { s = 0; }
+#ifdef _WIN32
+    if (s > 4294967LL) { s = 4294967LL; }
+    Sleep((DWORD)(s * 1000LL));
+#else
+    sleep((unsigned int)s);
+#endif
+    return make_int(0);
+}
+
+static void karkain_osctl_seed_rand(void) {
+    static int seeded = 0;
+    if (!seeded) { srand((unsigned int)(karkain_osctl_unix_ms() & 0xFFFFFFFFULL)); seeded = 1; }
+}
+
+Value karkain_rand_int(Value lo, Value hi) {
+    karkain_osctl_seed_rand();
+    long long a = (lo.type == TYPE_STRING && lo.strVal) ? atoll(lo.strVal)
+                : ((lo.type == TYPE_INT || lo.type == TYPE_BOOL) ? lo.intVal : 0);
+    long long b = (hi.type == TYPE_STRING && hi.strVal) ? atoll(hi.strVal)
+                : ((hi.type == TYPE_INT || hi.type == TYPE_BOOL) ? hi.intVal : 0);
+    if (b <= a) { return make_int(a); }
+    unsigned long long span = (unsigned long long)(b - a) + 1ULL;
+    return make_int(a + (long long)(((unsigned long long)rand() * span) / ((unsigned long long)RAND_MAX + 1ULL)));
+}
+
+Value karkain_rand_float(void) {
+    karkain_osctl_seed_rand();
+    return make_float((double)rand() / ((double)RAND_MAX + 1.0));
+}
+
+/* ---- Portable std.system replacements ----------------------------------- */
+
+Value karkain_fs_is_file(Value path) {
+    _karkain_osctl_error[0] = '\0';
+    const char *p = path.strVal ? path.strVal : "";
+#ifdef _WIN32
+    DWORD attr = GetFileAttributesA(p);
+    if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY)) { return make_int(0); }
+    return make_int(1);
+#else
+    struct stat st;
+    if (stat(p, &st) != 0) { return make_int(0); }
+    return make_int(S_ISREG(st.st_mode) ? 1 : 0);
+#endif
+}
+
+Value karkain_platform(void) {
+#ifdef _WIN32
+    return make_string("Windows");
+#elif defined(__APPLE__)
+    return make_string("macOS");
+#else
+    return make_string("Linux");
+#endif
+}
+
+Value karkain_cwd(void) {
+    char buf[4096];
+#ifdef _WIN32
+    if (!_getcwd(buf, (int)sizeof(buf))) { karkain_osctl_err("cwd failed"); return make_string(""); }
+#else
+    if (!getcwd(buf, sizeof(buf))) { karkain_osctl_err("cwd failed"); return make_string(""); }
+#endif
+    return make_string(buf);
+}
+
+Value karkain_temp_dir(void) {
+    char buf[4096];
+#ifdef _WIN32
+    DWORD n = GetTempPathA((DWORD)sizeof(buf), buf);
+    if (n == 0 || n >= sizeof(buf)) { karkain_osctl_err("temp_dir failed"); return make_string(""); }
+#else
+    const char *t = getenv("TMPDIR");
+    if (t && t[0]) {
+        snprintf(buf, sizeof(buf), "%s", t);
+    } else {
+        snprintf(buf, sizeof(buf), "/tmp");
+    }
+#endif
+    return make_string(buf);
+}
+
+Value karkain_fs_rename(Value oldPath, Value newPath) {
+    _karkain_osctl_error[0] = '\0';
+    const char *a = oldPath.strVal ? oldPath.strVal : "";
+    const char *b = newPath.strVal ? newPath.strVal : "";
+#ifdef _WIN32
+    /* MoveFileExA with REPLACE_EXISTING mirrors PowerShell Move-Item -Force. */
+    if (!MoveFileExA(a, b, MOVEFILE_REPLACE_EXISTING)) { karkain_osctl_err("rename failed"); return make_int(-1); }
+#else
+    if (rename(a, b) != 0) { karkain_osctl_err("rename failed"); return make_int(-1); }
+#endif
+    return make_int(0);
+}
+
+Value karkain_fs_copy(Value src, Value dst) {
+    _karkain_osctl_error[0] = '\0';
+    const char *a = src.strVal ? src.strVal : "";
+    const char *b = dst.strVal ? dst.strVal : "";
+    FILE *in = fopen(a, "rb");
+    if (!in) { karkain_osctl_err("copy_file: source not found"); return make_int(-1); }
+    FILE *out = fopen(b, "wb");
+    if (!out) { fclose(in); karkain_osctl_err("copy_file: destination cannot be opened"); return make_int(-1); }
+    char buf[8192];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), in)) > 0) {
+        if (fwrite(buf, 1, n, out) != n) {
+            fclose(in); fclose(out);
+            karkain_osctl_err("copy_file: write failed"); return make_int(-1);
+        }
+    }
+    int bad = ferror(in);
+    fclose(in);
+    if (fclose(out) != 0 || bad) { karkain_osctl_err("copy_file: I/O error"); return make_int(-1); }
+    return make_int(0);
+}
+
+Value karkain_exit(Value code) {
+    long long c = (code.type == TYPE_STRING && code.strVal) ? atoll(code.strVal)
+                : ((code.type == TYPE_INT || code.type == TYPE_BOOL) ? code.intVal : 0);
+    exit((int)c);
+    return make_int(0); /* unreachable */
+}
+
+Value karkain_which(Value cmd) {
+    _karkain_osctl_error[0] = '\0';
+    const char *name = cmd.strVal ? cmd.strVal : "";
+    if (!name[0]) { return make_string(""); }
+    const char *path = getenv("PATH");
+    if (!path || !path[0]) { return make_string(""); }
+#ifdef _WIN32
+    const char sep = ';';
+#else
+    const char sep = ':';
+#endif
+    char buf[4096];
+    const char *p = path;
+    while (*p) {
+        const char *end = strchr(p, sep);
+        size_t n = end ? (size_t)(end - p) : strlen(p);
+        if (n > 0 && n < sizeof(buf) - 64) {
+            memcpy(buf, p, n);
+            buf[n] = '\0';
+            size_t blen = n;
+            if (buf[blen - 1] != '/' && buf[blen - 1] != '\\') { buf[blen++] = '/'; }
+            snprintf(buf + blen, sizeof(buf) - blen, "%s", name);
+#ifdef _WIN32
+            DWORD attr = GetFileAttributesA(buf);
+            if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) { return make_string(buf); }
+            blen = strlen(buf);
+            if (blen + 4 < sizeof(buf)) {
+                snprintf(buf + blen, sizeof(buf) - blen, ".exe");
+                attr = GetFileAttributesA(buf);
+                if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) { return make_string(buf); }
+            }
+#else
+            if (access(buf, X_OK) == 0) {
+                struct stat st;
+                if (stat(buf, &st) == 0 && S_ISREG(st.st_mode)) { return make_string(buf); }
+            }
+#endif
+        }
+        if (!end) { break; }
+        p = end + 1;
+    }
+    return make_string("");
+}

@@ -1,15 +1,12 @@
-// Karkain Standard Library - Filesystem Module (v1.2.34)
+// Karkain Standard Library - Filesystem Module (v1.2.34; portable v1.3.0)
 //
-// Real filesystem operations via portable C23 builtins (fs_exists/is_dir/
-// stat_size/stat_mtime/mkdir/remove). Works on Windows (Win32 API) and
-// POSIX (stat/mkdir/unlink). fs_copy/fs_move remain system()-backed.
+// Real filesystem operations via portable C23 osctl_* builtins (Win32 API and
+// POSIX stat/mkdir/unlink/GetFileAttributesA/MoveFileExA/fopen). Pure path
+// components delegate to std.path. No shell/PowerShell dependency; all
+// functions work identically on both engines on Windows, Linux and macOS.
 // All builtins refuse on native and WASM targets (K145).
 
-// fs_temp_dir delegates to env_get_or, so the module must import std.env
-// itself. Without this, importing std.filesystem ALONE failed on BOTH engines
-// with an undefined `env_get_or` -- a module is not importable if a reader has
-// to import its dependencies by hand.
-import std.env
+import std.path
 
 // fs_read_file: read a file's contents as a string (uses built-in readFile)
 string fs_read_file(string path) {
@@ -34,9 +31,7 @@ int fs_is_dir(string path) {
 
 // fs_is_file: returns 1 if path exists and is a regular file
 int fs_is_file(string path) {
-    if (osctl_fs_exists(path) != 1) { return 0 }
-    if (osctl_fs_is_dir(path) == 1) { return 0 }
-    return 1
+    return osctl_fs_is_file(path)
 }
 
 // fs_stat_size: returns file size in bytes, or -1 on error
@@ -59,42 +54,37 @@ int fs_remove(string path) {
     return osctl_fs_remove(path)
 }
 
-// fs_copy: copy a file (shell-backed; not in native/WASM scope)
+// fs_copy: copy a file via portable binary I/O; returns 0 on success, -1 on error
 int fs_copy(string src, string dst) {
-    system("cp " + src + " " + dst)
-    return 0
+    return osctl_fs_copy(src, dst)
 }
 
-// fs_move: move/rename a file (shell-backed)
+// fs_move: move/rename a file; returns 0 on success, -1 on error
 int fs_move(string src, string dst) {
-    system("mv " + src + " " + dst)
-    return 0
+    return osctl_fs_rename(src, dst)
 }
 
-// fs_cwd: current working directory (shell-backed)
+// fs_cwd: current working directory
 string fs_cwd() {
-    return system("pwd")
+    return osctl_cwd()
 }
 
-// fs_temp_dir: returns the system temp directory (delegates to std.env)
+// fs_temp_dir: returns the system temp directory
 string fs_temp_dir() {
-    string t = env_get_or("TEMP", "")
-    if (len(t) == 0) { t = env_get_or("TMP", "") }
-    if (len(t) == 0) { t = env_get_or("TMPDIR", "/tmp") }
-    return t
+    return osctl_temp_dir()
 }
 
-// fs_basename: file name component of a path (shell-backed)
+// fs_basename: file name component of a path (pure string logic in std.path)
 string fs_basename(string path) {
-    return system("basename " + path)
+    return path_basename(path)
 }
 
-// fs_dirname: directory component of a path (shell-backed)
+// fs_dirname: directory component of a path (pure string logic in std.path)
 string fs_dirname(string path) {
-    return system("dirname " + path)
+    return path_dirname(path)
 }
 
-// fs_extension: file extension (shell-backed)
+// fs_extension: file extension including the leading dot (or "")
 string fs_extension(string path) {
-    return system("echo " + path + " | sed 's/.*\\.//;t;s/.*//'")
+    return path_extension(path)
 }

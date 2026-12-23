@@ -490,6 +490,15 @@ jobs:
       - name: Run v1.2.49 OS stdlib gates
         run: go test ./pkg/cli/ -run 'TestPhaseV1249_' -count=1 -timeout 30m
 
+      - name: Run v1.3.0 portable OS stdlib gates
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_Portable' -count=1 -timeout 30m
+
+      - name: Run v1.3.0 portable filesystem stdlib gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_PortableFilesystem' -count=1 -timeout 20m
+
+      - name: Run v1.3.0 portable process stdlib gates
+        run: go test ./pkg/cli/ -run '^(TestPhaseV130_PortableProcess|TestPhaseV130_ProcExit)' -count=1 -timeout 20m
+
       # v1.2.50: executable atomic litmus programs.
       - name: Run v1.2.50 atomic litmus gate
         run: go test ./pkg/cli/ -run 'TestPhaseV1250_' -count=1 -timeout 30m
@@ -563,6 +572,21 @@ jobs:
           OUT=$(go run ./cmd/karkain run examples/native_arith/main.kark --engine kcc --target "$TARGET" 2>&1 || true)
           EXPECTED=$(printf '3\n2\n-2\n1\n0\n1')
           if [ "$OUT" != "$EXPECTED" ]; then echo "unexpected native stdout: $OUT"; exit 1; fi
+
+      # KP-0 Group C: native file write (writeFile / os_file_write). It writes a
+      # real file, reads it back, and covers the failure path and all three
+      # containers; only the host's image executes.
+      - name: Run KP-0 native filesystem-write gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseKP0_' -count=1 -timeout 30m
+
+      # NAT-DIV-RUNTIME: runtime-divisor `/` and `%` are lowered by kcc with
+      # guarded zero/overflow diagnostics. This runs on PULL REQUESTS as well
+      # as develop, so the gate is actually executed before merge rather than
+      # only after it.
+      - name: Run NAT-DIV-RUNTIME native checked division gate
+        if: needs.changes.outputs.native == 'true'
+        run: go test ./pkg/cli/ -run 'TestPhaseNATDivRuntime_' -count=1 -timeout 30m
 
       - name: Native clock execution/refusal check
         if: needs.changes.outputs.native == 'true'
@@ -923,6 +947,18 @@ jobs:
             exit 1
           fi
 
+      # KP-0 Group C: native file write (writeFile / os_file_write), the same
+      # gate as the PR job. It executes the host's image and validates the other
+      # two containers structurally.
+      - name: Run KP-0 native filesystem-write gate
+        run: go test ./pkg/cli/ -run 'TestPhaseKP0_' -count=1 -timeout 30m
+
+      # NAT-DIV-RUNTIME: checked `/` and `%` by a RUNTIME divisor on the kcc
+      # native targets. Executes host-native goldens, diffs against the C23
+      # backend, and asserts the zero-divisor and minimum-integer guards.
+      - name: Run NAT-DIV-RUNTIME native checked division gate
+        run: go test ./pkg/cli/ -run 'TestPhaseNATDivRuntime_' -count=1 -timeout 30m
+
       # Phase 122 moved to its OWN job (`kcc-whole-tree`). It is NOT skipped and NOT
       # weakened -- it still runs every subtest, including the whole-tree kcc
       # self-check. See that job for why it was moved.
@@ -1175,6 +1211,15 @@ jobs:
       # v1.2.49: both-engine OS stdlib deterministic-surface gates.
       - name: Run v1.2.49 OS stdlib gates
         run: go test ./pkg/cli/ -run 'TestPhaseV1249_' -count=1 -timeout 30m
+
+      - name: Run v1.3.0 portable OS stdlib gates
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_Portable' -count=1 -timeout 30m
+
+      - name: Run v1.3.0 portable filesystem stdlib gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_PortableFilesystem' -count=1 -timeout 20m
+
+      - name: Run v1.3.0 portable process stdlib gates
+        run: go test ./pkg/cli/ -run '^(TestPhaseV130_PortableProcess|TestPhaseV130_ProcExit)' -count=1 -timeout 20m
 
       # v1.2.50: executable atomic litmus programs.
       - name: Run v1.2.50 atomic litmus gate
@@ -2083,6 +2128,9 @@ jobs:
       # that directly, so it never saw what a user sees from the CLI.
       - name: Run kcc run stdout parity gate
         run: go test ./pkg/cli/ -run 'TestKCCRun_' -count=1 -timeout 30m
+
+      - name: Run kcc print-statement source-line gate
+        run: go test ./pkg/cli/ -run '^TestPhasePrintLine_' -count=1 -timeout 20m
 
       # P1 (docs/audit/KARKAIN-1.1.0-MATURITY-MATRIX.md §12): map key
       # equality on the self-hosted engine. kcc compared map keys with strcmp

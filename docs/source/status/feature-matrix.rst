@@ -248,6 +248,92 @@ node and the emitter substitutes 0 / len(s).
      - -
      - Refused by name (``chained string slicing is not lowered``)
 
+Native checked ``/`` and ``%`` (NAT-DIV-RUNTIME)
+================================================
+
+Integer division and remainder are lowered by the self-hosted native driver for
+both a literal divisor and a RUNTIME divisor. A runtime divisor is guarded: a
+zero divisor is a source-located runtime error (``integer division by zero`` /
+``integer modulo by zero``), never a hardware fault or a silent value. The
+minimum integer divided by ``-1`` is reported as ``integer division overflow``;
+the corresponding remainder is 0. The C23 route is undefined behaviour for the
+minimum-integer quotient and traps on x86, so the native route is the defined
+one -- the single deliberate deviation, documented rather than hidden.
+
+.. list-table:: Native division matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - ``/`` and ``%`` with a literal divisor
+     - Stable
+     - kcc native
+     - ``TestPhaseNATDivRuntime_LiteralDivisorRegression``
+   * - ``/`` and ``%`` with a runtime divisor
+     - Stable
+     - kcc native
+     - ``TestPhaseNATDivRuntime_ProgramsExecuteWithExactBytes``,
+       ``TestPhaseNATDivRuntime_MatchesTheCBackend``
+   * - Zero divisor
+     - Stable (runtime error)
+     - kcc native
+     - ``TestPhaseNATDivRuntime_ZeroDivisorIsARuntimeError``
+   * - Minimum integer ``/ -1`` (reported) and ``% -1`` (0)
+     - Stable
+     - kcc native
+     - ``TestPhaseNATDivRuntime_MinimumIntegerIsHandled``
+   * - Every native container validated
+     - Stable
+     - kcc native (ELF/PE/Mach-O); execution is host-only
+     - ``TestPhaseNATDivRuntime_EveryNativeTargetEmitsAValidImage``
+
+Native file write (KP-0)
+========================
+
+``writeFile(path, data)`` and the kcc-only ``os_file_write(path, data)`` are
+lowered by the self-hosted native driver on all three native targets. On
+POSIX the write is ``openat`` -> ``write`` -> ``close``; on Windows it is
+``CreateFileA`` -> ``WriteFile`` -> ``CloseHandle`` through the PE kernel32
+bootstrap, which now publishes five imports instead of three. Karkain strings
+carry a length and no terminator, so the path is copied into a NUL-terminated
+scratch buffer first -- a measured defect fix, not a refinement.
+
+.. list-table:: Native file-write matrix
+   :widths: 30 12 12 46
+   :header-rows: 1
+
+   * - Feature
+     - Status
+     - Engines
+     - Gate
+   * - ``writeFile(path, data)`` reports ``1`` and writes the exact bytes
+     - Stable
+     - kcc native (host execution)
+     - ``TestPhaseKP0_FileWriteExecutesAndTheFileIsExact``
+   * - ``os_file_write`` keeps its historical always-``0`` contract
+     - Stable
+     - kcc native
+     - ``TestPhaseKP0_FileWriteExecutesAndTheFileIsExact``
+   * - C-backend differential
+     - Stable
+     - kcc native + C
+     - ``TestPhaseKP0_FileWriteMatchesTheCBackend``
+   * - Missing parent directory reports ``0`` and writes nothing
+     - Stable
+     - kcc native
+     - ``TestPhaseKP0_FileWriteFailureIsReported``
+   * - ELF / PE / Mach-O images validated
+     - Stable
+     - kcc native
+     - ``TestPhaseKP0_EveryNativeTargetEmitsAValidImage``
+   * - Reading files, directory listing, args, env, process creation
+     - Not supported yet
+     - -
+     - Remaining KP-0 groups; still refused by name
+
 Persistent kcc artifact cache (v1.2.37)
 =======================================
 
@@ -1146,16 +1232,22 @@ source presence completion.
      - Gate / reason
    * - ``std.env`` / ``std.process`` / ``std.config``
      - VERIFIED
-     - ``TestPhaseV1234_`` / ``TestPhaseV1234S_`` / ``TestPhaseP0_``
+     - ``TestPhaseV1234_`` / ``TestPhaseV1234S_`` / ``TestPhaseP0_`` / ``TestPhaseV130_PortableProcessBothEngines`` / ``TestPhaseV130_ProcExitExitsProcessBothEngines`` (``proc_run``/``proc_run_bg`` remain shell-dispatch helpers by design)
    * - ``std.core`` / ``std.math``
      - VERIFIED
      - ``TestPhaseV1245C_CoreAndMathWitnesses``
    * - ``std.filesystem``
-     - PARTIAL
-     - gated with ``std.env``; alone it fails on ``env_get_or``
-   * - ``std.time`` / ``std.random`` / ``std.log`` / ``std.system``
+     - VERIFIED
+     - importable alone (``std.path`` transitive); shell-free C23 ``osctl_fs_*`` / ``osctl_cwd`` / ``osctl_temp_dir``; ``TestPhaseV130_PortableFilesystemBothEngines`` (Go + kcc C23)
+   * - ``std.time`` / ``std.random``
+     - VERIFIED
+     - portable C23 ``osctl_time_*`` / ``osctl_rand_*`` builtins; ``TestPhaseV130_PortableTimeBothEngines`` and ``TestPhaseV130_PortableRandomBothEngines`` (Go + kcc C23)
+   * - ``std.system``
+     - VERIFIED
+     - portable C23 ``osctl_*`` backing (no shell); ``TestPhaseV130_PortableSystemBothEngines`` (Go + kcc C23)
+   * - ``std.log``
      - UNVERIFIED
-     - nondeterministic, functional no-ops, or ungated surfaces
+     - deterministic surfaces gated; ``log_with_time`` depends on ``std.time``
    * - ``std.gpu`` / ``std.async``
      - SOURCE ONLY
      - not importable on either engine; no runtime backing
@@ -1365,15 +1457,15 @@ Native KAMA memory foundation (v1.2.x)
      - Stable (bounded)
      - kcc native
      - ``TestPhaseV1248_FullNoCStdlibV2``
-   * - ``std.time`` pure duration formatting
-     - Stable (bounded; shell-backed clock functions excluded)
+   * - ``std.time`` duration formatting + portable wall-clock/date APIs
+     - Stable (bounded; C23 ``osctl_time_*``, no shell dependency)
      - Go + kcc C23
-     - ``TestPhaseV1249_OSStdlibBothEngines``
-   * - ``std.random`` pure seeded values
-     - Stable (bounded; no persistent seed state)
+     - ``TestPhaseV1249_OSStdlibBothEngines``, ``TestPhaseV130_PortableTimeBothEngines``
+   * - ``std.random`` seeded values + portable PRNG
+     - Stable (bounded; non-cryptographic ``osctl_rand_*``, no persistent seed state)
      - Go + kcc C23
-     - ``TestPhaseV1249_SeededDeterminism``
+     - ``TestPhaseV1249_SeededDeterminism``, ``TestPhaseV130_PortableRandomBothEngines``
    * - ``std.log`` / ``std.system`` deterministic surfaces
-     - Stable (bounded; host-dependent APIs excluded)
+     - Stable (bounded; ``std.system`` now shell-free)
      - Go + kcc C23
-     - ``TestPhaseV1249_OSStdlibBothEngines``
+     - ``TestPhaseV1249_OSStdlibBothEngines``, ``TestPhaseV130_PortableSystemBothEngines``

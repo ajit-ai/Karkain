@@ -1,62 +1,60 @@
 // Karkain Standard Library - System Module
-// Host environment interaction: arguments, exit, environment, platform info
+//
+// Host environment interaction: arguments, exit, environment, platform info.
+// v1.3.0 GA Condition 8: all shell/PowerShell shell-outs were replaced with
+// portable C23 osctl_* builtins so every function works identically on both
+// engines and on Windows, Linux and macOS with no new link library.
 
 void exit(int code) {
-    system("exit " + str(code))
+    osctl_exit(code)
 }
 
 string[] get_args() {
-    string[] result = []
-    return result
+    return osctl_env_args()
 }
 
 string get_env(string name) {
-    return system("cmd /c echo %" + name + "%")
+    return osctl_env_get(name)
 }
 
 int set_env(string name, string value) {
-    system("set " + name + "=" + value)
-    return 0
+    return osctl_env_set(name, value)
 }
 
 string platform_name() {
-    return system("ver")
+    return osctl_platform()
 }
 
 string current_dir() {
-    return system("cd")
+    return osctl_cwd()
 }
 
 bool file_exists(string path) {
-    return system("powershell -c Test-Path " + path) == "True"
+    return osctl_fs_exists(path) == 1
 }
 
 bool is_file(string path) {
-    return system("powershell -c Test-Path " + path + " -PathType Leaf") == "True"
+    return osctl_fs_is_file(path) == 1
 }
 
 bool is_dir(string path) {
-    return system("powershell -c Test-Path " + path + " -PathType Container") == "True"
+    return osctl_fs_is_dir(path) == 1
 }
 
 int make_dir(string path) {
-    system("powershell -c New-Item -ItemType Directory -Force -Path " + path)
-    return 0
+    return osctl_fs_mkdir(path)
 }
 
 int remove_file(string path) {
-    system("powershell -c Remove-Item -Force " + path)
-    return 0
+    return osctl_fs_remove(path)
 }
 
 int rename(string old_path, string new_path) {
-    system("powershell -c Move-Item " + old_path + " " + new_path)
-    return 0
+    return osctl_fs_rename(old_path, new_path)
 }
 
 int copy_file(string src, string dst) {
-    system("powershell -c Copy-Item " + src + " " + dst)
-    return 0
+    return osctl_fs_copy(src, dst)
 }
 
 string[] list_dir(string path) {
@@ -64,10 +62,10 @@ string[] list_dir(string path) {
 }
 
 string temp_dir() {
-    return system("powershell -c [System.IO.Path]::GetTempPath()")
+    return osctl_temp_dir()
 }
 
 int sleep(int seconds) {
-    system("powershell -c Start-Sleep -Seconds " + str(seconds))
+    osctl_time_sleep(seconds)
     return 0
 }

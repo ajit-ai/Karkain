@@ -91,6 +91,13 @@ var builtinNames = map[string]bool{
 	"osctl_fs_stat_mtime": true, "osctl_fs_mkdir": true, "osctl_fs_remove": true,
 	"osctl_proc_spawn": true, "osctl_proc_kill": true, "osctl_proc_wait": true,
 	"osctl_sig_ignore": true, "osctl_sig_default": true, "osctl_sig_raise": true,
+	// v1.3.0 GA Condition 1: portable wall-clock and PRNG builtins.
+	"osctl_time_now": true, "osctl_time_now_ms": true, "osctl_time_format": true,
+	"osctl_time_sleep": true, "osctl_rand_int": true, "osctl_rand_float": true,
+	// Portable std.system replacements.
+	"osctl_fs_is_file": true, "osctl_platform": true, "osctl_cwd": true,
+	"osctl_temp_dir": true, "osctl_fs_rename": true, "osctl_fs_copy": true,
+	"osctl_exit": true, "osctl_which": true,
 	"trim": true, "contains": true, "split": true,
 	// Phase 109: stdlib v2 runtime byte helpers (encoding / crypto / map iteration).
 	"hex_encode_bytes": true, "hex_decode_bytes": true,

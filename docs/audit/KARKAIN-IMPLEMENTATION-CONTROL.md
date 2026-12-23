@@ -168,6 +168,31 @@ They are proposed, not started; no existing number was renumbered.
 | 153 | DAP debugger server | `proposed` | Explicitly **not authorised**; no DAP server exists in the repository |
 | TYPE-DESIGN | Unified type and variable declaration design | `approved` — owner sign-off recorded 2026-12-04 in §7 | `UNIFIED-TYPE-DECLARATION-DESIGN.md`; D-1..D-6 all resolved with date (D-1=A, D-2=A, D-3=B, D-4=A, D-5=B, D-6=A). Implementation authorized as part of v1.2.43 |
 
+### 4.5 KPack track (owner directive 2026-12-12)
+
+The owner directed that `kpack` - a standalone native package manager - and
+the `kark`/`kpack` executable split are mandatory v1.3.0 GA deliverables.
+Architecture, measured starting point, slices and acceptance gates:
+`docs/audit/KPACK-GA-BASELINE.md`. Checklist scope amendment:
+`docs/release/v1.3.0-CHECKLIST.md` §2.5.
+
+| Slice | Item | Status | Notes |
+|-------|------|--------|-------|
+| KP-0 | Native OS surface (args, env, file read, dir listing, process spawn, Windows file write) | `proposed` | Hard prerequisite: a native `.kark` KPack cannot read files, args or spawn a process today (`native_value.kark` refuses them by name). Engineering plan (source-verified, planning-only): `docs/audit/KP0-NATIVE-OS-FOUNDATION-PLAN.md` (2026-12-13) - contract, per-platform design, four qualification groups, T1-T10 test matrix, owner decisions KD-01..KD-08. No KP-0 code exists. |
+| KP-1 | Standalone `kpack` executable skeleton in `.kark` | `proposed` | Must run without `kark`; `kark` must run without it |
+| KP-2 | Manifest/lockfile parsing in `.kark` (real TOML, one identity rule) | `proposed` | Go parser stays the oracle |
+| KP-3 | Resolver in `.kark` (semver, constraints incl. the `||` fix, deterministic graph) | `proposed` | Differential vs `pkg/pm` |
+| KP-4 | Cache, integrity, offline | `proposed` | Reuses the existing checksum/atomic-install model |
+| KP-5 | Install/update/remove with state tracking and rollback | `proposed` | |
+| KP-6 | Registry client protocol (local dir + HTTP) | `proposed` | The registry SERVICE stays a separate decision |
+| KP-7 | `kpack install karkain` toolchain package + clean-machine gates | `proposed` | Prebuilt artifacts; never compiles |
+| KP-8 | KPack self-distribution and reproducible native bootstrap | `proposed` | |
+| KP-9 | Migrate remaining PM commands off Go; demote the Go PM to oracle | `proposed` | Ownership transfer, not deletion |
+| KP-10 | Docs, GA close, release archives | `proposed` | Owner ceremony |
+
+No KPack slice is authorized by this record; the directive establishes the
+deliverable, and each slice still needs its own gate and CI step.
+
 ## 5. Next-slice selection policy
 
 **Rule 8 (exactly one).** At most one slice is `in-progress` at a time, and
