@@ -54,8 +54,8 @@ Run them through the Go engine:
 
 .. code-block:: console
 
-   $ karkain run examples/08-concurrency/01_parallel_sum.kark --engine go
-   $ karkain run examples/08-concurrency/02_channel_ping.kark --engine go
+   $ kark run examples/08-concurrency/01_parallel_sum.kark --engine go
+   $ kark run examples/08-concurrency/02_channel_ping.kark --engine go
 
 Why experimental
 ----------------

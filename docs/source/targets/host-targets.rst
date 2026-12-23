@@ -5,15 +5,15 @@ Host Targets
 Karkain detects the platform it runs on and reports it as a canonical
 short target triple.
 
-``karkain target``
+``kark target``
 ==================
 
-The ``Host:`` line of ``karkain target`` is the exact host triple from
+The ``Host:`` line of ``kark target`` is the exact host triple from
 ``pkg/target``:
 
 .. code-block:: console
 
-    $ karkain target
+    $ kark target
     Host: x86_64-windows
     Supported targets:
       native         (host default; x86_64-windows)
@@ -99,7 +99,7 @@ hint (exit 6).
      - PE32+ (``.exe``)
      - **Self-hosted (kcc)** and Go. Since Phase 151D kcc emits this
        target itself, through the same whole-program driver that
-       ``karkain native-ast`` uses. Every kcc build prints its provenance
+       ``kark native-ast`` uses. Every kcc build prints its provenance
        line, and the CLI refuses to write bytes that lack it.
    * - ``native-x86_64-linux``
      - ELF64 (``.elf``)
@@ -128,7 +128,7 @@ no gcc, C23 or Go backend. Mach-O linking is explicitly refused because the
 flat linker does not yet derive PIE rebase opcodes. Link refusals exit
 non-zero and write no image.
 
-``karkain build --incremental --target native-*`` (kcc engine) compiles each
+``kark build --incremental --target native-*`` (kcc engine) compiles each
 project unit into a content-addressed KOBJ in the incremental cache directory
 and links the objects with kcc. Changed units are rebuilt, unchanged units are
 replayed, and a corrupt cache entry is invalidated. ``--engine go`` keeps its
@@ -246,7 +246,7 @@ facts, and both are worth stating precisely:
 - The Go engine remains a supported, documented path for all three
   targets. It is the **reference** implementation the native differential
   compares against, not a required fallback.
-- With no explicit ``--target``, both ``karkain run`` (v1.2.35) and direct
+- With no explicit ``--target``, both ``kark run`` (v1.2.35) and direct
   ``kcc run`` (v1.2.38) select the host's native target when kcc's own
   driver can lower the program; a refusal keeps the C23/gcc path. An
   explicit ``--target`` is never rewritten. The native emitters are
@@ -270,7 +270,7 @@ in ``TestNativeMachO`` remain the evidence.
 
 .. seealso::
 
-   :doc:`/tools/target` — the ``karkain target`` command.
+   :doc:`/tools/target` — the ``kark target`` command.
    :doc:`target-triples` — accepted triple forms and normalization.
    :doc:`cross-compilation` — what builds where, and the honest matrix.
 

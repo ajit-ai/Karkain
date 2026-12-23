@@ -45,7 +45,7 @@ func GenerateSBOM(releaseDir, version string) ([]byte, error) {
 	doc := sbomDocument{
 		Schema:          "karkain-sbom-v1",
 		Product:         sbomProduct{Name: "Karkain", Version: version},
-		Generator:       "karkain sbom",
+		Generator:       "kark sbom",
 		Note:            "Deterministic digest manifest; no timestamp. go.mod declares no external Go modules.",
 		ExternalModules: []string{},
 		Artifacts:       []sbomArtifact{},

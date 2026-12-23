@@ -10,7 +10,7 @@ format, lint, then cross-compile when needed.
 
 .. code-block:: console
 
-    $ karkain new my_project
+    $ kark new my_project
     $ cd my_project
 
 Creates ``karkain.toml``, ``src/main.kark`` and ``tests/main_test.kark``.
@@ -30,11 +30,11 @@ Creates ``karkain.toml``, ``src/main.kark`` and ``tests/main_test.kark``.
 3. Type-check
 =============
 
-``karkain check`` validates syntax and semantics without producing a binary:
+``kark check`` validates syntax and semantics without producing a binary:
 
 .. code-block:: console
 
-    $ karkain check src/main.kark
+    $ kark check src/main.kark
     [ok]
 
 4. Build
@@ -42,14 +42,14 @@ Creates ``karkain.toml``, ``src/main.kark`` and ``tests/main_test.kark``.
 
 .. code-block:: console
 
-    $ karkain build src/main.kark -o build/app.exe
+    $ kark build src/main.kark -o build/app.exe
 
 5. Run
 ======
 
 .. code-block:: console
 
-    $ karkain run src/main.kark
+    $ kark run src/main.kark
     49
 
 6. Write tests
@@ -67,29 +67,29 @@ Creates ``karkain.toml``, ``src/main.kark`` and ``tests/main_test.kark``.
 
 .. code-block:: console
 
-    $ karkain test tests/
+    $ kark test tests/
     ...
     === Test Summary: 1 test, 1 passed, 0 failed, 0 skipped ===
 
 8. Format
 =========
 
-``karkain fmt`` canonicalizes formatting; ``--check`` only verifies:
+``kark fmt`` canonicalizes formatting; ``--check`` only verifies:
 
 .. code-block:: console
 
-    $ karkain fmt src/main.kark
-    $ karkain fmt --check src/main.kark   # non-zero if not canonical
+    $ kark fmt src/main.kark
+    $ kark fmt --check src/main.kark   # non-zero if not canonical
 
 9. Lint
 =======
 
-``karkain lint`` runs the full front-end analysis (including the borrow
+``kark lint`` runs the full front-end analysis (including the borrow
 checker) and surfaces warnings:
 
 .. code-block:: console
 
-    $ karkain lint src/main.kark
+    $ kark lint src/main.kark
 
 10. Cross-compile (when needed)
 ===============================
@@ -98,10 +98,10 @@ Build for another architecture/OS with an explicit ``--target`` triple:
 
 .. code-block:: console
 
-    $ karkain build src/main.kark --target x86_64-linux -o build/app_linux
-    $ karkain target                      # list the supported matrix
+    $ kark build src/main.kark --target x86_64-linux -o build/app_linux
+    $ kark target                      # list the supported matrix
 
-Cross-built binaries cannot be run on the host (``karkain run --target
+Cross-built binaries cannot be run on the host (``kark run --target
 <foreign>`` is refused with an emulator/remote-target hint, exit code ``6``).
 
 Summary

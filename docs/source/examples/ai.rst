@@ -37,7 +37,7 @@ Run:
 
 .. code-block:: console
 
-   $ karkain run examples/09-ai/01_nearest_neighbor.kark
+   $ kark run examples/09-ai/01_nearest_neighbor.kark
 
 .. seealso::
 

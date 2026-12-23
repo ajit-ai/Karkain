@@ -46,7 +46,7 @@ Run:
 
 .. code-block:: console
 
-   $ karkain run examples/12-scientific-computing/01_sqrt_newton.kark
+   $ kark run examples/12-scientific-computing/01_sqrt_newton.kark
 
 Output format: floats print at 6 significant figures, identically on both
 engines (``1.41421``, ``0.333333``, …).

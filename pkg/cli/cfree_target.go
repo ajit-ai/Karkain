@@ -121,7 +121,7 @@ func cfreeRunForOS(prog *parser.Program, sourceFile string, osName string, targe
 
 	if !nativeHostCanRun(osName) {
 		return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf(
-			"cannot run a %s binary on %s/%s: cross-run requires an emulator or a remote target; use `karkain build --target %s -o <path>` to build only",
+			"cannot run a %s binary on %s/%s: cross-run requires an emulator or a remote target; use `kark build --target %s -o <path>` to build only",
 			targetName, runtime.GOOS, runtime.GOARCH, targetName)}
 	}
 

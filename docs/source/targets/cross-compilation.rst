@@ -2,7 +2,7 @@
 Cross-Compilation
 ==================
 
-Phase 111 made cross-compilation explicit: ``karkain build --target
+Phase 111 made cross-compilation explicit: ``kark build --target
 <triple>`` compiles for the requested target through Karkain-owned
 compiler-driver selection, and a missing cross-linker fails
 deterministically instead of silently producing a host binary.
@@ -12,7 +12,7 @@ Usage
 
 .. code-block:: console
 
-    $ karkain build hello.kark --target <triple> [-o <output>]
+    $ kark build hello.kark --target <triple> [-o <output>]
 
 The ``--target`` switch accepts any :doc:`target-triples` form; long
 forms such as ``x86_64-unknown-linux-gnu`` are normalized at parse time.
@@ -95,10 +95,10 @@ and what to install:
 
 .. code-block:: console
 
-    $ karkain build hello.kark --target x86_64-linux -o hello_linux
+    $ kark build hello.kark --target x86_64-linux -o hello_linux
     no cross-linker available for target 'x86_64-linux' on host
     'x86_64-windows' (searched: 'x86_64-linux-gnu-gcc', ...); install a C
-    cross-toolchain for x86_64-linux (see `karkain target`) and ensure it
+    cross-toolchain for x86_64-linux (see `kark target`) and ensure it
     is on PATH — the host toolchain can neither link nor execute
     x86_64-linux output
     $ echo $?    # 6
@@ -110,14 +110,14 @@ Cross-run
 =========
 
 Running a foreign binary on the host is impossible without an emulator
-or remote target, so ``karkain run --target <foreign>`` is refused with
+or remote target, so ``kark run --target <foreign>`` is refused with
 a build-only hint:
 
 .. code-block:: console
 
-    $ karkain run hello.kark --target x86_64-linux
+    $ kark run hello.kark --target x86_64-linux
     cannot run a x86_64-linux binary on the host (x86_64-windows):
-    cross-run requires an emulator or a remote target; use `karkain build
+    cross-run requires an emulator or a remote target; use `kark build
     --target x86_64-linux -o <path>` to build only
 
 Generated C self-description
@@ -151,7 +151,7 @@ matrix).
 
 .. seealso::
 
-   :doc:`/tools/target` — the ``karkain target`` command.
+   :doc:`/tools/target` — the ``kark target`` command.
    :doc:`target-triples` — the accepted triple forms.
    :doc:`host-targets` — host detection and the ``pkg/target`` model.
-   :doc:`/tools/build` — ``karkain build`` options.
+   :doc:`/tools/build` — ``kark build`` options.

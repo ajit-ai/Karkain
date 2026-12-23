@@ -79,7 +79,7 @@ supported values:
 
 .. code-block:: console
 
-    $ karkain build hello.kark --target sparcv9-solaris
+    $ kark build hello.kark --target sparcv9-solaris
     unsupported architecture 'sparcv9' in target 'sparcv9-solaris'
     (supported architectures: x86_64, aarch64, riscv64, wasm32)
 
@@ -123,4 +123,4 @@ kcc-parity changes and are not available today.
    :doc:`host-targets` — host detection and the full ``pkg/target``
    model.
    :doc:`cross-compilation` — building for a target in the matrix.
-   :doc:`/tools/target` — the ``karkain target`` command output.
+   :doc:`/tools/target` — the ``kark target`` command output.

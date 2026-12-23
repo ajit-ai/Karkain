@@ -25,12 +25,12 @@ tag ``v1.2.0`` is published. A concise summary:
 * **108** — WASM target (``wasm32-wasi`` backend, wasmtime-gated).
 * **109** — standard library v2 (importable ``std.string / collections /
   io / encoding / crypto / testing`` on both engines).
-* **110** — profiling and diagnostics (``karkain prof``, text/json/folded
+* **110** — profiling and diagnostics (``kark prof``, text/json/folded
   reports).
 * **111** — cross-compilation (``--target <triple>``, Karkain-owned target
   model, same-machine/foreign machine detection).
 * **112** — programming language foundation additions (``const`` keyword,
-  ``float()`` builtin, ``karkain debug`` trace, ``std.testing`` module,
+  ``float()`` builtin, ``kark debug`` trace, ``std.testing`` module,
   nested block comments).
 * **113** — official documentation set (this site): 15-category examples
   framework, status model and contributor documentation.
@@ -48,7 +48,7 @@ tag ``v1.2.0`` is published. A concise summary:
 * **119** — language QA and public repository finalization: **Karkain
   1.0.0 (Stable)** label, v1.0.0 identity, superseded-material cleanup,
   QA battery, release documentation.
-* **120** — GA envelope + KIR v1 text emitter (compiler-owned IR, `karkain kir`).
+* **120** — GA envelope + KIR v1 text emitter (compiler-owned IR, `kark kir`).
 * **121** — compiler independence foundation (KIR structural self-verification).
 * **122** — compiler pipeline ownership (flat project assembly inside kcc,
   marker-gated stdlib discovery).
@@ -82,8 +82,8 @@ tag ``v1.2.0`` is published. A concise summary:
 * **138** — accelerator kernel surface (``@target(gpu)`` WGSL emission,
   compile-only guarantee).
 * **139** — cross-compilation expansion + WASM components (``aarch64-windows``,
-  ``riscv64-linux``, ``*-macos``, ``karkain wit``).
-* **140** — debugger integration (``karkain dbg`` live gdb backtraces, VS Code
+  ``riscv64-linux``, ``*-macos``, ``kark wit``).
+* **140** — debugger integration (``kark dbg`` live gdb backtraces, VS Code
   debug templates).
 * **141** — compiler performance & memory (SimplifyCFG; ``prof`` allocation
   counts; measured RSS table).

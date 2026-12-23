@@ -34,7 +34,7 @@ Current state (Phase 118)
      - [ ]
    * - 3
      - Version reporting works and identifies the Beta line
-     - ``karkain --version`` → ``v1.0.0 (... Stable Build)``
+     - ``kark --version`` → ``v1.0.0 (... Stable Build)``
      - [ ]
    * - 4
      - Release artifact strategy is documented
@@ -54,7 +54,7 @@ Current state (Phase 118)
      - [ ]
    * - 8
      - CLI documentation is accurate
-     - :doc:`/tools/cli`, ``karkain --help``
+     - :doc:`/tools/cli`, ``kark --help``
      - [ ]
    * - 9
      - Issue-reporting workflow exists

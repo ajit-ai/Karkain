@@ -149,8 +149,8 @@ Version verification
 
 The version is verified by:
 
-* ``karkain --version`` command
-* ``karkain version`` CLI command
+* ``kark --version`` command
+* ``kark version`` CLI command
 * Generated C header comments
 * Phase 118 RC gate test
 * Release checklist verification

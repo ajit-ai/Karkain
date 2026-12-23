@@ -109,7 +109,7 @@ func EngineFlag(v string) (EngineKind, error) {
 // source with the Go front-end analyzer before the self-hosted engine runs.
 // kcc preserves the attribute as an inert C comment (Phase 98) and cannot
 // reject an unknown target by itself, so the Go NPU analyzer is the semantic
-// authority here, just as it is for `karkain check` on the Go engine. When it
+// authority here, just as it is for `kark check` on the Go engine. When it
 // reports, the diagnostics have been rendered and the caller must terminate
 // with ExitCompile (the check path) so `@target(unknown)` never silently
 // compiles into an inert comment.
@@ -142,7 +142,7 @@ func kccStagedPreflight(dir string) (bool, int) {
 }
 
 // kccRepoRoot locates the Karkain repository root (the directory containing
-// cmd/karkain and src/compiler). It walks upward from the working directory so
+// cmd/kark and src/compiler). It walks upward from the working directory so
 // the CLI can find src/compiler when invoked from a subdirectory.
 func kccRepoRoot() string {
 	wd, err := os.Getwd()
@@ -326,7 +326,7 @@ func runKCCDir(bin, dir string, args ...string) (string, int) {
 
 // kccCheckPreflight runs the self-hosted engine's checker over an assembled
 // source file. When the program is semantically invalid, the checker's
-// diagnostics (error[K1xx] lines) are returned so `karkain build`/`karkain run`
+// diagnostics (error[K1xx] lines) are returned so `kark build`/`kark run`
 // reject it with the same clean report and ExitCompile the check path uses —
 // never raw gcc noise about an undeclared identifier. Returns ok=true (with
 // the [ok] confirmation) when the checker is clean.
@@ -338,7 +338,7 @@ func kccCheckPreflight(bin, checkFile string) (ok bool, out string) {
 	return false, out
 }
 
-// KCCCheckCommand routes `karkain check` through the self-hosted engine. The
+// KCCCheckCommand routes `kark check` through the self-hosted engine. The
 // corpus contract is the same as the Go path: parsing had better be clean.
 // Phase 97: the source is assembled (manifest dependencies + siblings) into a
 // temp file so kcc check validates the full project, matching the Go check
@@ -396,7 +396,7 @@ func KCCCheckCommand(w io.Writer, file string, verbose bool) CommandResult {
 	return CommandResult{ExitCode: ExitCompile, Message: out}
 }
 
-// KCCBuildCommand routes `karkain build` through the self-hosted engine. It
+// KCCBuildCommand routes `kark build` through the self-hosted engine. It
 // compiles the Karkain source to C23 and, unless compile-only, links a native
 // executable with gcc. Phase 97: the Go-side assembler (resolveSources) pulls in
 // manifest dependencies and sibling modules so the self-hosted engine compiles
@@ -933,7 +933,7 @@ func kccMirrorTestDir(src, dst string) error {
 	return nil
 }
 
-// KCCRunCommand routes `karkain run` through the self-hosted engine: build to
+// KCCRunCommand routes `kark run` through the self-hosted engine: build to
 // C23, link with gcc, then execute the native binary and surface its output.
 func KCCRunCommand(w io.Writer, file string, cfg codegen.Config, verbose bool) CommandResult {
 	// Phase: same Go-side syntax preflight as KCCCheckCommand/KCCBuildCommand.
@@ -1040,11 +1040,11 @@ func KCCRunCommand(w io.Writer, file string, cfg codegen.Config, verbose bool) C
 	// The program's stdout and stderr are DISTINCT streams and are kept
 	// distinct. This used to be CombinedOutput() plus
 	// strings.TrimSpace(...), which had two consequences a user could observe
-	// on every `karkain run`:
+	// on every `kark run`:
 	//
 	//   - the kcc build banner ("[ok] <file> -> <file>.c23 (c23)") was folded
 	//     into the same string as the program's output, so a build diagnostic
-	//     landed on the program's stdout and `karkain run p.kark | ...` differed
+	//     landed on the program's stdout and `kark run p.kark | ...` differed
 	//     between the default engine and `--engine go`;
 	//   - TrimSpace ate the program's trailing newline, and the CLI re-added it
 	//     with fmt.Println, so the last line ended in a bare LF (0x0a) where
@@ -1089,7 +1089,7 @@ func KCCRunCommand(w io.Writer, file string, cfg codegen.Config, verbose bool) C
 // runner (identical format to Go's summaryLine): "N passed; M failed; S skipped; T total".
 var kccSummaryRe = regexp.MustCompile(`(\d+) passed;\s*(\d+) failed;\s*(\d+) skipped;\s*(\d+) total`)
 
-// KCCTestCommand routes `karkain test` through the self-hosted engine. kcc
+// KCCTestCommand routes `kark test` through the self-hosted engine. kcc
 // discovers *_test.kark files, synthesizes drivers and reports per-test
 // PASS/FAIL plus the aggregate summary. Because the kcc process itself exits 0
 // (generated main always returns 0), the Go wrapper maps the parsed summary to

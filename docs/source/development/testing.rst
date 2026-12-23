@@ -57,10 +57,10 @@ driver ensures byte-identical stdout and exit codes on both engines.
 E2E CLI tests
 -------------
 
-``pkg/cli/*_test.go`` exercises the real CLI subprocess — ``karkain check``,
-``karkain build``, ``karkain run``, ``karkain test``, ``karkain fmt``,
-``karkain lint``, ``karkain debug``, ``karkain prof``, ``karkain target``,
-``karkain lsp``, ``karkain pkg``. Every command is validated end-to-end
+``pkg/cli/*_test.go`` exercises the real CLI subprocess — ``kark check``,
+``kark build``, ``kark run``, ``kark test``, ``kark fmt``,
+``kark lint``, ``kark debug``, ``kark prof``, ``kark target``,
+``kark lsp``, ``kark pkg``. Every command is validated end-to-end
 through actual process invocations.
 
 Run the full CLI suite (large, allocate dedicated time):
@@ -83,7 +83,7 @@ introduced. Examples:
    pkg/cli/phase108_cli_test.go         # wasm32-wasi (E2E through wasmtime)
    pkg/cli/phase123_cli_test.go         # enum ADT parity + WASI boundary gate
    pkg/cli/phase109_stdlib_test.go      # standard library v2 (multi-module)
-   pkg/cli/phase110_profiling_test.go   # karkain prof (text/json/folded)
+   pkg/cli/phase110_profiling_test.go   # kark prof (text/json/folded)
    pkg/cli/phase111_cross_compile_test.go  # cross-compilation triples
 
 All gate tests must pass before merging.
@@ -98,7 +98,7 @@ in parallel causes stalls and OOMs. Mitigations:
 * Single-package runs only for focused development.
 * Bootstrap stage-2 builds may OOM/SEGFAULT with the full ``src/compiler``
   tree — this is a documented environmental limitation, not a defect.
-  ``karkain check`` (low-memory path) still passes.
+  ``kark check`` (low-memory path) still passes.
 
 .. note::
 

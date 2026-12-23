@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// KCCKirCommand routes `karkain kir` through the self-hosted engine. The KIR
+// KCCKirCommand routes `kark kir` through the self-hosted engine. The KIR
 // text emitter lives in src/compiler/kir.kark, so this command only ever runs
 // on the kcc engine — it is an honest gateway to a compiler-owned component.
 // Assembly mirrors KCCCheckCommand: the Go-side project preflight and target
@@ -60,7 +60,7 @@ func KCCKirCommand(w io.Writer, file string, verbose bool) CommandResult {
 	return CommandResult{ExitCode: ExitCompile, Message: out}
 }
 
-// KCCKirVerifyCommand routes `karkain kir --verify <file>` through the
+// KCCKirVerifyCommand routes `kark kir --verify <file>` through the
 // self-hosted engine (Phase 121). Unlike KCCKirCommand it does not dump the
 // KIR text: it runs the compiler-owned structural verifier (kirVerify in
 // src/compiler/kir.kark) so the compiler checks its own KIR emission against

@@ -10,8 +10,8 @@ Usage
 
 .. code-block:: console
 
-    $ karkain lsp
-    $ karkain language-server   # alias
+    $ kark lsp
+    $ kark language-server   # alias
 
 The server speaks **JSON-RPC 2.0 over stdio** (``Content-Length``
 framing per the LSP specification). It is invoked directly by an editor
@@ -73,15 +73,15 @@ Client integration
 
 The LSP capability is what powers the bundled **VS Code extension**:
 ``extension.js`` keeps its check/compile/run/format commands and additionally
-starts a language client against ``karkain lsp`` for hover, go-to-definition,
+starts a language client against ``kark lsp`` for hover, go-to-definition,
 completion and semantic highlighting. Configure the
-extension to launch ``karkain lsp`` with stdio and the server reports
+extension to launch ``kark lsp`` with stdio and the server reports
 version ``karkain-lsp 1.2.0`` on ``initialize``.
 
 .. code-block:: console
 
-    $ karkain lsp            # block forever serving the protocol
-    $ karkain language-server
+    $ kark lsp            # block forever serving the protocol
+    $ kark language-server
 
 .. seealso::
 

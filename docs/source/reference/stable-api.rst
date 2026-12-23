@@ -276,7 +276,7 @@ translation unit: sibling ``.kark`` files are not assembled into it, and a
 ``main`` function is not required. Undefined calls become external symbols;
 the linker is the authority for whether they resolve.
 
-``karkain build --incremental --target native-*`` (kcc engine) compiles each
+``kark build --incremental --target native-*`` (kcc engine) compiles each
 project unit to a content-addressed KOBJ in the incremental cache directory
 and links the objects with kcc. An unchanged unit is replayed, a changed unit
 is rebuilt, and a corrupt cache entry is invalidated. No gcc, C23 or Go
@@ -315,7 +315,7 @@ C call is not proven to link. Decision and gate:
 kcc-owned package manager slice
 ===============================
 
-``karkain pkg deps`` routes to the self-hosted engine when
+``kark pkg deps`` routes to the self-hosted engine when
 ``KARKAIN_ENGINE=kcc``; ``src/compiler/main.kark`` parses ``karkain.toml`` and
 prints a deterministic ``NAME VERSION SOURCE`` listing or ``No dependencies``.
 The Go engine prints the same lines. ``--tree``, ``--outdated`` and all other
@@ -325,7 +325,7 @@ package commands remain Go-owned. Gate ``TestPhaseV130P_``; audit
 Stable diagnostic expectations
 ==============================
 
-* ``error[K...]`` numeric codes on the front end; ``karkain explain <code>``
+* ``error[K...]`` numeric codes on the front end; ``kark explain <code>``
   documents each code (K001–K008, K100, K101–K116, K145, K160, including K114 escape
   rejection, K115 generic-arity/misuse, and K116 engine-capability refusal).
 * ``K003`` is the numeric form of the borrow-check class. Since v1.2.44 slice 2
@@ -349,7 +349,7 @@ Stable diagnostic expectations
   both engines: ``error[K002]`` (Go) / ``error[K102]`` (kcc). ``for-in``,
   ``while``, ``if`` and ``Block`` declarations remain visible afterwards.
   Gate: ``TestPhaseForScope_``; see ``docs/audit/FOR-SCOPE-CORRECTIVE.md``.
-* ``karkain check --format=json`` emits the ``karkain-diagnostics-v1`` JSON
+* ``kark check --format=json`` emits the ``karkain-diagnostics-v1`` JSON
   contract.
 * ``@atomic_*`` (``load``, ``store``, ``fetch_add``, ``fetch_sub``,
   ``exchange``, ``cas``) is a C23-only surface on both engines since v1.2.45
@@ -393,10 +393,10 @@ Stable target model
        ``x86_64-macos``, ``aarch64-macos``, ``wasm32-wasi`` —
        canonical short triples plus long-form normalization.
    * - Host reporting
-     - ``karkain target`` prints the host triple, the supported matrix and
+     - ``kark target`` prints the host triple, the supported matrix and
        the default.
    * - Cross-compilation
-     - ``karkain build --target <foreign>`` requires a real cross-linker and
+     - ``kark build --target <foreign>`` requires a real cross-linker and
        fails deterministically with a ``ToolchainError`` otherwise; never a
        silent host fallback. ``run --target <foreign>`` is refused with a
        build-only hint.

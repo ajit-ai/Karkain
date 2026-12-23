@@ -71,7 +71,7 @@ Language
 Toolchain
 ~~~~~~~~~
 
-* ``karkain check | build | run | test | fmt | lint | debug | prof |
+* ``kark check | build | run | test | fmt | lint | debug | prof |
   target | explain | clean | pkg | lsp``.
 * Stable exit-code contract: 0 success, 2 usage error, 3 compile/parse/
   semantic failure, 4 failing tests, 5 invalid/incompatible engine, 6
@@ -126,7 +126,7 @@ Known limitations (honest list)
   Phase 117 parser alignment, but the documented form remains
   ``while (cond)``).
 * **Cross-compilation** — real cross-linkers (GNU cross-gcc/clang ``--target``)
-  are required for foreign triples; on a host without one, ``karkain build
+  are required for foreign triples; on a host without one, ``kark build
   --target <foreign>`` fails deterministically with a toolchain error. The
   ``wasm32-wasi`` target requires ``wasmtime`` to run.
 * **Bootstrap memory** — full ``kcc`` *build* mode for the compiler's own

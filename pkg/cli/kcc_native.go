@@ -21,7 +21,7 @@ import (
 // else. That combination produced a real dishonesty, measured in
 // docs/audit/PHASE-151-BASELINE.md §1.1:
 //
-//	KARKAIN_ENGINE=kcc karkain build hello.kark --target native-x86_64-linux
+//	KARKAIN_ENGINE=kcc kark build hello.kark --target native-x86_64-linux
 //	=== [Verbose] Lexer Token Stream ===          <- GO lexer, not kcc
 //	=== [native-x86_64-linux] BUILD ... ===      <- Go dispatch banner
 //	native image: 351 bytes
@@ -65,7 +65,7 @@ import (
 // native images.
 //
 // Phase 151D: TRUE for native-x86_64-windows, through natNativeProgramOS(ast,1)
-// — the same driver `karkain native-ast` drives and the 9c/9e/9f/9g/9h gates
+// — the same driver `kark native-ast` drives and the 9c/9e/9f/9g/9h gates
 // prove. Phase A1 adds native-x86_64-linux and Phase B native-x86_64-macos,
 // through the same driver with a different OS argument.
 //
@@ -77,7 +77,7 @@ const kccOwnsNativeTargets = true
 
 // kccNativeOwnedTargets lists the C-free targets kcc can emit for a real user
 // program. Phase 151D: Windows via natNativeProgramOS(ast, 1) — the driver
-// `karkain native-ast` drives and the 9c/9e/9f/9g/9h gates prove. Phase A1 adds
+// `kark native-ast` drives and the 9c/9e/9f/9g/9h gates prove. Phase A1 adds
 // Linux and Phase B macOS, via the SAME driver with a different OS argument, so
 // the scan/plan/lower sequence and every refusal are shared and cannot drift
 // between the three targets.
@@ -148,7 +148,7 @@ func KCCNativeRunCommand(targetFile string, cfg codegen.Config, verbose bool) Co
 	// Go backend's Phase-111 contract rather than inventing a second one.
 	if !nativeHostCanRun(targetOS) {
 		return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf(
-			"cannot run a %s binary on %s/%s: cross-run requires an emulator or a remote target; use `karkain build --target %s -o <path>` to build only",
+			"cannot run a %s binary on %s/%s: cross-run requires an emulator or a remote target; use `kark build --target %s -o <path>` to build only",
 			target, runtime.GOOS, runtime.GOARCH, target)}
 	}
 

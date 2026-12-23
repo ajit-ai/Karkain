@@ -56,11 +56,11 @@ Build and run
 
 .. code-block:: console
 
-    $ karkain check main.kark
+    $ kark check main.kark
     [ok]
 
-    $ karkain build main.kark
-    $ karkain run main.kark
+    $ kark build main.kark
+    $ kark run main.kark
     42
 
 Every step uses only stable Karkain 1.2.0 syntax; the same commands work through
@@ -83,13 +83,13 @@ Run it:
 
 .. code-block:: console
 
-    $ karkain test math_test.kark
+    $ kark test math_test.kark
     1 passed; 0 failed; 0 skipped; 1 total
 
 Layout conventions
 ==================
 
-For a full project layout (``src/``, ``tests/``, ``lib/``, ``karkain init``
+For a full project layout (``src/``, ``tests/``, ``lib/``, ``kark init``
 scaffolding and the manifest) see :doc:`project-layout`. For importing the
 standard library see :doc:`modules`.
 

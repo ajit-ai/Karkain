@@ -15,7 +15,7 @@ real CLI: build, run, test, format, debug, profile, package and cross-compile.
    regression-tested on two engines (the Go front end and the self-hosted
    ``kcc`` engine). The **self-hosted compiler** owns the native value model,
    the machine-code encoder and the ELF/PE/Mach-O container writers, so
-   ``karkain build --target native-x86_64-<os>`` produces an image with no
+   ``kark build --target native-x86_64-<os>`` produces an image with no
    ``gcc`` and no ``go`` on ``PATH``. Large planned surfaces (GPU/NPU/quantum
    kernel language surface, a public package registry) remain **not yet
    implemented**. Mach-O images are structurally validated but have not been
@@ -23,7 +23,7 @@ real CLI: build, run, test, format, debug, profile, package and cross-compile.
    version. Nothing on this site describes hypothetical features as available;
    every advanced capability states its real status.
 
-   Public status: **Karkain 1.2.0 (Stable)** (``karkain --version`` →
+   Public status: **Karkain 1.2.0 (Stable)** (``kark --version`` →
    ``Karkain Compiler v1.2.0 (... Stable Build)``). See
    :doc:`release-notes` and :doc:`status/scope`.
 
@@ -80,7 +80,7 @@ Build and run it:
 
 .. code-block:: console
 
-    $ karkain run hello.kark
+    $ kark run hello.kark
     Hello, Karkain!
 
 That is the whole loop. From here read :doc:`getting-started/index` for the

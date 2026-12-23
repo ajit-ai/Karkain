@@ -4,7 +4,7 @@ Karkain by Example
 Real, runnable ``.kark`` programs that exercise the implemented language,
 standard library and toolchain. Every snippet on these pages is taken from a
 source file that exists in the repository and has been validated through the
-real CLI (``karkain check`` / ``karkain run`` / ``karkain test``); the
+real CLI (``kark check`` / ``kark run`` / ``kark test``); the
 Runnable categories are pinned byte-identical on both engines by
 ``pkg/cli/phase114_examples_test.go``.
 
@@ -113,7 +113,7 @@ corpus:
 
 .. code-block:: console
 
-   $ karkain run examples/01-fundamentals/01_hello_world.kark
+   $ kark run examples/01-fundamentals/01_hello_world.kark
    $ powershell -ExecutionPolicy Bypass -File scripts\verify-examples.ps1
 
 ``scripts/verify-examples.ps1`` classifies every example by its declared
@@ -154,9 +154,9 @@ Example inventory (repository)
   ``std.string``, ``std.collections``, ``std.encoding`` and ``std.crypto``
   (Phase 109).
 * ``examples/testing/`` — ``std.testing`` module validation through
-  ``karkain test`` (Phase 112).
+  ``kark test`` (Phase 112).
 * ``examples/profiling/`` — ``basic``, ``recursion`` and ``hotspot`` targets
-  for ``karkain prof`` (Phase 110).
+  for ``kark prof`` (Phase 110).
 
 .. seealso::
 

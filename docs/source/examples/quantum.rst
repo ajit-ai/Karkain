@@ -29,7 +29,7 @@ What exists today:
 * A WGSL simulator bridge (validator)
 
 **Verified fact:** the lexer/parser do not tokenize ``circuit`` / ``qubit`` /
-``qpu`` / ``measure`` — a ``circuit`` declaration fails ``karkain check`` with
+``qpu`` / ``measure`` — a ``circuit`` declaration fails ``kark check`` with
 a parse error. The first real example (Bell state, GHZ, Deutsch–Jozsa, Grover)
 can only ship after parser wiring and a simulator runtime land.
 

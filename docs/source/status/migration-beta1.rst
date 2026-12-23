@@ -49,7 +49,7 @@ What changed (Phase 117)
        identifier).
    * - Error-code documentation
      - Numeric error codes (K001–K008, K100, K101–K113) are documented by
-       ``karkain explain`` and in the diagnostics reference.
+       ``kark explain`` and in the diagnostics reference.
    * - Standard-library edge cases
      - Stdlib edge-case parity (e.g. UTF-8, malformed hex/Base64) is now
        gated on both engines.
@@ -89,12 +89,12 @@ Moving a Developer Preview project
 
 1. Rebuild the toolchain from source (see
    :doc:`/getting-started/installation`).
-2. `karkain --version` reports ``Karkain Compiler v1.2.0``.
-3. Re-run your existing programs with ``karkain check`` / ``run`` — no
+2. `kark --version` reports ``Karkain Compiler v1.2.0``.
+3. Re-run your existing programs with ``kark check`` / ``run`` — no
    source changes should be required.
 4. If you used the workspace dependency path, verify cross-member calls now
    resolve (Phase 117 workspace dependency fix).
-5. Re-run ``karkain fmt --check`` and the test suite to confirm formatting
+5. Re-run ``kark fmt --check`` and the test suite to confirm formatting
    and behavior are unchanged.
 
 .. seealso::

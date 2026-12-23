@@ -144,11 +144,14 @@ Windows
    # Once the v1.0.0 GitHub Release is published, download the archive and:
    Expand-Archive -Path .\karkain-v1.2.0-windows-amd64.zip -DestinationPath $env:LOCALAPPDATA\Karkain
 
-   # Add to PATH (PowerShell)
+   # Add to PATH (PowerShell); archives ship `karkain`, so create the
+   # canonical `kark` alias beside it (identical binary).
    $env:PATH += ";$env:LOCALAPPDATA\Karkain\karkain-v1.2.0-windows-amd64"
+   Copy-Item "$env:LOCALAPPDATA\Karkain\karkain-v1.2.0-windows-amd64\karkain.exe" `
+             "$env:LOCALAPPDATA\Karkain\karkain-v1.2.0-windows-amd64\kark.exe"
 
    # Verify
-   karkain --version
+   kark --version
 
 Linux
 -----
@@ -156,8 +159,9 @@ Linux
 .. code-block:: bash
 
    tar xzf karkain-v1.2.0-linux-amd64.tar.gz
-   sudo mv karkain-v1.2.0-linux-amd64/karkain /usr/local/bin/
-   karkain --version
+   sudo install -m 755 karkain-v1.2.0-linux-amd64/karkain /usr/local/bin/kark
+   sudo install -m 755 karkain-v1.2.0-linux-amd64/karkain /usr/local/bin/karkain
+   kark --version
 
 macOS
 -----
@@ -165,8 +169,9 @@ macOS
 .. code-block:: bash
 
    tar xzf karkain-v1.2.0-darwin-amd64.tar.gz
-   sudo mv karkain-v1.2.0-darwin-amd64/karkain /usr/local/bin/
-   karkain --version
+   sudo install -m 755 karkain-v1.2.0-darwin-amd64/karkain /usr/local/bin/kark
+   sudo install -m 755 karkain-v1.2.0-darwin-amd64/karkain /usr/local/bin/karkain
+   kark --version
 
 Verifying the download
 ----------------------
@@ -202,7 +207,7 @@ Docker
 
 .. code-block:: bash
 
-   docker run -it ghcr.io/ajit-ai/karkain:latest karkain --version
+   docker run -it ghcr.io/ajit-ai/karkain:latest kark --version
 
 .. _installation-source-build:
 
@@ -230,7 +235,7 @@ Requirements:
    git clone https://github.com/ajit-ai/Karkain.git
    cd Karkain
    go build ./cmd/karkain
-   ./karkain --version
+   ./kark --version
 
 On Windows with PowerShell:
 
@@ -255,7 +260,7 @@ smoke-test the toolchain with explicit exit codes:
 
 The scripts verify prerequisites (Go 1.21+ and a C compiler), build
 ``karkain`` into the prefix (``$LOCALAPPDATA\Karkain`` on Windows,
-``$HOME/.local/karkain`` elsewhere), check ``karkain --help`` and compile +
+``$HOME/.local/karkain`` elsewhere), check ``kark --help`` and compile +
 run ``hello.kark``. Exit codes are deterministic: ``0`` success, ``1``
 missing prerequisite, ``2`` build failure, ``3`` installation smoke-test
 failure.

@@ -11,14 +11,14 @@ import (
 	"strings"
 )
 
-// Prof format identifiers, accepted by `karkain prof --format`.
+// Prof format identifiers, accepted by `kark prof --format`.
 const (
 	ProfFormatText   = "text"
 	ProfFormatJSON   = "json"
 	ProfFormatFolded = "folded"
 )
 
-// Profile is the canonical, deterministic result of `karkain prof`. It is the
+// Profile is the canonical, deterministic result of `kark prof`. It is the
 // machine-readable contract (schema "karkain-profile-v1"). Timing fields are
 // wall-clock nanoseconds aggregated by the embedded profiler runtime.
 type Profile struct {
@@ -108,7 +108,7 @@ type profDump struct {
 // the report in the requested format (text|json|folded). Profiling is an
 // opt-in Go-engine capability: kcc and WASM targets are explicitly
 // unsupported (no silent fallback). The program's normal stdout/stderr pass
-// through to the terminal exactly as `karkain run` would.
+// through to the terminal exactly as `kark run` would.
 func ProfCommand(targetFile, format, output, engine, target string, verbose bool) CommandResult {
 	if format == "" {
 		format = ProfFormatText
@@ -122,7 +122,7 @@ func ProfCommand(targetFile, format, output, engine, target string, verbose bool
 
 	if engine != "" && !strings.EqualFold(engine, "go") {
 		return CommandResult{ExitCode: ExitFailure,
-			Message: "Profiling Error: karkain prof supports the Go engine only; the self-hosted kcc engine is not yet profiler-aware (deferred, Phase 110 boundary)."}
+			Message: "Profiling Error: kark prof supports the Go engine only; the self-hosted kcc engine is not yet profiler-aware (deferred, Phase 110 boundary)."}
 	}
 
 	if target != "" && target != "native" && target != "c23" {

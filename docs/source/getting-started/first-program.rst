@@ -18,7 +18,7 @@ Build and run it:
 
 .. code-block:: console
 
-    $ karkain run hello.kark
+    $ kark run hello.kark
     Hello, Karkain!
 
 That is the complete loop. Every Karkain program starts from here.
@@ -26,7 +26,7 @@ That is the complete loop. Every Karkain program starts from here.
 What just happened
 ==================
 
-1. ``karkain run hello.kark`` invokes the Go front end (or ``kcc``,
+1. ``kark run hello.kark`` invokes the Go front end (or ``kcc``,
    depending on configuration) to parse the source.
 2. The parser produces an AST.
 3. The semantic resolver resolves builtins and scope.
@@ -59,7 +59,7 @@ Run it:
 
 .. code-block:: console
 
-    $ karkain run count.kark
+    $ kark run count.kark
     1
     2
     3

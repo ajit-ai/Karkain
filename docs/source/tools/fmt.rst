@@ -2,7 +2,7 @@
 Fmt
 ===
 
-``karkain fmt`` applies the deterministic, token-level canonical
+``kark fmt`` applies the deterministic, token-level canonical
 formatter to ``.kark`` files.
 
 Usage
@@ -10,7 +10,7 @@ Usage
 
 .. code-block:: console
 
-    $ karkain fmt <file.kark|dir> [--check]
+    $ kark fmt <file.kark|dir> [--check]
 
 - ``file`` — format a single file in place.
 - ``dir`` — format all ``.kark`` files in the directory recursively.
@@ -32,13 +32,13 @@ twice produces the same output.
 .. code-block:: console
 
     # Format a single file in place
-    $ karkain fmt hello.kark
+    $ kark fmt hello.kark
 
     # Format every .kark file below the current directory
-    $ karkain fmt .
+    $ kark fmt .
 
     # CI gate: fail if anything is not yet canonical
-    $ karkain fmt . --check
+    $ kark fmt . --check
     error: 1 file(s) are not formatted
     $ echo $?   # exits non-zero
 

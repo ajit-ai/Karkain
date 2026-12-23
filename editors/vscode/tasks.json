@@ -6,7 +6,7 @@
     {
       "label": "karkain: build -g current file",
       "type": "shell",
-      "command": "karkain build -g ${file} -o ${fileDirname}/${fileBasenameNoExtension}",
+      "command": "kark build -g ${file} -o ${fileDirname}/${fileBasenameNoExtension}",
       "group": {
         "kind": "build",
         "isDefault": true

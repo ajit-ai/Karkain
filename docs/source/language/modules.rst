@@ -56,6 +56,6 @@ export set.  Diagnostic messages cover:
 
 .. note::
 
-   The ``karkain test`` driver synthesises a per-file ``main`` and
+   The ``kark test`` driver synthesises a per-file ``main`` and
    currently does **not** resolve cross-module imports during test
    compilation — a known limitation.
