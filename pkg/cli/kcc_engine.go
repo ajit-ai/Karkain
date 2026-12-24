@@ -145,21 +145,37 @@ func kccStagedPreflight(dir string) (bool, int) {
 // cmd/kark and src/compiler). It walks upward from the working directory so
 // the CLI can find src/compiler when invoked from a subdirectory.
 func kccRepoRoot() string {
-	wd, err := os.Getwd()
-	if err != nil {
-		return ""
+	// Walk from (1) the current working directory, (2) the directory holding
+	// this CLI binary, and (3) the compile-time source directory baked into the
+	// binary by runtime.Caller. `kark new` (Phase 221 kcc ownership) runs in a
+	// fresh temp CWD with a test-built CLI in another temp dir, so only (3)
+	// locates the repo whose src/compiler the CLI was built from. Installed
+	// release binaries whose build tree no longer exists still return ""
+	// honestly; KARKAIN_KCC remains the explicit override.
+	starts := make([]string, 0, 3)
+	if wd, err := os.Getwd(); err == nil {
+		starts = append(starts, wd)
 	}
-	dir := wd
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "src", "compiler", "main.kark")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return ""
-		}
-		dir = parent
+	if exe, err := os.Executable(); err == nil {
+		starts = append(starts, filepath.Dir(exe))
 	}
+	if _, file, _, ok := runtime.Caller(0); ok {
+		starts = append(starts, filepath.Dir(file))
+	}
+	for _, start := range starts {
+		dir := start
+		for {
+			if _, err := os.Stat(filepath.Join(dir, "src", "compiler", "main.kark")); err == nil {
+				return dir
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	return ""
 }
 
 // kccBinaryPath resolves the self-hosted compiler binary. Resolution order:
