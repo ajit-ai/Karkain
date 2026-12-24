@@ -28,7 +28,16 @@ import (
 //   - the program's failure status is reported as "exit status 7";
 //   - compiler stderr never appears in the program's stdout.
 
-const v130ProcExitWarningText = "karkain_temp.c: warning: simulated compiler diagnostic"
+// Exact gcc -Wformat-truncation block from PR #226 CI run 51599366208
+// (Test job 159484115700, TestPhaseV130_ProcExitExitsProcessBothEngines).
+const v130ProcExitWarningText = `karkain_temp.c: In function 'karkain_os_process_list':
+karkain_temp.c:547:45: warning: '%s' directive output may be truncated writing up to 255 bytes into a region of size 122 [-Wformat-truncation=]
+  547 |         snprintf(path, sizeof(path), "/proc/%s/comm", p);
+      |                                             ^~
+karkain_temp.c:547:9: note: 'snprintf' output between 12 and 267 bytes into a destination of size 128
+  547 |         snprintf(path, sizeof(path), "/proc/%s/comm", p);
+      |                  ^~~~~~~~~~~~~~~~~~~~~~~
+`
 
 func v130StderrShims(t *testing.T) (string, string, string) {
 	t.Helper()
@@ -43,6 +52,10 @@ func v130StderrShims(t *testing.T) (string, string, string) {
 	dir := t.TempDir()
 	goLog := filepath.Join(dir, "go.log")
 	gccLog := filepath.Join(dir, "gcc.log")
+	warnFile := filepath.Join(dir, "gcc-warning.txt")
+	if err := os.WriteFile(warnFile, []byte(v130ProcExitWarningText), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if runtime.GOOS == "windows" {
 		for _, tool := range []struct{ name, real, log string }{
 			{"go", goBin, goLog}, {"gcc", gccBin, gccLog},
@@ -50,7 +63,7 @@ func v130StderrShims(t *testing.T) (string, string, string) {
 			body := "@echo off\r\n" +
 				"echo " + tool.name + " %* >> \"" + tool.log + "\"\r\n"
 			if tool.name == "gcc" {
-				body += "echo " + v130ProcExitWarningText + " 1>&2\r\n"
+				body += "type \"" + warnFile + "\" 1>&2\r\n"
 			}
 			body += "\"" + tool.real + "\" %*\r\n"
 			if err := os.WriteFile(filepath.Join(dir, tool.name+".cmd"), []byte(body), 0o755); err != nil {
@@ -64,7 +77,7 @@ func v130StderrShims(t *testing.T) (string, string, string) {
 			body := "#!/bin/sh\n" +
 				"echo \"" + tool.name + " $*\" >> '" + tool.log + "'\n"
 			if tool.name == "gcc" {
-				body += "echo '" + v130ProcExitWarningText + "' >&2\n"
+				body += "cat '" + warnFile + "' >&2\n"
 			}
 			body += "exec '" + tool.real + "' \"$@\"\n"
 			if err := os.WriteFile(filepath.Join(dir, tool.name), []byte(body), 0o755); err != nil {
@@ -112,7 +125,7 @@ func TestPhaseV130C_ProcExitStdoutCleanUnderCompilerWarnings(t *testing.T) {
 	if !strings.Contains(stdout, "exit status 7") {
 		t.Errorf("stdout does not report the child's exit status 7:\nstdout=%q\nstderr=%q", stdout, errOut.String())
 	}
-	if strings.Contains(stdout, v130ProcExitWarningText) {
+	if strings.Contains(stdout, "karkain_temp.c:") || strings.Contains(stdout, "warning:") {
 		t.Errorf("compiler stderr leaked into program stdout:\n%s", stdout)
 	}
 
