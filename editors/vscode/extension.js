@@ -2,7 +2,7 @@
 //
 // Shell-out commands (check / compile / run / format) stay as-is. Language
 // intelligence (semantic highlighting, hover, go-to-definition,
-// autocompletion) is served by `karkain lsp` over stdio and wired here
+// autocompletion) is served by `kark lsp` over stdio and wired here
 // through a vscode-languageclient LanguageClient started on activation.
 // If the client library is not installed (`npm install` in this directory),
 // the shell-out commands keep working and activation logs one warning.
@@ -30,7 +30,7 @@ function startLanguageClient(context) {
   context.subscriptions.push(karkainClient.start());
 }
 
-// Diagnostic schema v1 mirrors `karkain check --format=json`:
+// Diagnostic schema v1 mirrors `kark check --format=json`:
 // [{ "file","line","column","severity","code","message" }]
 function compilerPath() {
   const c = vscode.workspace.getConfiguration('karkain');
@@ -43,7 +43,7 @@ function debuggerPath() {
 }
 
 // runDebug implements the `karkain.debug` command (Phase 140): build the
-// active .kark file with debug symbols (`karkain build -g`), then start a
+// active .kark file with debug symbols (`kark build -g`), then start a
 // cppdbg/gdb session on the produced binary. The build must succeed first —
 // starting the debugger on a stale or missing binary would debug the wrong
 // program, so any build failure surfaces as an error and never launches.
@@ -157,12 +157,12 @@ function activate(context) {
 
     vscode.commands.registerCommand('karkain.compile', () => {
       const doc = activeKarkainDocument();
-      if (doc) { runInTerminal('karkain build', ['build', doc.uri.fsPath]); }
+      if (doc) { runInTerminal('kark build', ['build', doc.uri.fsPath]); }
     }),
 
     vscode.commands.registerCommand('karkain.run', () => {
       const doc = activeKarkainDocument();
-      if (doc) { runInTerminal('karkain run', ['run', doc.uri.fsPath]); }
+      if (doc) { runInTerminal('kark run', ['run', doc.uri.fsPath]); }
     }),
 
     vscode.commands.registerCommand('karkain.debug', async () => {
@@ -174,7 +174,7 @@ function activate(context) {
         const { execFile } = require('child_process');
         const fs = require('fs');
         const path = document.uri.fsPath;
-        // `karkain fmt` rewrites the file in place and prints only a status
+        // `kark fmt` rewrites the file in place and prints only a status
         // line ("formatted."). The document must be replaced with the file's
         // new contents, never with that status text.
         const ok = await new Promise((resolve) => {

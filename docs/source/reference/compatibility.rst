@@ -76,10 +76,10 @@ Feature parity matrix
    * - Nested block comments (``/* /* */ */``)
      - Yes
      - No
-   * - ``karkain debug trace``
+   * - ``kark debug trace``
      - Yes
      - No
-   * - ``karkain prof``
+   * - ``kark prof``
      - Yes
      - No
    * - WASM target (``wasm32-wasi``)

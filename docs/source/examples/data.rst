@@ -61,7 +61,7 @@ Run any of them directly:
 
 .. code-block:: console
 
-   $ karkain run examples/05-data/01_word_frequency.kark
+   $ kark run examples/05-data/01_word_frequency.kark
 
 .. seealso::
 

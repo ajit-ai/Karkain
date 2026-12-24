@@ -2,7 +2,7 @@
 Test
 ====
 
-``karkain test`` discovers and runs native test files. A test file is any
+``kark test`` discovers and runs native test files. A test file is any
 ``*_test.kark`` file whose ``func test_*()`` functions become individual test
 cases.
 
@@ -11,7 +11,7 @@ Usage
 
 .. code-block:: console
 
-    $ karkain test [dir] [--filter <substring>]
+    $ kark test [dir] [--filter <substring>]
 
 - ``dir`` — a directory (recursive ``*_test.kark`` discovery) or a single
   ``*_test.kark`` file. Defaults to ``.``.
@@ -71,7 +71,7 @@ Each test reports PASS or FAIL; the run ends with the summary line
 
 .. code-block:: console
 
-    $ karkain test conformance/
+    $ kark test conformance/
       PASS test_integer_arithmetic      1.2ms
       PASS test_recursion_fib           1.5ms
       PASS test_while_loop              0.8ms
@@ -89,8 +89,8 @@ Known limitation
 ================
 
 The synthesized test driver does not yet support ``import`` statements
-(Phase 96 boundary); ``stdlib`` modules are validated through ``karkain run``
-instead of ``karkain test``.
+(Phase 96 boundary); ``stdlib`` modules are validated through ``kark run``
+instead of ``kark test``.
 
 .. seealso::
 

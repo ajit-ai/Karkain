@@ -127,7 +127,7 @@ func TestCLI_HelpListsNewCommands(t *testing.T) {
 	if err != nil {
 		t.Fatalf("karkain --help failed: %v", err)
 	}
-	for _, want := range []string{"karkain new", "karkain list", "karkain tree", "karkain update", "karkain remove"} {
+	for _, want := range []string{"kark new", "kark list", "kark tree", "kark update", "kark remove"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("--help should mention %q", want)
 		}

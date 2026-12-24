@@ -533,6 +533,11 @@ func psCurLiteral(state) {
     return tokenLiteral(tok, psSource(state))
 }
 
+func psPeekLiteral(state) {
+    Value tok = psPeekToken(state)
+    return tokenLiteral(tok, psSource(state))
+}
+
 // True when the current token is a primitive type keyword or a type name,
 // so `func f(x int)` / `func f() int` / `let x int = ...` all parse.
 func psIsTypeToken(state) {
@@ -656,14 +661,31 @@ func parseWithState(state) {
         // import "C" { ... }
         if (kind == TK_IMPORT()) {
             if (psPeekKind(state) == TK_STRING_LIT()) {
-                int content = psCurLiteral(state)
+                int content = psPeekLiteral(state)
+                psAdvance(state) // import
+                psAdvance(state) // quoted name
                 if (content == "C") {
-                    psAdvance(state) // import
-                    psAdvance(state) // "C"
                     Value cCode = parseCBlock(state)
                     imports = appendArray(imports, makeCImport(cCode, psLine(state)))
                     continue
                 }
+                // An unsupported quoted import (e.g. legacy stdlib "libc")
+                // is rejected here so its trailing block never reaches the
+                // expression/map-literal parser as a stray `{ ... }`.
+                psAddError(state, "unsupported quoted import '" + content + "' (expected \"C\")")
+                int depth = 0
+                if (psCurKind(state) == TK_LBRACE()) {
+                    while (psCurKind(state) != TK_EOF()) {
+                        int bk = psCurKind(state)
+                        if (bk == TK_LBRACE()) { depth = depth + 1 }
+                        if (bk == TK_RBRACE()) {
+                            depth = depth - 1
+                            if (depth == 0) { psAdvance(state); break }
+                        }
+                        psAdvance(state)
+                    }
+                }
+                continue
             }
             // module import
             if (psPeekKind(state) == TK_IDENT()) {
@@ -763,6 +785,12 @@ func parseWithState(state) {
                 if (funcNode != []) { stmts = appendArray(stmts, funcNode) }
                 continue
             }
+            // Unknown @attribute: report and consume the attribute name so
+            // recovery continues at the next line (Phase 105 multi-error).
+            string badAttr = psCurLiteral(state)
+            psAddError(state, "expected '@target(...)' attribute, got '@" + badAttr + "'")
+            psAdvance(state)
+            continue
             // Not a @target attribute Ã¢â‚¬â€ fall through to the expression path.
         }
 
@@ -1851,6 +1879,13 @@ func parseBinary(state, left, minPrec) {
 
         psAdvance(state) // consume operator
         Value right = parseBinary(state, [], prec + 1)
+        if (right == []) {
+            // Dangling binary operator (e.g. `return c + )`): report it and
+            // consume the stray closer so recovery continues cleanly.
+            psAddError(state, "expected expression after '" + op + "' operator")
+            if (psCurKind(state) == TK_RPAREN()) { psAdvance(state) }
+            return left
+        }
         left = makeBinary(op, left, right, psLine(state))
     }
 
@@ -2297,12 +2332,19 @@ func parseMapLit(state) {
     Value keys = []
     Value values = []
     while (psCurKind(state) != TK_RBRACE() && psCurKind(state) != TK_EOF()) {
+        int before = psPos(state)
         Value k = parseExpr(state)
         if (psCurKind(state) == TK_COLON()) { psAdvance(state) }
         Value v = parseExpr(state)
         if (k != []) { keys = appendArray(keys, k) }
         if (v != []) { values = appendArray(values, v) }
         if (psCurKind(state) == TK_COMMA()) { psAdvance(state) }
+        // Recovery guarantee: an unexpected token that parseExpr cannot
+        // consume must still advance the cursor, or recovery loops forever.
+        if (psPos(state) == before) {
+            psAddError(state, "unexpected token in map literal")
+            psAdvance(state)
+        }
     }
 
     if (psCurKind(state) == TK_RBRACE()) { psAdvance(state) }

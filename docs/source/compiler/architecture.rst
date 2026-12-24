@@ -90,7 +90,7 @@ Self-hosted kcc
 The self-hosted compiler (``src/compiler/*.kark``) implements the same
 pipeline — lex, parse, type check, C code generation — in Karkain
 itself. It is assembled into C23 and compiled with GCC. Since Phase 97
-kcc is the **default engine** for ``karkain check``/``build``/``run``/
+kcc is the **default engine** for ``kark check``/``build``/``run``/
 ``test``. The Go front end remains the fallback for the LSP, test runner,
 and features not yet ported.
 
@@ -190,7 +190,7 @@ Compiler independence
 
 Phase 120 established the first compiler component written entirely in
 Karkain and owned by the self-hosted compiler: the **KIR emitter**
-(``src/compiler/kir.kark``), gatewayed by ``kcc kir`` / ``karkain kir``.
+(``src/compiler/kir.kark``), gatewayed by ``kcc kir`` / ``kark kir``.
 See :doc:`kir` for its contract. The dependency inventory
 (``docs/inventory/compiler-dependencies.json``) classifies every compiler
 component as Go-only, Karkain-owned, or dual, and records KEEP/MIGRATE

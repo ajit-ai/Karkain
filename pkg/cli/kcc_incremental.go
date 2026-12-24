@@ -144,7 +144,7 @@ func BuildCommandIncrementalKCC(targetFile, outputPath string, cfg codegen.Confi
 	return BuildCommandIncremental(targetFile, outputPath, cfg, verbose, cacheDir)
 }
 
-// buildNativeIncremental is the native branch of `karkain build --incremental`.
+// buildNativeIncremental is the native branch of `kark build --incremental`.
 // One KOBJ per unit; an unchanged unit is replayed from the cache; the objects
 // are linked by kcc into the final image.
 func buildNativeIncremental(targetFile, outputPath string, cfg codegen.Config, verbose bool, cacheDir string) CommandResult {
@@ -197,7 +197,7 @@ func buildNativeIncremental(targetFile, outputPath string, cfg codegen.Config, v
 			objects = append(objects, objPath)
 			reused++
 			if verbose {
-				fmt.Printf("  karkain incremental object: reused %s\n", base)
+				fmt.Printf("  kark incremental object: reused %s\n", base)
 			}
 			continue
 		}
@@ -223,7 +223,7 @@ func buildNativeIncremental(targetFile, outputPath string, cfg codegen.Config, v
 		objects = append(objects, objPath)
 		compiled++
 		if verbose {
-			fmt.Printf("  karkain incremental object: compiled %s\n", base)
+			fmt.Printf("  kark incremental object: compiled %s\n", base)
 		}
 	}
 

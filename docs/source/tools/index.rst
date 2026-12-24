@@ -24,12 +24,12 @@ Quick start
 
 .. code-block:: console
 
-    $ karkain run hello.kark          # compile and run
-    $ karkain build hello.kark        # compile to native executable
-    $ karkain test                    # discover and run *_test.kark files
-    $ karkain fmt .                   # format all .kark files in place
-    $ karkain prof hello.kark         # profile a program
-    $ karkain target                  # list supported targets
+    $ kark run hello.kark          # compile and run
+    $ kark build hello.kark        # compile to native executable
+    $ kark test                    # discover and run *_test.kark files
+    $ kark fmt .                   # format all .kark files in place
+    $ kark prof hello.kark         # profile a program
+    $ kark target                  # list supported targets
 
 The toolchain has two compiler engines. The default is ``kcc`` (the
 self-hosted compiler); the Go front end is available via

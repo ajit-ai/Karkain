@@ -39,7 +39,7 @@ Run:
 
 .. code-block:: console
 
-   $ karkain run examples/13-finance/01_compound_interest.kark
+   $ kark run examples/13-finance/01_compound_interest.kark
 
 .. note::
 

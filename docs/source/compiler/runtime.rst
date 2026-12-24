@@ -132,7 +132,7 @@ Language surface: ``spawn``/``join``/``wait_all``, ``channel``/
 Profiling hooks
 ---------------
 
-Phase 110 (``karkain prof <file.kark>``) adds opt-in, aggregation-based
+Phase 110 (``kark prof <file.kark>``) adds opt-in, aggregation-based
 instrumentation. When ``Config.Profiling`` is set the codegen:
 
 - Emits a source-order function-id table (``profNameTableC``) and the
@@ -151,7 +151,7 @@ Trace hooks
 -----------
 
 Phase 112 trace instrumentation is gated by the ``KARKAIN_TRACE``
-preprocessor define. When ``karkain debug`` (``Config.Trace``) is used,
+preprocessor define. When ``kark debug`` (``Config.Trace``) is used,
 the generator emits ``#define KARKAIN_TRACE 1`` at the top of the C
 output, activating the ``#ifdef KARKAIN_TRACE`` blocks inside
 ``karkain_frame_enter``/``karkain_frame_leave``. Those blocks print

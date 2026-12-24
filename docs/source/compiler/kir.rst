@@ -15,7 +15,7 @@ helpers). It is:
 1. actual ``.kark`` source compiled by the Karkain toolchain,
 2. invoked through the real compiler path (the self-hosted ``kcc``),
 3. gated by the Phase 120 test suite (``pkg/cli/phase120_kir_test.go``),
-4. exercised end-to-end by ``kcc kir`` and the CLI ``karkain kir``.
+4. exercised end-to-end by ``kcc kir`` and the CLI ``kark kir``.
 
 The Go repository only routes to it: ``pkg/cli/kir.go``
 (``KCCKirCommand``) is a thin gateway that runs the Go-side syntax
@@ -27,8 +27,8 @@ Interface
 
 ::
 
-   karkain kir <file.kark>
-   karkain kir --verify <file.kark>
+   kark kir <file.kark>
+   kark kir --verify <file.kark>
    kcc kir <file>
    kcc verifykir <file>
 
@@ -68,7 +68,7 @@ participates in the proof. It runs in two places:
 - ``checkFile``: the DEFAULT kcc check path executes it after the Phase 99
   type checker — silent on success, ``error[K121]`` + no ``[ok]`` on
   drift (the CLI maps that to exit 3);
-- ``verifykir`` / ``karkain kir --verify``: the standalone, deterministic
+- ``verifykir`` / ``kark kir --verify``: the standalone, deterministic
   command form.
 
 This turns KIR from a CLI artifact (Phase 120) into an engine-internal
@@ -157,7 +157,7 @@ Boundaries
   consuming generated KIR as the input to code generation is tracked as a
   post-121 work item.
 - The self-hosted ``kcc kir`` path is the reference; there is no Go
-  engine fallback for ``karkain kir`` (``--verify`` included).
+  engine fallback for ``kark kir`` (``--verify`` included).
 - Line numbers in the text are those produced by the self-hosted
   lexer/parser on the assembled unit; they are stable and deterministic
   for a given input but are not asserted as file-absolute in the gate.

@@ -19,7 +19,7 @@ import (
 //
 // The kcc C23 path and the kcc native path are both deterministic for a given
 // source, compiler and flag set, but neither had a persistent cache: every
-// `karkain run` re-emitted C23 and invoked gcc (or kcc's native driver) again.
+// `kark run` re-emitted C23 and invoked gcc (or kcc's native driver) again.
 // This cache stores the FINAL artifact, not intermediate C, keyed by:
 //
 //   - artifact kind and target (c23 / native-<target>);

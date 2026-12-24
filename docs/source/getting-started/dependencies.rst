@@ -10,16 +10,16 @@ Commands
 
 .. code-block:: console
 
-    $ karkain init                       # create a project and karkain.toml
-    $ karkain pkg add mylib "1.0.0"      # add a dependency
-    $ karkain pkg add utils --source git --url https://github.com/bob/utils.git
-    $ karkain pkg add utils --source local --url ../utils
-    $ karkain pkg update                 # re-resolve, write karkain.lock
-    $ karkain pkg list                   # direct + transitive dependencies
-    $ karkain pkg tree                   # recursive dependency graph
-    $ karkain pkg fetch                  # fetch the locked versions
+    $ kark init                       # create a project and karkain.toml
+    $ kark pkg add mylib "1.0.0"      # add a dependency
+    $ kark pkg add utils --source git --url https://github.com/bob/utils.git
+    $ kark pkg add utils --source local --url ../utils
+    $ kark pkg update                 # re-resolve, write karkain.lock
+    $ kark pkg list                   # direct + transitive dependencies
+    $ kark pkg tree                   # recursive dependency graph
+    $ kark pkg fetch                  # fetch the locked versions
 
-``karkain init`` and ``karkain new`` create a fresh project with
+``kark init`` and ``kark new`` create a fresh project with
 ``karkain.toml``, ``src/main.kark`` and ``tests/main_test.kark``.
 
 Manifest
@@ -57,7 +57,7 @@ Dependencies resolve deterministically:
   fails with an explicit error rather than being faked.
 
 The deterministic resolver writes **``karkain.lock``** — the resolved,
-versioned graph with checksums. ``karkain pkg fetch`` retrieves exactly the
+versioned graph with checksums. ``kark pkg fetch`` retrieves exactly the
 locked versions; ``update`` re-resolves within the manifest constraints and
 rewrites the lockfile.
 

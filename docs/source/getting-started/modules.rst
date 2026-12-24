@@ -72,9 +72,9 @@ the private rule — their whole surface is the framework API.
 Known limitation
 ================
 
-The ``karkain test`` driver does not yet support ``import`` statements
+The ``kark test`` driver does not yet support ``import`` statements
 (Phase 96 boundary); the ``stdlib`` modules are validated through
-``karkain run`` instead.
+``kark run`` instead.
 
 .. seealso::
 

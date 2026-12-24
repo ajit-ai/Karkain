@@ -86,7 +86,7 @@ func incrementalCName(targetFile string) string {
 }
 
 // CacheDirFor returns the default incremental cache directory: `.karkain-cache`
-// next to the project root file, so `karkain clean` (which walks the project
+// next to the project root file, so `kark clean` (which walks the project
 // tree) removes it alongside source-anchored artifacts.
 func CacheDirFor(targetFile string) string {
 	return filepath.Join(filepath.Dir(effectiveRootFile(targetFile)), compiler.CacheDirName)
@@ -145,7 +145,7 @@ func BuildCommandIncremental(targetFile, outputPath string, cfg codegen.Config, 
 	// its lookup cost for the non-incremental path.
 	if IsNativeTarget(cfg.Target) {
 		return CommandResult{ExitCode: ExitUsage, Message: fmt.Sprintf(
-			"karkain build --incremental does not support --target %s: the C-free native backend emits one monolithic image in tens of microseconds, and a per-function split is not sound without a relocation model; build without --incremental",
+			"kark build --incremental does not support --target %s: the C-free native backend emits one monolithic image in tens of microseconds, and a per-function split is not sound without a relocation model; build without --incremental",
 			cfg.Target)}
 	}
 	if verbose {
@@ -263,7 +263,7 @@ func sameAbsPath(a, b string) bool {
 // printStatuses emits one line per module with its incremental status.
 func printStatuses(plan *compiler.Plan) {
 	for _, m := range plan.Modules {
-		fmt.Printf("  karkain incremental: %-11s %s\n", m.Status, m.Path)
+		fmt.Printf("  kark incremental: %-11s %s\n", m.Status, m.Path)
 	}
 }
 

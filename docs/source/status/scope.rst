@@ -140,9 +140,9 @@ may change between releases.
      - ``@target(gpu)`` WGSL compute kernels (Phase 138), compile-only
        guarantee. NPU quantization pipeline (Phase 78).
    * - Profiling diagnostics
-     - ``karkain prof`` — text/json/folded reports (Phase 110).
+     - ``kark prof`` — text/json/folded reports (Phase 110).
    * - Debug tracing
-     - Phase 112 debug-trace module and ``karkain dbg`` gdb backtraces (Phase 140).
+     - Phase 112 debug-trace module and ``kark dbg`` gdb backtraces (Phase 140).
    * - SIMD / vector types
      - ``@simd_*`` lane types (Phase 106) — x86 + ARM via portable helpers.
    * - Package manager
@@ -174,7 +174,7 @@ promised for the release candidate.
        complete. This is a locally built and published release, NOT a
        CI-green release. Building from source remains supported.
    * - Public package registry
-     - ``karkain pkg publish/search/login`` against an operated central
+     - ``kark pkg publish/search/login`` against an operated central
        registry. Local registry is implemented (Phase 135).
    * - Full-platform native backends
      - AArch64 native emitter, native macOS execution (Mach-O runner),
@@ -203,7 +203,7 @@ documented as environment-scoped — never silently wrong.
        are accepted by both engines via the Phase 117 parser alignment but
        are not the official surface.
    * - Cross-compilation
-     - Foreign triples require real cross-linkers; ``karkain build
+     - Foreign triples require real cross-linkers; ``kark build
        --target <foreign>`` fails deterministically with a toolchain error
        when none is installed. Never a silent host fallback.
    * - WASM execution

@@ -10,30 +10,46 @@ package cli
 // attribution files, and the unchanged v1.0.0 identity.
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// certifiedArchives are the exact 13 v1.0.0 artifact names validated against
-// the release checksums (docs/audit KARKAIN-1.0.0 certification §16 and the
-// releases/ directory).
-func certifiedArchives() []string {
-	return []string{
-		"karkain-v1.0.0-darwin-amd64.tar.gz",
-		"karkain-v1.0.0-darwin-arm64.tar.gz",
-		"karkain-v1.0.0-freebsd-amd64.tar.gz",
-		"karkain-v1.0.0-linux-386.tar.gz",
-		"karkain-v1.0.0-linux-amd64.tar.gz",
-		"karkain-v1.0.0-linux-arm.tar.gz",
-		"karkain-v1.0.0-linux-arm64.tar.gz",
-		"karkain-v1.0.0-linux-ppc64le.tar.gz",
-		"karkain-v1.0.0-linux-s390x.tar.gz",
-		"karkain-v1.0.0-netbsd-amd64.tar.gz",
-		"karkain-v1.0.0-openbsd-amd64.tar.gz",
-		"karkain-v1.0.0-windows-amd64.zip",
-		"karkain-v1.0.0-windows-arm64.zip",
+// gaMatrixSpecs is the single source of truth for the certified 13-archive
+// release matrix (matching ALL_MATRIX in .github/workflows/ci.yml and the
+// archive table in installation.rst). Its names derive from VERSION so a
+// version flip does not silently stale the pinning gate.
+type gaMatrixSpec struct {
+	goos, goarch, ext, format string
+}
+
+func gaMatrix() []gaMatrixSpec {
+	return []gaMatrixSpec{
+		{"windows", "amd64", ".exe", "zip"},
+		{"windows", "arm64", ".exe", "zip"},
+		{"linux", "amd64", "", "tar.gz"},
+		{"linux", "arm64", "", "tar.gz"},
+		{"linux", "arm", "", "tar.gz"},
+		{"linux", "386", "", "tar.gz"},
+		{"linux", "ppc64le", "", "tar.gz"},
+		{"linux", "s390x", "", "tar.gz"},
+		{"darwin", "amd64", "", "tar.gz"},
+		{"darwin", "arm64", "", "tar.gz"},
+		{"freebsd", "amd64", "", "tar.gz"},
+		{"netbsd", "amd64", "", "tar.gz"},
+		{"openbsd", "amd64", "", "tar.gz"},
 	}
+}
+
+func certifiedArchives(t *testing.T) []string {
+	t.Helper()
+	ver := strings.TrimSpace(mustRead(t, filepath.Join(repoRoot(t), "VERSION")))
+	archives := make([]string, 0, 13)
+	for _, s := range gaMatrix() {
+		archives = append(archives, fmt.Sprintf("karkain-v%s-%s-%s.%s", ver, s.goos, s.goarch, s.format))
+	}
+	return archives
 }
 
 // TestPhase120_GaEnvelope assembles the whole Phase 120 gate.
@@ -66,10 +82,13 @@ func TestPhase120_GaEnvelope(t *testing.T) {
 		if !strings.Contains(ci, "go test -p 1 ./pkg/lexer/...") {
 			t.Error("ci.yml unit-test step is not package-sequential (-p 1)")
 		}
-		// Build matrix must cover the certified 13-archive set.
-		for _, want := range []string{"goarch: arm", `goarch: "386"`, "- goos: netbsd", "- goos: openbsd"} {
+		// The dynamic ALL_MATRIX (introduced in v1.2.x CI stabilisation) must
+		// carry every one of the certified 13-archive targets.
+		for _, s := range gaMatrix() {
+			want := fmt.Sprintf(`{"goos":"%s","goarch":"%s","ext":"%s","format":"%s"}`,
+				s.goos, s.goarch, s.ext, s.format)
 			if !strings.Contains(ci, want) {
-				t.Errorf("ci.yml build matrix missing %q", want)
+				t.Errorf("ci.yml ALL_MATRIX missing %q", want)
 			}
 		}
 		for _, bad := range []string{"armv7", "goarch: i386"} {
@@ -84,7 +103,7 @@ func TestPhase120_GaEnvelope(t *testing.T) {
 
 	t.Run("InstallDocsMatchCertifiedArchives", func(t *testing.T) {
 		doc := mustRead(t, filepath.Join(root, "docs", "source", "getting-started", "installation.rst"))
-		for _, arch := range certifiedArchives() {
+		for _, arch := range certifiedArchives(t) {
 			if !strings.Contains(doc, arch) {
 				t.Errorf("installation.rst missing certified archive %q", arch)
 			}

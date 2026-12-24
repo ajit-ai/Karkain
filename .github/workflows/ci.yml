@@ -417,6 +417,9 @@ jobs:
 
       # v1.3.0 GA S2-A: check is orchestrated by src/compiler/kark_cli.kark;
       # the Go layer only maps [ok] to an exit code (temporary until S3).
+      - name: Run v1.3.0 native check ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeCheck' -count=1 -timeout 20m
+
       - name: Run v1.3.0 GA S2-A native check gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
 
@@ -501,6 +504,9 @@ jobs:
 
       - name: Run v1.3.0 log/config stdlib gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_LogAndConfigBothEngines$' -count=1 -timeout 20m
+
+      - name: Run v1.3.0 kcc pkg-new ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_PkgNew' -count=1 -timeout 20m
 
       # v1.2.50: executable atomic litmus programs.
       - name: Run v1.2.50 atomic litmus gate
@@ -1142,6 +1148,9 @@ jobs:
 
       # v1.3.0 GA S2-A: check is orchestrated by src/compiler/kark_cli.kark;
       # the Go layer only maps [ok] to an exit code (temporary until S3).
+      - name: Run v1.3.0 native check ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeCheck' -count=1 -timeout 20m
+
       - name: Run v1.3.0 GA S2-A native check gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
 
@@ -1226,6 +1235,9 @@ jobs:
 
       - name: Run v1.3.0 log/config stdlib gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_LogAndConfigBothEngines$' -count=1 -timeout 20m
+
+      - name: Run v1.3.0 kcc pkg-new ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_PkgNew' -count=1 -timeout 20m
 
       # v1.2.50: executable atomic litmus programs.
       - name: Run v1.2.50 atomic litmus gate
@@ -1354,6 +1366,9 @@ jobs:
 
       - name: Run Phase 135 local-registry gate
         run: go test ./pkg/cli/ -run 'TestPhase135' -count=1
+
+      - name: Run kcc source-tree resolution from unrelated CWD gate
+        run: go test ./pkg/cli/ -run 'TestPhaseKCCRepoRoot_' -count=1
 
       - name: Run concurrency-runtime freshness gate
         # The self-hosted concurrency emitter (src/compiler/conc_runtime.kark)

@@ -18,7 +18,7 @@ Before you file
 1. Find the smallest command that reproduces the problem. Two lines of
    ``.kark`` are better than two hundred.
 2. Run it on the **current** build of the toolchain:
-   ``karkain run <file>`` with ``KARKAIN_ENGINE` unset (the default ``kcc``
+   ``kark run <file>`` with ``KARKAIN_ENGINE` unset (the default ``kcc``
    engine) and, if relevant, again with ``KARKAIN_ENGINE=go``.
 3. Reproduce twice. If the result is nondeterministic, say so explicitly.
 
@@ -37,12 +37,12 @@ Every report needs the following. None of these require private data.
    * - Field
      - How to gather it
    * - Karkain version
-     - ``karkain --version`` (e.g. ``Karkain Compiler v1.2.0
+     - ``kark --version`` (e.g. ``Karkain Compiler v1.2.0
        (windows/amd64, Stable Build)``).
    * - OS
      - e.g. ``Windows 11``, ``Ubuntu 24.04``; include the architecture.
    * - Architecture
-     - ``karkain target`` prints the host triple, or use ``uname -m`` /
+     - ``kark target`` prints the host triple, or use ``uname -m`` /
        ``$env:PROCESSOR_ARCHITECTURE``.
    * - Engine
      - The ``KARKAIN_ENGINE`` value you used, or "default (kcc)".
@@ -69,9 +69,9 @@ that shows the divergence:
 .. code-block:: text
 
    # shell / PowerShell
-   karkain check repro.kark
-   karkain run  repro.kark
-   KARKAIN_ENGINE=go karkain run repro.kark
+   kark check repro.kark
+   kark run  repro.kark
+   KARKAIN_ENGINE=go kark run repro.kark
    echo Exit: $LASTEXITCODE   # or $?
 
 For a panic or crash, add steps 1-3 from the compilation pipeline

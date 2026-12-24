@@ -121,8 +121,8 @@ Invariants shared by every implemented module
 * Module functions are part of the framework API, so the ``public`` privacy
   rule does not apply to ``stdlib``; every function may be called unqualified
   or namespace-qualified (``str_to_upper(x)`` == ``std.string.str_to_upper(x)``).
-* The ``karkain test`` driver does not yet support ``import`` statements
-  (Phase 96 boundary); the modules are validated through ``karkain run``.
+* The ``kark test`` driver does not yet support ``import`` statements
+  (Phase 96 boundary); the modules are validated through ``kark run``.
 
 .. toctree::
    :maxdepth: 2

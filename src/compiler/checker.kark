@@ -1105,6 +1105,18 @@ func ckCheckArmBody(tab, arm, loop) {
     tab[4] = saved
 }
 
+// checkTargetAttr validates the @target(<name>) attribute on a FuncDecl node.
+// The kcc parser preserves the attribute as an inert C comment (Phase 98), so
+// an unknown target would otherwise silently pass every native check/build/run
+// path. This mirrors Go's sema.NPUAnalyzer.Analyze (cpu, npu, gpu) with the
+// same error code and wording.
+func checkTargetAttr(tab, s) {
+    string t = funcTarget(s)
+    if (t == "" || t == "cpu" || t == "npu" || t == "gpu") { return }
+    ckAddError(tab, "K004", funcLine(s),
+        "@target(" + t + "): unknown execution target; supported targets: cpu, npu, gpu")
+}
+
 func checkStmt(tab, s, loop) {
     // Empty nodes arrive from constructs the self-hosted parser cannot fully
     // realize (e.g. a bare `return` yields an empty value node). They carry no
@@ -1113,6 +1125,7 @@ func checkStmt(tab, s, loop) {
     string nt = getNodeType(s)
 
     if (nt == "FuncDecl") {
+        checkTargetAttr(tab, s)
         checkFuncDecl(tab, s, 1)
         return
     }
@@ -2635,7 +2648,7 @@ func typeCheckProgram(ast) {
     while (i < len(stmts)) {
         Value s = stmts[i]
         string nt = getNodeType(s)
-        if (nt == "FuncDecl") { checkFuncDecl(tab, s, 0) }
+        if (nt == "FuncDecl") { checkTargetAttr(tab, s); checkFuncDecl(tab, s, 0) }
         if (nt == "KernelDecl") { checkKernelDecl(tab, s) }
         i = i + 1
     }

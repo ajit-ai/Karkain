@@ -56,7 +56,7 @@ func collectResolveDiagnostics(targetFile string, src string, resolveErrs []sema
 }
 
 // AnalyzeSource is the canonical front-end diagnostic pass shared by the CLI
-// (`karkain check`) and the LSP. It runs lex+parse, macro expansion, whole-
+// (`kark check`) and the LSP. It runs lex+parse, macro expansion, whole-
 // program name resolution, the kernel analyzer and the Phase 83 warning
 // pass over an already-assembled source unit, returning the first failing
 // stage's structured error diagnostics, the collected warnings, and the
@@ -175,7 +175,7 @@ func collectUnusedWarnings(file string, src string, warns []sema.Warning) []diag
 // program that has already been lexed, parsed and macro-expanded by the caller
 // (parseSource). Errors short-circuit exactly like the check path (resolve
 // before NPU), producing the same structured diagnostics and exit contract so
-// `karkain build`/`karkain run` reject semantically invalid programs with a
+// `kark build`/`kark run` reject semantically invalid programs with a
 // clean `error[K00x]` report and ExitCompile — never raw compiler noise from
 // codegen of an un-resolvable program. Returns nil when the program resolves.
 func runSemanticPreflight(file, src string, srcMap sema.SourceMap, prog *parser.Program) []diagnostics.Diagnostic {

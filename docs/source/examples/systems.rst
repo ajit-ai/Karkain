@@ -57,7 +57,7 @@ Run it from anywhere — files are created in the current working directory:
 
 .. code-block:: console
 
-   $ karkain run examples/03-systems/01_file_io.kark
+   $ kark run examples/03-systems/01_file_io.kark
 
 Concurrency pipeline
 --------------------
@@ -69,7 +69,7 @@ through three serialized messages.
 
 Caveat: the concurrency language surface runs on the **Go engine**. kcc
 parity is deferred, so the example is compiled and run with the Go front end
-(``karkain run --engine go``).
+(``kark run --engine go``).
 
 .. code-block:: kark
 
@@ -147,7 +147,7 @@ Build it with the explicit cross/foreign target and run it under
 
 .. code-block:: console
 
-   $ karkain build examples/wasm/hello.kark --target wasm32-wasi
+   $ kark build examples/wasm/hello.kark --target wasm32-wasi
    $ wasmtime run <output>.wasm
 
 Expected output (verified byte-exact):
@@ -181,4 +181,4 @@ production-candidate classification.
 
    :doc:`/stdlib/io` — the importable I/O module.
    :doc:`/targets/host-targets` — targets supported on this host.
-   :doc:`/tools/build` — the ``karkain build`` command and its target flag.
+   :doc:`/tools/build` — the ``kark build`` command and its target flag.

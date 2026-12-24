@@ -36,7 +36,7 @@ claim more than its gate demonstrates.
        ``TestPhase146_BareGenericRejected``,
        ``TestPhase146C_BareGenericRejectedKCC``,
        ``TestPhase146C_ArityMismatchRejectedKCC``;
-       ``karkain explain K115``
+       ``kark explain K115``
    * - Index-then-call demotion (Phase 133 preserved)
      - Stable
      - Go + kcc
@@ -721,7 +721,7 @@ C23 or Go backend is involved in the link.
      - Planned
      - kcc
      - Explicit named refusal; no image is written
-   * - ``karkain build --incremental --target native-*`` (per-unit KOBJ cache)
+   * - ``kark build --incremental --target native-*`` (per-unit KOBJ cache)
      - Stable
      - kcc
      - ``TestPhaseV1241Inc_ChangedUnitRebuildAndReuse``,
@@ -1287,7 +1287,7 @@ wrappers refuse by name. Full native ``stdlib_v2`` parity is NOT claimed.
 kcc-owned `pkg deps` (v1.3.0 condition 4)
 =========================================
 
-``karkain pkg deps`` is owned by ``src/compiler/main.kark`` under the kcc
+``kark pkg deps`` is owned by ``src/compiler/main.kark`` under the kcc
 engine and produces the same deterministic sorted listing on both engines.
 ``--tree``, ``--outdated`` and other PM commands remain Go-owned.
 

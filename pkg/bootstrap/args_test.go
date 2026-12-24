@@ -77,7 +77,7 @@ const helloKar = `func main() {
 // Argument Test 1: No arguments -> usage text, exit 0.
 func TestArgs_NoArguments(t *testing.T) {
 	out, code := runCompiler1(t)
-	if !strings.Contains(out, "Usage: karkain") {
+	if !strings.Contains(out, "Usage: kark") {
 		t.Fatalf("expected usage text, got: %q", out)
 	}
 	if code != 0 {
@@ -88,7 +88,7 @@ func TestArgs_NoArguments(t *testing.T) {
 // Argument Test 2: One argument (a command with nothing else) -> usage.
 func TestArgs_OneArgument(t *testing.T) {
 	out, code := runCompiler1(t, "build")
-	if !strings.Contains(out, "Usage: karkain build") {
+	if !strings.Contains(out, "Usage: kark build") {
 		t.Fatalf("expected build usage text, got: %q", out)
 	}
 	if code != 0 {

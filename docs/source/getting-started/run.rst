@@ -2,14 +2,14 @@
 Run
 ====
 
-``karkain run`` compiles a ``.kark`` file and executes it in one step.
+``kark run`` compiles a ``.kark`` file and executes it in one step.
 
 Usage
 =====
 
 .. code-block:: console
 
-    $ karkain run <file.kark> [--engine go|kcc] [--target <target>] [--verbose]
+    $ kark run <file.kark> [--engine go|kcc] [--target <target>] [--verbose]
 
 Options:
 
@@ -37,12 +37,12 @@ Examples
 
 .. code-block:: console
 
-    $ karkain run hello.kark
+    $ kark run hello.kark
     Hello, Karkain!
 
-    $ karkain run --engine go hello.kark     # force the Go front end
+    $ kark run --engine go hello.kark     # force the Go front end
 
-    $ karkain run --verbose hello.kark       # show the pipeline
+    $ kark run --verbose hello.kark       # show the pipeline
 
 Program arguments
 =================

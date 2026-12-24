@@ -23,7 +23,7 @@ produce code, and agree on what compiled programs print.
        ``pkg/ir/ssa``, ``pkg/ir/hir``
    * - **kcc (self-hosted)**
      - A Karkain-to-C23 transpiler written in Karkain itself. The default
-       engine for ``karkain check``/``build``/``run``/``test``. Produces
+       engine for ``kark check``/``build``/``run``/``test``. Produces
        byte-identical C output on both engines. Also owns the Karkain IR
        (KIR) emitter — the first compiler component written entirely in
        Karkain (Phase 120).

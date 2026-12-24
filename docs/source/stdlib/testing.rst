@@ -20,9 +20,9 @@ Importing
 
 .. note::
 
-   The ``karkain test`` driver does not yet support ``import`` statements
+   The ``kark test`` driver does not yet support ``import`` statements
    (Phase 96 boundary). ``std.testing`` is therefore validated through
-   ``karkain run``, exactly like the other ``stdlib`` modules.
+   ``kark run``, exactly like the other ``stdlib`` modules.
 
 Module reference
 ----------------

@@ -2,7 +2,7 @@
 Debug
 =====
 
-``karkain debug`` compiles and runs a ``.kark`` file with function-level
+``kark debug`` compiles and runs a ``.kark`` file with function-level
 execution tracing enabled.
 
 Usage
@@ -10,7 +10,7 @@ Usage
 
 .. code-block:: console
 
-    $ karkain debug <file.kark> [--engine go]
+    $ kark debug <file.kark> [--engine go]
 
 Options:
 
@@ -28,8 +28,8 @@ there is no silent fallback:
 
 .. code-block:: console
 
-    $ karkain debug --engine kcc app.kark
-    Debug Error: karkain debug supports the Go engine only; the self-hosted
+    $ kark debug --engine kcc app.kark
+    Debug Error: kark debug supports the Go engine only; the self-hosted
     kcc engine is not yet trace-aware (deferred, Phase 112 boundary).
 
 Trace output
@@ -40,7 +40,7 @@ stderr, while the program's normal stdout passes through unmodified:
 
 .. code-block:: console
 
-    $ karkain debug fib.kark
+    $ kark debug fib.kark
     karkain:fib.kark:enter main
     karkain:fib.kark:enter fibonacci
     karkain:fib.kark:enter fibonacci
@@ -55,31 +55,31 @@ The trace format is ``karkain:<file>:enter <func>`` on entry and
 Implementation
 ==============
 
-``karkain debug`` runs the ordinary ``run`` pipeline with ``Config.Trace``
+``kark debug`` runs the ordinary ``run`` pipeline with ``Config.Trace``
 set, which emits ``#define KARKAIN_TRACE 1`` in the generated C. The
 existing ``karkain_frame_enter`` / ``karkain_frame_leave`` runtime hooks
 (shared by both engines) print the enter/leave lines to stderr when the
 define is present.
 
-Tracing is strictly opt-in: ``karkain run`` and ``karkain build`` never
+Tracing is strictly opt-in: ``kark run`` and ``kark build`` never
 enable it.
 
 Scope
 =====
 
 This is function-level enter/leave tracing only. There is no source-line
-stepping, breakpoint support, or variable inspection from ``karkain debug``
-itself — for a live debugger walk, see ``karkain dbg`` below.
+stepping, breakpoint support, or variable inspection from ``kark debug``
+itself — for a live debugger walk, see ``kark dbg`` below.
 
-Live walk: ``karkain dbg``
+Live walk: ``kark dbg``
 ==========================
 
-Phase 140 adds ``karkain dbg``, which builds with debug symbols and walks
+Phase 140 adds ``kark dbg``, which builds with debug symbols and walks
 the program under GDB, rendering a Karkain-level backtrace:
 
 .. code-block:: console
 
-    $ karkain dbg prog.kark
+    $ kark dbg prog.kark
     karkain_dbg trace: prog.kark
     #0 inner at prog.kark:6
     #1 outer at prog.kark:17

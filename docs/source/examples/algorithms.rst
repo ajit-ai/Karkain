@@ -17,7 +17,7 @@ dynamic-programming table — each pinned byte-identical on both engines by
 
 This page documents the classical recursion/iteration set: **factorial**,
 **fibonacci**, **gcd**, **lcm**, **power** and **sieve**. All outputs below
-were captured by running each program through ``karkain run`` on the default
+were captured by running each program through ``kark run`` on the default
 engine.
 
 -------------

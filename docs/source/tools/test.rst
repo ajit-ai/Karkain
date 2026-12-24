@@ -2,7 +2,7 @@
 Test
 ====
 
-``karkain test`` discovers and runs native test files.
+``kark test`` discovers and runs native test files.
 
 For the full test documentation — assertions, the ``std.testing`` module,
 runner output and exit codes — see :doc:`/getting-started/test`.
@@ -10,17 +10,17 @@ runner output and exit codes — see :doc:`/getting-started/test`.
 Summary
 =======
 
-- ``karkain test [dir] [--filter <substring>]`` — discover and run
+- ``kark test [dir] [--filter <substring>]`` — discover and run
   ``*_test.kark`` files; any ``func test_*()`` function becomes a test
   case.
 - Three assertion builtins: ``assert(cond)``, ``assert_eq(a, b)`` and
   ``assert_ne(a, b)``; see also the :doc:`/stdlib/testing` module.
-- ``karkain test --compile [dir]`` runs the compile pass/fail corpus
+- ``kark test --compile [dir]`` runs the compile pass/fail corpus
   (diagnostics lint pipeline, exit 4 on failure).
 
 .. code-block:: console
 
-    $ karkain test conformance/
+    $ kark test conformance/
       PASS test_integer_arithmetic      1.2ms
       PASS test_recursion_fib           1.5ms
 

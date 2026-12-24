@@ -9,7 +9,7 @@ continue as historical lines); the 1.1.0 and 1.0.0 stories are preserved below
 as history.
 
 Versioning: the CLI reports ``Karkain Compiler v1.2.0`` via
-``karkain --version``; the public label progressed Developer Preview (115,
+``kark --version``; the public label progressed Developer Preview (115,
 v0.115.x) -> Beta 1 (117-118, v0.117.x) -> **1.0.0 (Stable)** (Phase 119) ->
 **1.1.0 (Stable)** (Phase 142) -> **1.2.0 (Stable)** (Native Independence).
 
@@ -26,7 +26,7 @@ v1.2.0 - Native Independence (current)
    * - Theme
      - **Sovereignty I - Off C, Off Go.** The native targets are emitted by the
        SELF-HOSTED compiler, not by a C compiler and not by the Go backend:
-       ``karkain build --target native-x86_64-<os>`` produces an image with
+       ``kark build --target native-x86_64-<os>`` produces an image with
        no ``gcc`` and no ``go`` on ``PATH``.
    * - What shipped
      - The native VALUE MODEL in the self-hosted engine: arrays, the heap
@@ -75,8 +75,8 @@ v1.1.0 - Stable Build (historical)
      - Stdlib freeze + SemVer policy (132); first-class ``fn`` values (133);
        incremental v2 (134); local registry (135); LSP v2 (136);
        concurrency parity, 08-concurrency Stable (137); ``@target(gpu)``
-       WGSL kernels (138); new triples + WASM structs + ``karkain wit``
-       (139); ``karkain dbg`` + VS Code debug surface (140); SimplifyCFG
+       WGSL kernels (138); new triples + WASM structs + ``kark wit``
+       (139); ``kark dbg`` + VS Code debug surface (140); SimplifyCFG
        optimizer pass + profile cell counts + measured RSS table (141);
        ``std.net``/``std.http``/``std.db`` (125A); ``std.numerics`` (126)
    * - Compatibility
@@ -109,7 +109,7 @@ v1.0.0 — Stable Build (historical)
        (``error[K002]`` Go / ``error[K102]`` kcc) — same contract as ``check``
    * - Error codes
      - Numeric codes (K001-K008, K100, K101–K115) documented by
-       ``karkain explain`` and ``explain --list``
+       ``kark explain`` and ``explain --list``
    * - Standard library
      - Public modules hardened: ``std.string``, ``std.collections``,
        ``std.io``, ``std.encoding``, ``std.crypto``, ``std.testing`` with new
@@ -146,7 +146,7 @@ v1.0.0 — Stable Build (historical)
 
 Entry requirements for every release note entry
 
-* The CLI version reported by ``karkain --version``.
+* The CLI version reported by ``kark --version``.
 * What is newly Implemented (gated) vs experimental vs planned.
 * Any behavior changes that might break existing programs.
 

@@ -2,7 +2,7 @@
 Debug
 =====
 
-``karkain debug`` compiles and runs a ``.kark`` file with function-level
+``kark debug`` compiles and runs a ``.kark`` file with function-level
 execution tracing enabled.
 
 Usage
@@ -10,7 +10,7 @@ Usage
 
 .. code-block:: console
 
-    $ karkain debug <file.kark> [--engine go]
+    $ kark debug <file.kark> [--engine go]
 
 Engine
 ======
@@ -21,8 +21,8 @@ silent fallback:
 
 .. code-block:: console
 
-    $ karkain debug --engine kcc app.kark
-    Debug Error: karkain debug supports the Go engine only; the self-hosted
+    $ kark debug --engine kcc app.kark
+    Debug Error: kark debug supports the Go engine only; the self-hosted
     kcc engine is not yet trace-aware (deferred, Phase 112 boundary).
 
 Trace output
@@ -33,7 +33,7 @@ while the program's normal stdout passes through unmodified:
 
 .. code-block:: console
 
-    $ karkain debug fib.kark
+    $ kark debug fib.kark
     karkain:fib.kark:enter main
     karkain:fib.kark:enter fibonacci
     karkain:fib.kark:enter fibonacci
@@ -45,11 +45,11 @@ while the program's normal stdout passes through unmodified:
 Implementation
 ==============
 
-``karkain debug`` runs the ordinary ``run`` pipeline with ``Config.Trace``
+``kark debug`` runs the ordinary ``run`` pipeline with ``Config.Trace``
 set, which emits ``#define KARKAIN_TRACE 1`` in the generated C. The existing
 ``karkain_frame_enter`` / ``karkain_frame_leave`` runtime hooks (shared by
 both engines) print ``karkain:<file>:enter <func>`` / ``leave <func>`` to
-stderr when the define is present. ``karkain run`` and ``karkain build`` never
+stderr when the define is present. ``kark run`` and ``kark build`` never
 enable tracing — it is strictly opt-in.
 
 Scope

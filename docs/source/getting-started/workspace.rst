@@ -26,7 +26,7 @@ Create a workspace root with two members, ``app`` and ``library``:
 .. code-block:: text
 
     workspace/
-      karkain.toml       # workspace manifest (karkain init / workspace)
+      karkain.toml       # workspace manifest (kark init / workspace)
       app/
         karkain.toml     # app manifest
         src/
@@ -41,9 +41,9 @@ Setup
 
 .. code-block:: console
 
-    $ karkain workspace init              # in the workspace root
-    $ karkain workspace add app
-    $ karkain workspace add library
+    $ kark workspace init              # in the workspace root
+    $ kark workspace add app
+    $ kark workspace add library
 
 Each member directory gets a manifest. The ``library`` member exposes its
 API from a **non-main** module (the assembly keeps only the root file's
@@ -68,9 +68,9 @@ Build, test and run the whole workspace:
 
 .. code-block:: console
 
-    $ karkain workspace build
-    $ karkain workspace test
-    $ karkain workspace run
+    $ kark workspace build
+    $ kark workspace test
+    $ kark workspace run
 
 Members are processed in dependency order — a member that depends on
 another builds after it. A dependency cycle is rejected before any build.

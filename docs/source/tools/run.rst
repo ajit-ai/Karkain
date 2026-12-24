@@ -2,7 +2,7 @@
 Run
 ===
 
-``karkain run`` compiles a ``.kark`` file and executes it in one step.
+``kark run`` compiles a ``.kark`` file and executes it in one step.
 
 For the full run documentation — options, engine selection, runtime
 errors and exit codes — see :doc:`/getting-started/run`.
@@ -10,7 +10,7 @@ errors and exit codes — see :doc:`/getting-started/run`.
 Summary
 =======
 
-- ``karkain run <file.kark> [--engine go|kcc] [--target <target>]`` —
+- ``kark run <file.kark> [--engine go|kcc] [--target <target>]`` —
   compile and run in one step.
 - The program's stdout passes through to the terminal unchanged;
   diagnostics and tracing go to stderr.
@@ -19,7 +19,7 @@ Summary
 
 .. code-block:: console
 
-    $ karkain run hello.kark
+    $ kark run hello.kark
     Hello, Karkain!
 
 Exit codes: ``0`` success, ``1`` program failure, ``3`` compilation

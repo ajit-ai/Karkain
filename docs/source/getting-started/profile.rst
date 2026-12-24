@@ -2,7 +2,7 @@
 Profile
 =======
 
-``karkain prof`` compiles and runs a ``.kark`` program once with opt-in
+``kark prof`` compiles and runs a ``.kark`` program once with opt-in
 profiling instrumentation and reports deterministic per-function data.
 
 Usage
@@ -10,7 +10,7 @@ Usage
 
 .. code-block:: console
 
-    $ karkain prof <file.kark> [--format text|json|folded] [--output <path>]
+    $ kark prof <file.kark> [--format text|json|folded] [--output <path>]
 
 Options:
 
@@ -27,8 +27,8 @@ Profiling is a **Go-engine-only** capability. ``kcc`` and the WASM
 
 .. code-block:: console
 
-    $ karkain prof --engine kcc app.kark
-    Profiling Error: karkain prof supports the Go engine only; the
+    $ kark prof --engine kcc app.kark
+    Profiling Error: kark prof supports the Go engine only; the
     self-hosted kcc engine is not yet profiler-aware (deferred, ...).
 
 What is measured
@@ -58,7 +58,7 @@ Instrumentation capacity is bounded: at most 512 functions and 4096 distinct
 call-graph edges. When the program exceeds the bounds, counts are truncated
 and the report sets an overflow flag (a ``note:`` line in text output).
 
-Profiling is strictly opt-in — ``karkain run`` and ``karkain build`` never
+Profiling is strictly opt-in — ``kark run`` and ``kark build`` never
 instrument the program.
 
 Exit codes

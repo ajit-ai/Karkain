@@ -117,10 +117,10 @@ For a maintainer producing a local source release:
 .. code-block:: text
 
    1. git checkout the tagged commit (clean tree).
-   2. karkain --version                     # matches the tag
+   2. kark --version                     # matches the tag
    3. go clean -cache                  # optional: clean build machine
    4. go build -o karkain ./cmd/karkain     # release binary
-   5. ./karkain --version
+   5. ./kark --version
    6. scripts/verify-install.ps1            # verify install + smoke
    7. python -m sphinx -b html -W --keep-going docs/source docs/build/html
    8. python -m sphinx -b linkcheck -W docs/source docs/build/linkcheck
