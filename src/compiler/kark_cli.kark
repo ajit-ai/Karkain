@@ -239,6 +239,123 @@ func karkBuildFile(path, target, outPath) {
     buildNativeFile(path, target, 0, outPath, 0, 0)
 }
 
+// v1.3.0 GA TASK 2B1: public `kark build` orchestration in Karkain.
+//
+// Unlike the S2-C `kark-build` command (which only handles C-free native
+// targets and prints the image hex), this driver owns the FULL public build
+// contract: target selection (native-first with K145/K139 disclosure fallback
+// to C23), C23 generation, the shared native link model (natLinkCommand),
+// --output / --compile-only artifacts and the [kark-exit] N launcher protocol.
+// The Go CLI only resolves kcc, provides a sandbox CWD and maps the status.
+func natProfileOptFlag(profile) {
+    if (profile == "release") { return "-O2" }
+    if (profile == "size") { return "-Os" }
+    return "-O0"
+}
+
+func natPublicDefaultOut(path) {
+    string exe = replaceExtension(path, "")
+    if (endsWith(exe, ".exe") == 0) { exe = exe + ".exe" }
+    return exe
+}
+
+func karkPublicBuild(path, target, outPath, compileOnly, profile) {
+    Value prep = natPrepare(path, 1)
+    int status = int(prep[0])
+    if (status < 0) {
+        print("[kark-exit] 3")
+        return
+    }
+    if (status == 0) {
+        natPrintTypeErrors(prep[3])
+        print("[kark-exit] 3")
+        return
+    }
+    Value ast = prep[1]
+
+    int wantNative = 0
+    int implicit = 0
+    if (target == "" || target == "native") {
+        wantNative = 1
+        implicit = 1
+        target = natHostTarget()
+    } else if (isNativeTarget(target) == 1) {
+        wantNative = 1
+    }
+
+    if (wantNative == 1) {
+        int nos = natTargetOSNum(target)
+        Value nres = natKIRLower(ast, path, nos, 0, 1, 0)
+        if (nres[0] == "") {
+            string imgOut = outPath
+            if (imgOut == "") { imgOut = natPublicDefaultOut(path) }
+            int wrote = writeBytes(imgOut, nres[1])
+            if (wrote == 0) {
+                print("error[K145]: cannot write native image " + imgOut)
+                print("[kark-exit] 3")
+                return
+            }
+            print("[ok] " + imgOut)
+            print("[kark-exit] 0")
+            return
+        }
+        if (implicit == 0 || (contains(nres[0], "error[K145]") == 0 && contains(nres[0], "error[K139]") == 0)) {
+            print(nres[0])
+            print("[kark-exit] 3")
+            return
+        }
+        print("native backend declined; using c23 backend: " + nres[0])
+    }
+
+    // C23 path: generate from the SAME AST and link through the shared model.
+    let cCode = generate(ast, "c23", fileBaseName(path))
+    if (compileOnly == 1) {
+        string userC23 = replaceExtension(path, ".c23")
+        let cf = createFile(userC23)
+        writeToFile(cf, cCode)
+        closeFile(cf)
+        print("[ok] " + userC23 + " (c23)")
+        print("[kark-exit] 0")
+        return
+    }
+
+    string tempPath = "karkain_temp.c"
+    let f = createFile(tempPath)
+    writeToFile(f, cCode)
+    closeFile(f)
+    string opt = natProfileOptFlag(profile)
+    string baseCmd = "gcc -std=c2x " + opt + " -o karkain_temp " + tempPath + " -D_POSIX_C_SOURCE=200809L -Wno-psabi -lm"
+    string compileCmd = natLinkCommand(baseCmd, cCode)
+    if (compileCmd == "?") {
+        natLinkRefuseMissingSource()
+        removeFile(tempPath)
+        print("[kark-exit] 3")
+        return
+    }
+    let cc = system(compileCmd)
+    if (cc != 0) {
+        removeFile(tempPath)
+        print("[kark-exit] 3")
+        return
+    }
+    string exe = "karkain_temp"
+    if (osctl_fs_exists("karkain_temp.exe") != 0) { exe = "karkain_temp.exe" }
+    string dst = outPath
+    if (dst == "") { dst = natPublicDefaultOut(path) }
+    let srcData = readBytes(exe)
+    int bw = writeBytes(dst, srcData)
+    removeFile(tempPath)
+    removeFile("karkain_temp")
+    if (osctl_fs_exists("karkain_temp.exe") != 0) { removeFile("karkain_temp.exe") }
+    if (bw == 0) {
+        print("error[K145]: cannot write executable " + dst)
+        print("[kark-exit] 3")
+        return
+    }
+    print("[ok] " + dst)
+    print("[kark-exit] 0")
+}
+
 // v1.3.0 GA S2-D: native Karkain orchestration for `kark test`.
 //
 // kcc has owned the test runner since Phase 96: runTests discovers *_test.kark

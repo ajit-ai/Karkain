@@ -161,6 +161,28 @@ func main() {
         return
     }
 
+    // v1.3.0 GA TASK 2B1: full public `kark build` orchestration in Karkain.
+    if (command == "kark-public-build") {
+        if (argc < 3) {
+            print("Usage: kark kark-public-build <file.kark> [--target <t>] [--output <path>] [--compile-only] [--profile <p>]")
+            return
+        }
+        string ptarget = ""
+        string pout = ""
+        string pprofile = ""
+        int pcompile = 0
+        int pi = 3
+        while (pi < argc) {
+            if (args[pi] == "--target" && pi + 1 < argc) { ptarget = args[pi + 1]; pi = pi + 2; continue }
+            if (args[pi] == "--output" && pi + 1 < argc) { pout = args[pi + 1]; pi = pi + 2; continue }
+            if (args[pi] == "--profile" && pi + 1 < argc) { pprofile = args[pi + 1]; pi = pi + 2; continue }
+            if (args[pi] == "--compile-only") { pcompile = 1; pi = pi + 1; continue }
+            pi = pi + 1
+        }
+        karkPublicBuild(args[2], ptarget, pout, pcompile, pprofile)
+        return
+    }
+
     if (command == "build") {
         if (argc < 3) {
             print("Usage: kark build <file.kark> [--target c23|wgsl|opencl|openqasm|qir|kbc|native-x86_64-linux|native-x86_64-windows|native-x86_64-macos] [--kobj] [--output <path>] [--regalloc] [--ast]")

@@ -386,29 +386,20 @@ func KCCCheckCommand(w io.Writer, file string, verbose bool) CommandResult {
 // (as KCCRunCommand does) so kcc only ever loads the single assembled file and
 // build artifacts never sit next to the source.
 func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, verbose bool) CommandResult {
-	// Phase: run the Go-side multi-file syntax preflight before handing to the
-	// self-hosted engine, exactly as KCCCheckCommand does. Without it, `build`
-	// relied solely on kcc's own parser, which silently recovered several
-	// malformed inputs (bare '@', `1 @ 2`, missing '}'/')', unterminated
-	// strings) and produced an image — an invalid program that "built". The Go
-	// reference parser is the authoritative syntax gate, so both engine paths
-	// now reject the same inputs with precise per-file spans.
-	if errDiags := projectSyntaxDiagnostics(file); len(errDiags) > 0 {
-		renderDiagnostics("", errDiags)
-		return CommandResult{ExitCode: ExitCompile, Message: checkStageMessage(checkStageSyntax, len(errDiags))}
-	}
+	// v1.3.0 GA TASK 2B1: the full public build contract lives in Karkain
+	// (src/compiler/kark_cli.kark:karkPublicBuild, exposed as
+	// `kcc kark-public-build`). No Go-side syntax preflight, source assembly,
+	// applyKCCBridge, C23 generation, gcc link or artifact writing remains.
+	// The Go CLI resolves kcc, provides a sandbox CWD for kcc's temporary C
+	// artifact and maps the native [kark-exit] N status to the exit code.
 	bin, err := kccBinaryPath(w)
 	if err != nil {
 		return CommandResult{ExitCode: ExitEnv, Message: err.Error()}
 	}
-	prog, err := kccAssembleSource(file)
+	abs, err := filepath.Abs(file)
 	if err != nil {
-		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
+		abs = file
 	}
-	if bad, n := kccTargetPreflight(file, prog); bad {
-		return CommandResult{ExitCode: ExitCompile, Message: checkStageMessage(checkStageSema, n)}
-	}
-
 	sandbox, err := os.MkdirTemp("", "karkain-kcc-build")
 	if err != nil {
 		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
@@ -421,138 +412,112 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 			os.RemoveAll(sandbox)
 		}
 	}()
-	base := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
-	// Phase 122: same staging decision as KCCCheckCommand — the self-hosted
-	// engine assembles flat projects itself inside the sandbox.
-	srcFile, err := kccStageInput(file, sandbox)
-	if err != nil {
-		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
-	}
-	if err := applyKCCBridge(srcFile); err != nil {
-		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
-	}
 
-	// Phase 117: same self-hosted checker gate as KCCRunCommand.
-	if ok, chkOut := kccCheckPreflight(bin, srcFile); !ok {
-		return CommandResult{ExitCode: ExitCompile, Message: chkOut}
-	}
-
-	// v1.2.x: native-first build. When no explicit --target was given (cfg.Target
-	// is "native", "" or "c23"), resolve to the host's native target and ask kcc
-	// to emit a C-free image first. Only if kcc refuses (K145, a construct it
-	// cannot lower yet) do we fall back to the historical C23/gcc path. An
-	// explicit --target c23 skips the native attempt entirely.
-	effectiveTarget := cfg.Target
-	nativeFirst := false
-	implicitTarget := false
-	switch effectiveTarget {
-	case "", "native":
-		effectiveTarget = NativeHostTarget()
-		nativeFirst = true
-		implicitTarget = true
-	case "c23":
-		nativeFirst = false
-	default:
-		if IsNativeTarget(effectiveTarget) {
-			nativeFirst = true
-		}
-	}
-
-	if nativeFirst {
-		cfg.Target = effectiveTarget
-		res := KCCNativeBuildCommand(file, outputPath, cfg, verbose)
-		declined := res.ExitCode == ExitCompile || res.ExitCode == ExitEnv
-		// K145 is the native driver's "not lowered" refusal; K139 is the KIR
-		// decoder's "cannot represent this construct" refusal. Since v1.2.40
-		// the production build lowers through KIR, so a construct the decoder
-		// does not understand (e.g. spawn) arrives as K139. Treating only K145
-		// as a decline made an implicit native build fail instead of taking the
-		// documented C23 fallback with disclosure.
-		nativeDeclined := strings.Contains(res.Message, "K145") || strings.Contains(res.Message, "K139")
-		if declined && nativeDeclined && implicitTarget {
-			// Native was attempted first and explicitly declined this program.
-			// Disclose the switch on stderr even without --verbose: falling
-			// back silently would claim a backend that did not produce the image.
-			reason := strings.TrimSpace(strings.Split(res.Message, "\n")[0])
-			fmt.Fprintf(os.Stderr, "native backend declined; using c23 backend: %s\n", reason)
-		} else {
-			return res
-		}
-	}
-
-	out, code := runKCC(bin, "build", srcFile, "--target", "c23")
-	if code != 0 || !strings.Contains(out, "[ok]") {
-		return CommandResult{ExitCode: ExitCompile, Message: out}
-	}
-	// kcc writes the C23 artifact next to the assembled source, in the sandbox.
-	artifact := replaceExt(srcFile, ".c23")
-
-	if cfg.CompileOnly {
-		// Surface the C artifact next to the source like the classic kcc
-		// contract (src/<base>.c23) so --compile-only callers can consume it.
-		userC23 := replaceExt(file, ".c23")
-		if data, rerr := os.ReadFile(artifact); rerr == nil {
-			_ = os.WriteFile(userC23, data, 0o644)
-		}
-		return CommandResult{ExitCode: ExitSuccess, Message: out}
-	}
-
-	exe := outputPath
-	if exe == "" {
-		exe = filepath.Join(filepath.Dir(file), base)
-		if filepath.Ext(exe) == "" {
-			exe += ".exe"
-		}
-	}
-	sqliteArgs, serr := sqliteSourceArgs(artifact)
-	if serr != nil {
-		return CommandResult{ExitCode: ExitCompile, Message: fmt.Sprintf("SQLite source setup failed: %v", serr)}
-	}
-
-	// v1.2.37: a content-addressed kcc artifact cache. The source identity is
-	// the exact generated C23 text; the compiler identity is the kcc binary's
-	// SHA-256. A hit writes the cached executable and skips gcc entirely.
-	cacheKey := ""
+	// v1.2.37 content-addressed cache of kcc-produced final artifacts. The key
+	// is source text + kcc binary SHA + canonical flags (including basename,
+	// profile, gcc identity and host), so a hit proves the same compiler would
+	// produce the same artifact. The Go side never compiles or links; on a hit
+	// it restores the cached kcc artifact directly.
+	var cacheKey string
 	var cacheMeta *kccCacheMeta
-	if kccCacheEnabled() {
-		if data, rerr := os.ReadFile(artifact); rerr == nil {
-			if m, merr := kccCacheMetaFor("c23", filepath.Base(srcFile), data, bin, kccCacheC23Flags(cfg, sqliteArgs)); merr == nil {
+	cacheEligible := kccCacheEnabled() && !cfg.CompileOnly && cfg.Target == "c23"
+	if cacheEligible {
+		if srcBytes, rerr := os.ReadFile(abs); rerr == nil {
+			flags := kccCacheC23Flags(cfg, nil)
+			if m, merr := kccCacheMetaFor("c23", filepath.Base(abs), srcBytes, bin, flags); merr == nil {
 				cacheMeta = m
 				cacheKey = kccCacheKey(m)
 				if cached, _, ok := kccCacheLoad(cacheKey, m, nil); ok {
-					if werr := kccCacheWriteArtifact(exe, cached); werr != nil {
+					dst := outputPath
+					if dst == "" {
+						base := strings.TrimSuffix(filepath.Base(abs), filepath.Ext(abs))
+						dst = filepath.Join(filepath.Dir(abs), base+".exe")
+					}
+					if werr := kccCacheWriteArtifact(dst, cached); werr != nil {
 						return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("restore cached kcc artifact: %v", werr)}
 					}
 					if verbose {
 						kccCacheNote(w, "c23")
 					}
-					return CommandResult{ExitCode: ExitSuccess, Message: out}
+					return CommandResult{ExitCode: ExitSuccess, Message: "[ok] " + dst}
 				}
 			}
 		}
 	}
 
-	if _, err := exec.LookPath("gcc"); err != nil {
-		return CommandResult{ExitCode: ExitEnv, Message: "gcc not available to link the self-hosted engine output"}
+	args := []string{"kark-public-build", abs}
+	if cfg.Target != "" {
+		args = append(args, "--target", cfg.Target)
 	}
-	// Phase 137: -std=c2x like the Go reference backend (the embedded
-	// concurrency runtime needs C11 atomics on this link path too).
-	linkArgs := []string{"-std=c2x", codegen.ProfileOptFlag(cfg.Profile), "-x", "c", "-D_POSIX_C_SOURCE=200809L", artifact, "-o", exe, "-lgmp", "-lm", winsockLibFlag()}
-	linkArgs = append(linkArgs, tlsLibFlags()...)
-	linkArgs = append(linkArgs, sqliteArgs...)
-	linkCmd := exec.Command("gcc", linkArgs...)
-	if lout, err := linkCmd.CombinedOutput(); err != nil {
-		return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf("gcc link failed: %v\n%s", err, string(lout))}
+	if outputPath != "" {
+		outAbs, aerr := filepath.Abs(outputPath)
+		if aerr == nil {
+			outputPath = outAbs
+		}
+		args = append(args, "--output", outputPath)
 	}
-	if cacheKey != "" && cacheMeta != nil {
-		if exeData, rerr := os.ReadFile(exe); rerr == nil {
-			_ = kccCacheStore(cacheKey, cacheMeta, exeData, "")
+	if cfg.CompileOnly {
+		args = append(args, "--compile-only")
+	}
+	if cfg.Profile != "" {
+		args = append(args, "--profile", cfg.Profile)
+	}
+	cmd := exec.Command(bin, args...)
+	cmd.Dir = sandbox
+	var out, errOut bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errOut
+	runErr := cmd.Run()
+	if runErr != nil {
+		if _, ok := runErr.(*exec.ExitError); !ok {
+			return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf("kark-public-build could not start: %v", runErr)}
 		}
 	}
-	if verbose && w != nil {
-		fmt.Fprintf(w, "linked %s\n", exe)
+
+	status := -1
+	lines := strings.Split(strings.ReplaceAll(out.String(), "\r\n", "\n"), "\n")
+	kept := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if strings.HasPrefix(line, "[kark-exit] ") {
+			if n, perr := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(line, "[kark-exit] "))); perr == nil {
+				status = n
+			}
+			continue
+		}
+		kept = append(kept, line)
 	}
-	return CommandResult{ExitCode: ExitSuccess, Message: out}
+	msg := strings.Join(kept, "\n")
+	if verbose && errOut.Len() > 0 {
+		fmt.Fprint(os.Stderr, errOut.String())
+	}
+	if status < 0 {
+		if detail := strings.TrimSpace(errOut.String()); detail != "" {
+			msg = strings.TrimRight(msg, "\n")
+			if msg != "" {
+				msg += "\n"
+			}
+			msg += detail
+		} else if msg == "" {
+			msg = fmt.Sprintf("Build Error: %v", runErr)
+		}
+		return CommandResult{ExitCode: ExitEnv, Message: msg}
+	}
+	if status == 3 {
+		return CommandResult{ExitCode: ExitCompile, Message: msg}
+	}
+	if status != 0 {
+		return CommandResult{ExitCode: ExitFailure, Message: msg}
+	}
+	if cacheKey != "" && cacheMeta != nil {
+		dst := outputPath
+		if dst == "" {
+			base := strings.TrimSuffix(filepath.Base(abs), filepath.Ext(abs))
+			dst = filepath.Join(filepath.Dir(abs), base+".exe")
+		}
+		if data, rerr := os.ReadFile(dst); rerr == nil {
+			_ = kccCacheStore(cacheKey, cacheMeta, data, "kcc")
+		}
+	}
+	return CommandResult{ExitCode: ExitSuccess, Message: msg}
 }
 
 // kccAssembleSource returns the fully assembled Karkain source for a target
