@@ -131,6 +131,13 @@ package cli
 //     Reported by TestPhase151A5_KIRPinHolds as
 //     `whole-tree KIR pin: text=27178 verify=27178`.
 //
+//   - 27265 - CI run 51598078345 (PR #227, 4752743, TASK 2B1 + TASK 2C):
+//     +87, karkPublicBuild / natPublicDefaultOut and karkTestDir /
+//     natTestModuleScope in kark_cli.kark. Reported by BOTH
+//     TestPhase122_PipelineOwnership/KIRContinuity and
+//     TestPhase151A5_KIRPinHolds as `whole-tree KIR pin: text=27265
+//     verify=27265`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 27178
+const wholeTreeKIRPin = 27265

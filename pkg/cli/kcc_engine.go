@@ -958,13 +958,23 @@ func KCCRunCommand(w io.Writer, file string, cfg codegen.Config, verbose bool) C
 		}
 		return CommandResult{ExitCode: ExitEnv, Message: msg}
 	}
+	detail := strings.TrimSpace(kccStripCompilerDiagnostics(progErr.String()))
 	if status != 0 {
-		if detail := strings.TrimSpace(progErr.String()); detail != "" {
+		// gcc diagnostics (karkain_temp.c:<line>: warning: ..., source
+		// excerpts, carets) are inherited on kcc's stderr while compiling.
+		// They are compiler output, not the executed program's output, so
+		// they must never reach the CLI's stdout message. Program diagnostics
+		// emitted on stderr ("runtime error: ...", "assertion failed: ...")
+		// are preserved verbatim, as is the child's exit status when the
+		// program produced no output at all (matching the Go reference path).
+		if detail != "" {
 			msg = strings.TrimRight(msg, "\n")
 			if msg != "" {
 				msg += "\n"
 			}
 			msg += detail
+		} else if msg == "" {
+			msg = fmt.Sprintf("Execution Error: exit status %d", status)
 		}
 		if status == 3 || status == ExitCompile {
 			return CommandResult{ExitCode: ExitCompile, Message: msg}
@@ -972,6 +982,23 @@ func KCCRunCommand(w io.Writer, file string, cfg codegen.Config, verbose bool) C
 		return CommandResult{ExitCode: ExitFailure, Message: msg}
 	}
 	return CommandResult{ExitCode: ExitSuccess, Message: msg}
+}
+
+// kccGCCDiagnosticRe matches gcc's own stderr diagnostics emitted while
+// compiling karkain_temp.c: file:line:col: warning/error/note lines, numbered
+// source excerpt lines ("  547 | ..."), bare bar lines and caret lines.
+var kccGCCDiagnosticRe = regexp.MustCompile(`^(karkain_temp\.c:|\s*\d+\s*\||\s*\|\s|\s*\^)`)
+
+func kccStripCompilerDiagnostics(text string) string {
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	kept := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if kccGCCDiagnosticRe.MatchString(line) {
+			continue
+		}
+		kept = append(kept, line)
+	}
+	return strings.Join(kept, "\n")
 }
 
 // kccSummaryRe matches the compact result line emitted by the self-hosted test
