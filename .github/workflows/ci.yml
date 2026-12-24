@@ -509,7 +509,7 @@ jobs:
         run: go test ./pkg/cli/ -run '^TestPhaseV130_PortableFilesystem' -count=1 -timeout 20m
 
       - name: Run v1.3.0 portable process stdlib gates
-        run: go test ./pkg/cli/ -run '^(TestPhaseV130_PortableProcess|TestPhaseV130_ProcExit)' -count=1 -timeout 20m
+        run: go test ./pkg/cli/ -run '^(TestPhaseV130_PortableProcess|TestPhaseV130_ProcExit|TestPhaseV130C_ProcExitStdoutCleanUnderCompilerWarnings)' -count=1 -timeout 20m
 
       - name: Run v1.3.0 log/config stdlib gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_LogAndConfigBothEngines$' -count=1 -timeout 20m
@@ -1249,7 +1249,7 @@ jobs:
         run: go test ./pkg/cli/ -run '^TestPhaseV130_PortableFilesystem' -count=1 -timeout 20m
 
       - name: Run v1.3.0 portable process stdlib gates
-        run: go test ./pkg/cli/ -run '^(TestPhaseV130_PortableProcess|TestPhaseV130_ProcExit)' -count=1 -timeout 20m
+        run: go test ./pkg/cli/ -run '^(TestPhaseV130_PortableProcess|TestPhaseV130_ProcExit|TestPhaseV130C_ProcExitStdoutCleanUnderCompilerWarnings)' -count=1 -timeout 20m
 
       - name: Run v1.3.0 log/config stdlib gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_LogAndConfigBothEngines$' -count=1 -timeout 20m

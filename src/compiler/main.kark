@@ -1771,6 +1771,12 @@ func natRunC23(ast, path, argLine, reportExit) {
     if (!endsWith(exe, ".exe")) { runCmd = "./" + runCmd }
     if (argLine != "") { runCmd = runCmd + " " + argLine }
     let rc = system(runCmd)
+    // POSIX system() returns the raw wait status (exit_code << 8), while
+    // Windows returns the child's exit code directly. Normalise before
+    // reporting so [kark-exit] carries the program's own status on both hosts.
+    if (natIsWindowsHost() == 0 && rc > 0 && rc % 256 == 0) {
+        rc = rc / 256
+    }
     if (reportExit == 1) { print("[kark-exit] " + str(rc)) }
 
     // Cleanup
