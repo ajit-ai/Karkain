@@ -18,12 +18,17 @@ func karkCheckFile(path) {
     int ast = parseWithState(state)
 
     if (hasParserErrors(state)) {
+        // Stage summary first: the Go check contract returns a leading
+        // "<N> parse error(s) found" line so callers can read the error count
+        // without parsing diagnostics (Phase 105 multi-error gate).
+        print(str(len(psErrors(state))) + " parse error(s) found")
         printParserErrors(state)
         return
     }
 
     Value typeErrs = typeCheckProgram(ast)
     if (len(typeErrs) > 0) {
+        print(str(len(typeErrs)) + " semantic error(s) found")
         int ei = 0
         while (ei < len(typeErrs)) {
             print(typeErrs[ei])

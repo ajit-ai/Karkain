@@ -344,52 +344,18 @@ func kccCheckPreflight(bin, checkFile string) (ok bool, out string) {
 // temp file so kcc check validates the full project, matching the Go check
 // pipeline (resolveSourcesCheck).
 func KCCCheckCommand(w io.Writer, file string, verbose bool) CommandResult {
-	// Phase 105: run the Go-side multi-file syntax preflight before handing to
-	// the self-hosted engine, so BOTH engine paths surface every recoverable
-	// syntax error in one invocation with precise per-file spans. Consistent
-	// with kccTargetPreflight, which already runs Go-side for both engines.
-	if errDiags := projectSyntaxDiagnostics(file); len(errDiags) > 0 {
-		renderDiagnostics("", errDiags)
-		return CommandResult{ExitCode: ExitCompile, Message: checkStageMessage(checkStageSyntax, len(errDiags))}
-	}
+	// v1.3.0 GA TASK 1: public `kark check` is now owned end to end by the
+	// native Karkain CLI (src/compiler/kark_cli.kark:karkCheckFile). Its own
+	// assembleProject -> tokenize -> parseWithState -> typeCheckProgram ->
+	// @target validation -> kirEmit/kirVerify pipeline performs assembly,
+	// syntax, semantics and KIR verification with NO Go parsing, Go semantic
+	// preflight, Go staging or applyKCCBridge. The Go CLI only resolves the
+	// kcc binary and maps its output to the documented exit code.
 	bin, err := kccBinaryPath(w)
 	if err != nil {
 		return CommandResult{ExitCode: ExitEnv, Message: err.Error()}
 	}
-	prog, err := kccAssembleSource(file)
-	if err != nil {
-		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
-	}
-	if bad, n := kccTargetPreflight(file, prog); bad {
-		return CommandResult{ExitCode: ExitCompile, Message: checkStageMessage(checkStageSema, n)}
-	}
-	sandbox, err := os.MkdirTemp("", "karkain-kcc-check")
-	if err != nil {
-		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
-	}
-	defer func() {
-		for i := 0; i < 25; i++ {
-			if err := os.RemoveAll(sandbox); err == nil {
-				return
-			}
-			os.RemoveAll(sandbox)
-		}
-	}()
-	// Phase 122: flat projects are staged (root + siblings + stdlib tree) so the
-	// self-hosted engine's own assembler (assembleProject) composes the input;
-	// everything else keeps the legacy single assembled file.
-	checkFile, err := kccStageInput(file, sandbox)
-	if err != nil {
-		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
-	}
-	if err := applyKCCBridge(checkFile); err != nil {
-		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
-	}
-	// v1.3.0 GA S2-A: the final validation is performed by the native Karkain
-	// orchestration layer in src/compiler/kark_cli.kark. The Go-side preflight,
-	// staging and trait bridge above remain TEMPORARY launcher/reference steps
-	// until S3; there is no Go fallback if this invocation fails.
-	out, code := runKCC(bin, "kark-check", checkFile)
+	out, code := runKCC(bin, "kark-check", file)
 	if code == 0 && strings.Contains(out, "[ok]") {
 		return CommandResult{ExitCode: ExitSuccess, Message: out}
 	}

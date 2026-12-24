@@ -763,6 +763,12 @@ func parseWithState(state) {
                 if (funcNode != []) { stmts = appendArray(stmts, funcNode) }
                 continue
             }
+            // Unknown @attribute: report and consume the attribute name so
+            // recovery continues at the next line (Phase 105 multi-error).
+            string badAttr = psCurLiteral(state)
+            psAddError(state, "expected '@target(...)' attribute, got '@" + badAttr + "'")
+            psAdvance(state)
+            continue
             // Not a @target attribute Ã¢â‚¬â€ fall through to the expression path.
         }
 
@@ -1851,6 +1857,13 @@ func parseBinary(state, left, minPrec) {
 
         psAdvance(state) // consume operator
         Value right = parseBinary(state, [], prec + 1)
+        if (right == []) {
+            // Dangling binary operator (e.g. `return c + )`): report it and
+            // consume the stray closer so recovery continues cleanly.
+            psAddError(state, "expected expression after '" + op + "' operator")
+            if (psCurKind(state) == TK_RPAREN()) { psAdvance(state) }
+            return left
+        }
         left = makeBinary(op, left, right, psLine(state))
     }
 
