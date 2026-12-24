@@ -119,6 +119,12 @@ package cli
 //     `[ok] kir verify: 27018 lines ok` (measured in BOTH the Test job and the
 //     Phase 122 job).
 //
+//   - 27039 - CI run 51562338503 (PR #224, TASK 1 CI parser-liveness fix):
+//     +21, psPeekLiteral, quoted-import recovery and the parseMapLit cursor
+//     progress guard in parser.kark, which removed the 120 s hang on source-
+//     only stdlib modules. Reported by TestPhase151A5_KIRPinHolds as
+//     `whole-tree KIR pin: text=27039 verify=27039`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 27018
+const wholeTreeKIRPin = 27039
