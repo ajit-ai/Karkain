@@ -125,6 +125,12 @@ package cli
 //     only stdlib modules. Reported by TestPhase151A5_KIRPinHolds as
 //     `whole-tree KIR pin: text=27039 verify=27039`.
 //
+//   - 27178 - CI run 51580913760 (PR #226, TASK 2A CI native bridge): +139,
+//     natBridgeSource, natPrepare and native const-reassignment refusal in
+//     kark_cli.kark, which removed the Go applyKCCBridge from kark-run.
+//     Reported by TestPhase151A5_KIRPinHolds as
+//     `whole-tree KIR pin: text=27178 verify=27178`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 27039
+const wholeTreeKIRPin = 27178
