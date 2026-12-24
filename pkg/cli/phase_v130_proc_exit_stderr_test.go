@@ -62,7 +62,7 @@ func v130StderrShims(t *testing.T) (string, string, string) {
 			{"go", goBin, goLog}, {"gcc", gccBin, gccLog},
 		} {
 			body := "#!/bin/sh\n" +
-				"echo '" + tool.name + " $*' >> '" + tool.log + "'\n"
+				"echo \"" + tool.name + " $*\" >> '" + tool.log + "'\n"
 			if tool.name == "gcc" {
 				body += "echo '" + v130ProcExitWarningText + "' >&2\n"
 			}

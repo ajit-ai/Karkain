@@ -56,7 +56,7 @@ func v130RunShims(t *testing.T) (string, string, string) {
 			{"go", goBin, goLog}, {"gcc", gccBin, gccLog},
 		} {
 			script := "#!/bin/sh\n" +
-				"echo '" + tool.name + " $*' >> '" + tool.log + "'\n" +
+				"echo \"" + tool.name + " $*\" >> '" + tool.log + "'\n" +
 				"exec '" + tool.real + "' \"$@\"\n"
 			if err := os.WriteFile(filepath.Join(dir, tool.name), []byte(script), 0o755); err != nil {
 				t.Fatal(err)
