@@ -164,6 +164,51 @@ func TestPhaseV130_NativeCheckOwnershipAndParity(t *testing.T) {
 	}
 }
 
+// Native check owns parsing of the assembled project, so source-only legacy
+// modules (whose `import "libc" { ... }` blocks are invalid in Karkain) must be
+// REJECTED promptly by the native parser, never hang. Before this fix, a stray
+// `{ func ... }` block entered parseMapLit whose loop could not advance on a
+// `func` token, stalling the 2-minute v1.2.45 stdlib audit gate.
+func TestPhaseV130_NativeCheckSourceOnlyModulesDoNotHang(t *testing.T) {
+	cliBin, kccBin := a1Prepare(t)
+	shimDir, log := v130OwnershipShims(t)
+	root := repoRoot(t)
+	for _, m := range []string{"gpu", "async"} {
+		t.Run(m, func(t *testing.T) {
+			dir := t.TempDir()
+			src := filepath.Join(dir, m+".kark")
+			if err := os.WriteFile(src, []byte("import std."+m+"\nfunc main() { print(1) }\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			os.WriteFile(log, nil, 0o644)
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, cliBin, "check", src, "--engine", "kcc")
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(),
+				"PATH="+shimDir+string(os.PathListSeparator)+os.Getenv("PATH"),
+				"KARKAIN_ENGINE=kcc", "KARKAIN_KCC="+kccBin,
+				"KARKAIN_STDLIB="+filepath.Join(root, "stdlib"))
+			var out bytes.Buffer
+			cmd.Stdout, cmd.Stderr = &out, &out
+			err := cmd.Run()
+			if ctx.Err() != nil {
+				t.Fatalf("native check on std.%s HUNG: %v", m, ctx.Err())
+			}
+			if err == nil {
+				t.Fatalf("native check accepted source-only std.%s:\n%s", m, out.String())
+			}
+			text := strings.ReplaceAll(out.String(), "\r\n", "\n")
+			if !strings.Contains(text, "unsupported quoted import") && !strings.Contains(text, "error[K122]") {
+				t.Errorf("expected a named native rejection for std.%s, got:\n%s", m, text)
+			}
+			if shimLog := v130OwnershipLog(t, log); strings.TrimSpace(shimLog) != "" {
+				t.Errorf("native check of source-only std.%s invoked Go/GCC:\n%s", m, shimLog)
+			}
+		})
+	}
+}
+
 func TestPhaseV130_NativeCheckGateIsWiredInCI(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(repoRoot(t), ".github", "workflows", "ci.yml"))
 	if err != nil {
