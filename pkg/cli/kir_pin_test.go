@@ -131,6 +131,12 @@ package cli
 //     Reported by TestPhase151A5_KIRPinHolds as
 //     `whole-tree KIR pin: text=27178 verify=27178`.
 //
+//   - 27170 - CI run 51597540305 (PR #226, d83c162, native checker refusal):
+//     -8, karkRunFile now refuses ALL native typeCheckProgram diagnostics
+//     instead of filtering for const reassignment. Reported by both
+//     TestPhase151A5_KIRPinHolds and TestPhase122_PipelineOwnership/KIRContinuity
+//     as `whole-tree KIR pin: text=27170 verify=27170`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 27178
+const wholeTreeKIRPin = 27170
