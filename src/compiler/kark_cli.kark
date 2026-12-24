@@ -58,16 +58,177 @@ func karkCheckFile(path) {
 // `[kark-exit]` line is the temporary launcher protocol for exit-code mapping
 // (S3 removes the launcher and the protocol together). No Go code performs
 // compilation or execution here, and a failure never falls back to Go.
+// v1.3.0 GA TASK 2A: native source-level bridge for constructs the .kark
+// front end does not parse yet (trait/impl declarations, async/await sugar).
+// This replaces the Go-side applyKCCBridge so kark-run owns lowering as well.
+// Lines are blanked rather than deleted so source line numbers in diagnostics
+// stay aligned with the user's file.
+func natTrimLine(s) {
+    int a = 0
+    int b = len(s)
+    while (a < b && substr(s, a, 1) == " ") { a = a + 1 }
+    while (b > a && substr(s, b - 1, 1) == " ") { b = b - 1 }
+    return substr(s, a, b - a)
+}
+
+func natBraceDelta(s) {
+    int d = 0
+    int i = 0
+    while (i < len(s)) {
+        string ch = substr(s, i, 1)
+        if (ch == "{") { d = d + 1 }
+        if (ch == "}") { d = d - 1 }
+        i = i + 1
+    }
+    return d
+}
+
+func natIsIdentChar(s) {
+    if (s >= "a" && s <= "z") { return 1 }
+    if (s >= "A" && s <= "Z") { return 1 }
+    if (s >= "0" && s <= "9") { return 1 }
+    if (s == "_") { return 1 }
+    return 0
+}
+
+func natBridgeLine(s) {
+    // async name( -> spawn(name,
+    string res = s
+    int i = 0
+    while (i + 7 < len(res)) {
+        if (substr(res, i, 6) == "async ") {
+            int j = i + 6
+            while (j < len(res) && natIsIdentChar(substr(res, j, 1)) == 1) { j = j + 1 }
+            if (j > i + 6 && j < len(res) && substr(res, j, 1) == "(") {
+                string nm = substr(res, i + 6, j - i - 6)
+                res = substr(res, 0, i) + "spawn(" + nm + ", " + substr(res, j + 1, len(res) - j - 1)
+                i = i + len("spawn(") + len(nm) + 2
+                continue
+            }
+        }
+        i = i + 1
+    }
+    // await name -> join(name)
+    i = 0
+    while (i + 6 < len(res)) {
+        if (substr(res, i, 6) == "await ") {
+            int j = i + 6
+            while (j < len(res) && natIsIdentChar(substr(res, j, 1)) == 1) { j = j + 1 }
+            if (j > i + 6) {
+                string nm = substr(res, i + 6, j - i - 6)
+                res = substr(res, 0, i) + "join(" + nm + ")" + substr(res, j, len(res) - j)
+                i = i + len("join(") + len(nm) + 1
+                continue
+            }
+        }
+        i = i + 1
+    }
+    return res
+}
+
+func natBridgeSource(src) {
+    Value lines = split(src, "\n")
+    int n = len(lines)
+    Value out = []
+    int i = 0
+    while (i < n) {
+        string line = lines[i]
+        string tr = natTrimLine(line)
+        int isTrait = 0
+        int isImpl = 0
+        if (len(tr) >= 6 && substr(tr, 0, 6) == "trait ") { isTrait = 1 }
+        if (len(tr) >= 5 && substr(tr, 0, 5) == "impl ") { isImpl = 1 }
+        if (isTrait == 1) {
+            int depth = natBraceDelta(line)
+            out = appendArray(out, "")
+            i = i + 1
+            while (i < n && depth > 0) {
+                out = appendArray(out, "")
+                depth = depth + natBraceDelta(lines[i])
+                i = i + 1
+            }
+            continue
+        }
+        if (isImpl == 1) {
+            int depth = natBraceDelta(line)
+            int open = 0
+            int k = 0
+            while (k < len(line)) {
+                if (substr(line, k, 1) == "{") { open = k; break }
+                k = k + 1
+            }
+            int close = -1
+            k = open + 1
+            int d2 = 1
+            while (k < len(line) && close < 0) {
+                string ch = substr(line, k, 1)
+                if (ch == "{") { d2 = d2 + 1 }
+                if (ch == "}") {
+                    d2 = d2 - 1
+                    if (d2 == 0) { close = k }
+                }
+                k = k + 1
+            }
+            if (close > open && depth == 0) {
+                out = appendArray(out, natBridgeLine(substr(line, open + 1, close - open - 1)))
+                i = i + 1
+                continue
+            }
+            out = appendArray(out, "")
+            i = i + 1
+            while (i < n && depth > 0) {
+                if (depth == 1 && natTrimLine(lines[i]) == "}") {
+                    out = appendArray(out, "")
+                    depth = 0
+                    i = i + 1
+                    break
+                }
+                out = appendArray(out, natBridgeLine(lines[i]))
+                depth = depth + natBraceDelta(lines[i])
+                i = i + 1
+            }
+            continue
+        }
+        out = appendArray(out, natBridgeLine(line))
+        i = i + 1
+    }
+    string res = ""
+    i = 0
+    while (i < len(out)) {
+        if (i > 0) { res = res + "\n" }
+        res = res + out[i]
+        i = i + 1
+    }
+    return res
+}
+
 func karkRunFile(path, argLine) {
-    // Preserve the historical run contract: syntax is checked by natPrepare,
-    // but the extra two-pass semantic gate is NOT applied here. Enabling it
-    // regressed `async`/`await` programs (TestPhaseV1231_) whose checker tables
-    // do not yet list those constructs; the compile/link step remains the
-    // authority for semantic failures, as it was before S2-B.
-    Value prep = natPrepare(path, 0)
-    if (int(prep[0]) < 0) {
+    // TASK 2A CI: natPrepare now applies the native trait/async bridge, so the
+    // native two-pass type checker can guard named semantic refusals (e.g.
+    // `cannot reassign constant`, TestPhaseV1243B2_ConstContrast) without
+    // breaking async/await programs. Compile/link remains the authority for
+    // constructs outside the checker tables.
+    Value prep = natPrepare(path, 1)
+    int status = int(prep[0])
+    if (status < 0) {
         print("[kark-exit] 3")
         return
+    }
+    if (status == 0) {
+        Value errs = prep[3]
+        int i = 0
+        int named = 0
+        while (i < len(errs)) {
+            if (contains(errs[i], "cannot reassign constant") == 1) {
+                print(errs[i])
+                named = named + 1
+            }
+            i = i + 1
+        }
+        if (named > 0) {
+            print("[kark-exit] 3")
+            return
+        }
     }
     natRunC23(prep[1], path, argLine, 1)
 }

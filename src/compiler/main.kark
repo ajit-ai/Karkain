@@ -1451,7 +1451,7 @@ func buildNativeFile(path, target, useRegAlloc, outPath, useKIR, wantKOBJ) {
 //              and the caller must stop.
 // On status 0 the AST is still valid and may be handed to the C23 generator.
 func natPrepare(path, wantTypes) {
-    string source = assembleProject(path)
+    string source = natBridgeSource(assembleProject(path))
     if (source == "") { return [-1, -1, "", []] }
 
     Value tokens = tokenize(source)
