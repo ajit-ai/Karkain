@@ -426,6 +426,9 @@ jobs:
       - name: Run v1.3.0 native build ownership gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeBuild' -count=1 -timeout 20m
 
+      - name: Run v1.3.0 native test ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeTest' -count=1 -timeout 20m
+
       - name: Run v1.3.0 GA S2-A native check gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
 
@@ -1162,6 +1165,9 @@ jobs:
 
       - name: Run v1.3.0 native build ownership gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeBuild' -count=1 -timeout 20m
+
+      - name: Run v1.3.0 native test ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeTest' -count=1 -timeout 20m
 
       - name: Run v1.3.0 GA S2-A native check gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m

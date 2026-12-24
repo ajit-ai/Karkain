@@ -991,6 +991,10 @@ var kccSummaryRe = regexp.MustCompile(`(\d+) passed;\s*(\d+) failed;\s*(\d+) ski
 // the Go test pipeline. Flat/non-project directories are copied verbatim and
 // behave exactly as before.
 func KCCTestCommand(w io.Writer, testPath, filter string) CommandResult {
+	// v1.3.0 GA TASK 2C: discovery, module-scope assembly, test driver
+	// synthesis, execution and exit mapping live in the .kark driver
+	// (`kcc kark-test`, src/compiler/kark_cli.kark:karkTestDir + runTests).
+	// No Go-side mirroring, preflight or summary parsing remains.
 	bin, err := kccBinaryPath(w)
 	if err != nil {
 		return CommandResult{ExitCode: ExitEnv, Message: err.Error()}
@@ -1012,54 +1016,57 @@ func KCCTestCommand(w io.Writer, testPath, filter string) CommandResult {
 		}
 	}()
 
-	target := abs
-	if info, serr := os.Stat(abs); serr == nil {
-		if info.IsDir() {
-			// Mirror the directory into the sandbox, injecting the project
-			// module scope into each *_test.kark.
-			if err := kccMirrorTestDir(abs, sandbox); err != nil {
-				return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
-			}
-			target = sandbox
-		} else {
-			prog, aerr := kccTestSource(abs)
-			if aerr != nil {
-				return CommandResult{ExitCode: ExitFailure, Message: aerr.Error()}
-			}
-			staged := filepath.Join(sandbox, filepath.Base(abs))
-			if werr := os.WriteFile(staged, []byte(prog), 0o644); werr != nil {
-				return CommandResult{ExitCode: ExitFailure, Message: werr.Error()}
-			}
-			target = staged
-		}
-	}
-
-	// Preflight every staged test source: kcc treats @target(...) as inert C
-	// comments, so invalid targets are rejected here before any test runs.
-	if bad, n := kccStagedPreflight(sandbox); bad {
-		return CommandResult{ExitCode: ExitCompile, Message: checkStageMessage(checkStageSema, n)}
-	}
-
-	args := []string{"test", target}
+	args := []string{"kark-test", abs}
 	if filter != "" {
 		args = append(args, filter)
 	}
-	out, _ := runKCCDir(bin, sandbox, args...)
-	out = strings.TrimSpace(out)
+	cmd := exec.Command(bin, args...)
+	cmd.Dir = sandbox
+	var out, errOut bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errOut
+	runErr := cmd.Run()
+	if runErr != nil {
+		if _, ok := runErr.(*exec.ExitError); !ok {
+			return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf("kark-test could not start: %v", runErr)}
+		}
+	}
 
-	// No test files / clean directory: mirror TestCommandFiltered.
-	if strings.Contains(out, "No test files found.") {
-		return CommandResult{ExitCode: ExitSuccess, Message: out}
+	status := -1
+	lines := strings.Split(strings.ReplaceAll(out.String(), "\r\n", "\n"), "\n")
+	kept := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if strings.HasPrefix(line, "[kark-exit] ") {
+			if n, perr := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(line, "[kark-exit] "))); perr == nil {
+				status = n
+			}
+			continue
+		}
+		kept = append(kept, line)
 	}
-	m := kccSummaryRe.FindStringSubmatch(out)
-	if m == nil {
-		return CommandResult{ExitCode: ExitFailure, Message: out}
+	msg := strings.TrimSpace(strings.Join(kept, "\n"))
+	if errOut.Len() > 0 && status != 0 {
+		msg = strings.TrimRight(msg, "\n")
+		if msg != "" {
+			msg += "\n"
+		}
+		msg += strings.TrimRight(errOut.String(), "\n")
 	}
-	failed, _ := strconv.Atoi(m[2])
-	if failed > 0 {
-		return CommandResult{ExitCode: ExitTest, Message: out}
+	if status < 0 {
+		if msg == "" {
+			msg = fmt.Sprintf("Test Error: %v", runErr)
+		}
+		return CommandResult{ExitCode: ExitFailure, Message: msg}
 	}
-	return CommandResult{ExitCode: ExitSuccess, Message: out}
+	if status == 4 {
+		return CommandResult{ExitCode: ExitTest, Message: msg}
+	}
+	if status == 3 {
+		return CommandResult{ExitCode: ExitCompile, Message: msg}
+	}
+	if status != 0 {
+		return CommandResult{ExitCode: ExitFailure, Message: msg}
+	}
+	return CommandResult{ExitCode: ExitSuccess, Message: msg}
 }
 
 // replaceExt swaps a path's extension for a new one while preserving the base.

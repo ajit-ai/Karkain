@@ -2885,6 +2885,42 @@ func assembleProject(path) {
 // can parse `N passed; M failed; S skipped; T total`.
 // ============================================================
 
+// v1.3.0 GA TASK 2C: module scope for a test file, computed natively. Mirrors
+// Go projectModuleSources: it is EMPTY outside a manifest project, and inside
+// one it includes only non-test sibling modules (never *_test.kark, which
+// would duplicate helpers across a conformance directory).
+func natTestHasManifest(file) {
+    string probe = dirName(file)
+    int i = 0
+    while (i < 10) {
+        if (osctl_fs_exists(probe + "/karkain.toml") != 0) { return 1 }
+        string parent = dirName(probe)
+        if (parent == probe) { return 0 }
+        probe = parent
+        i = i + 1
+    }
+    return 0
+}
+
+func natTestModuleScope(file) {
+    if (natTestHasManifest(file) == 0) { return "" }
+    string dep = projectDepSources(file)
+    int names = collectKarkFiles(dirName(file), baseName(file))
+    string sib = ""
+    int i = 0
+    while (i < len(names)) {
+        string nm = names[i]
+        if (endsWith(nm, "_test.kark") == 0) {
+            string src = readFile(dirName(file) + "/" + nm)
+            if (contains(src, "func main(") == 0) {
+                sib = sib + src + "\n\n"
+            }
+        }
+        i = i + 1
+    }
+    return dep + sib
+}
+
 func runTests(testPath, filter) {
     int files = collectTestFiles(testPath)
     if (len(files) == 0) {
@@ -2898,12 +2934,13 @@ func runTests(testPath, filter) {
     while (fi < len(files)) {
         Value file = files[fi]
         print("=== Running tests in " + file + " ===")
-        string source = readFile(file)
-        if (source == "") {
+        string srcBody = readFile(file)
+        if (srcBody == "") {
             print("  error reading " + file)
             fi = fi + 1
             continue
         }
+        string source = natTestModuleScope(file) + srcBody
         Value tokens = tokenize(source)
         int state = createParserState(tokens, source)
         int ast = parseWithState(state)
