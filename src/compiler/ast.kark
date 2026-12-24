@@ -160,8 +160,12 @@ func funcParamTypes(n) {
 // target lives at index 7 (index 6 is genericParams).
 func setFuncTarget(n, target) {
     if (target == "") { return n }
-    if (len(n) <= 6) { n = appendArray(n, []) }  // pad genericParams
-    n = appendArray(n, target)
+    // setFuncParamTypes pads the node to index 10 BEFORE setFuncTarget runs,
+    // so appending would place the target at index 11 while funcTarget reads
+    // index 7 (leaving @target invisible to checkTargetAttr and monomorphize).
+    // Pad to index 7 and write the documented slot explicitly.
+    while (len(n) <= 7) { n = appendArray(n, "") }
+    n[7] = target
     return n
 }
 

@@ -1996,6 +1996,13 @@ func moduleDirSource(dirPath) {
 // canonical std.string module (so unrelated directories named `stdlib`, such
 // as examples/stdlib, are never mistaken for the library).
 func findStdlibRoot(rootDir) {
+    // Marker-gated explicit override (KARKAIN_STDLIB). Read natively via the
+    // portable osctl_env_get builtin (Go bootstrap and kcc both emit it), so
+    // no Go launcher step is needed to resolve stdlib for external projects.
+    string override = osctl_env_get("KARKAIN_STDLIB")
+    if (override != "") {
+        if (moduleDirSource(override + "/string") != "") { return override }
+    }
     string libRoot = rootDir + "/lib"
     if (moduleDirSource(libRoot + "/string") != "") { return libRoot }
     let probe = rootDir

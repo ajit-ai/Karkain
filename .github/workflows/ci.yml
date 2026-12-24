@@ -417,6 +417,9 @@ jobs:
 
       # v1.3.0 GA S2-A: check is orchestrated by src/compiler/kark_cli.kark;
       # the Go layer only maps [ok] to an exit code (temporary until S3).
+      - name: Run v1.3.0 native check ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeCheck' -count=1 -timeout 20m
+
       - name: Run v1.3.0 GA S2-A native check gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
 
@@ -1145,6 +1148,9 @@ jobs:
 
       # v1.3.0 GA S2-A: check is orchestrated by src/compiler/kark_cli.kark;
       # the Go layer only maps [ok] to an exit code (temporary until S3).
+      - name: Run v1.3.0 native check ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeCheck' -count=1 -timeout 20m
+
       - name: Run v1.3.0 GA S2-A native check gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
 
