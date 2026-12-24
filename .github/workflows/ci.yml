@@ -1367,6 +1367,9 @@ jobs:
       - name: Run Phase 135 local-registry gate
         run: go test ./pkg/cli/ -run 'TestPhase135' -count=1
 
+      - name: Run kcc source-tree resolution from unrelated CWD gate
+        run: go test ./pkg/cli/ -run 'TestPhaseKCCRepoRoot_' -count=1
+
       - name: Run concurrency-runtime freshness gate
         # The self-hosted concurrency emitter (src/compiler/conc_runtime.kark)
         # is generated from runtime/concurrency/c/* — this pins the mapping
