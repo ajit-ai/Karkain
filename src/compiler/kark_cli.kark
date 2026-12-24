@@ -215,20 +215,9 @@ func karkRunFile(path, argLine) {
         return
     }
     if (status == 0) {
-        Value errs = prep[3]
-        int i = 0
-        int named = 0
-        while (i < len(errs)) {
-            if (contains(errs[i], "cannot reassign constant") == 1) {
-                print(errs[i])
-                named = named + 1
-            }
-            i = i + 1
-        }
-        if (named > 0) {
-            print("[kark-exit] 3")
-            return
-        }
+        natPrintTypeErrors(prep[3])
+        print("[kark-exit] 3")
+        return
     }
     natRunC23(prep[1], path, argLine, 1)
 }
