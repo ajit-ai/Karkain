@@ -413,31 +413,44 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 		}
 	}()
 
-	// v1.2.37 content-addressed cache of kcc-produced final artifacts. The key
-	// is source text + kcc binary SHA + canonical flags (including basename,
-	// profile, gcc identity and host), so a hit proves the same compiler would
-	// produce the same artifact. The Go side never compiles or links; on a hit
-	// it restores the cached kcc artifact directly.
+	// v1.2.37 / TASK 2D content-addressed cache of kcc-produced final
+	// artifacts (C23 executables and C-free native images). The key is source
+	// text + basename + kcc binary SHA + canonical flags (target, profile,
+	// regalloc, gcc identity and host), so a hit proves the same compiler
+	// would produce the same artifact. A native hit is validated with the
+	// ORACLE's container parser before it can be restored. The Go side never
+	// compiles, links, stages or writes an image from hex.
+	nativeTarget := IsNativeTarget(cfg.Target)
 	var cacheKey string
 	var cacheMeta *kccCacheMeta
-	cacheEligible := kccCacheEnabled() && !cfg.CompileOnly && cfg.Target == "c23"
+	cacheEligible := kccCacheEnabled() && !cfg.CompileOnly && (cfg.Target == "c23" || nativeTarget)
 	if cacheEligible {
 		if srcBytes, rerr := os.ReadFile(abs); rerr == nil {
-			flags := kccCacheC23Flags(cfg, nil)
-			if m, merr := kccCacheMetaFor("c23", filepath.Base(abs), srcBytes, bin, flags); merr == nil {
+			var m *kccCacheMeta
+			var merr error
+			var validate func([]byte) error
+			noteTarget := "c23"
+			if nativeTarget {
+				m, _, merr = kccCacheMetaForNativeTarget(cfg.Target, cfg.Profile, filepath.Base(abs), srcBytes, bin)
+				noteTarget = "native:" + cfg.Target
+				validate = func(data []byte) error { return kccNativeValidateImage(data, cfg.Target) }
+			} else {
+				flags := kccCacheC23Flags(cfg, nil)
+				m, merr = kccCacheMetaFor("c23", filepath.Base(abs), srcBytes, bin, flags)
+			}
+			if merr == nil {
 				cacheMeta = m
 				cacheKey = kccCacheKey(m)
-				if cached, _, ok := kccCacheLoad(cacheKey, m, nil); ok {
-					dst := outputPath
-					if dst == "" {
-						base := strings.TrimSuffix(filepath.Base(abs), filepath.Ext(abs))
-						dst = filepath.Join(filepath.Dir(abs), base+".exe")
+				if cached, _, ok := kccCacheLoad(cacheKey, m, validate); ok {
+					dst, perr := kccBuildOutputPath(abs, outputPath, cfg.Target)
+					if perr != nil {
+						return CommandResult{ExitCode: ExitFailure, Message: perr.Error()}
 					}
 					if werr := kccCacheWriteArtifact(dst, cached); werr != nil {
 						return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("restore cached kcc artifact: %v", werr)}
 					}
 					if verbose {
-						kccCacheNote(w, "c23")
+						kccCacheNote(w, noteTarget)
 					}
 					return CommandResult{ExitCode: ExitSuccess, Message: "[ok] " + dst}
 				}
@@ -461,6 +474,9 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 	}
 	if cfg.Profile != "" {
 		args = append(args, "--profile", cfg.Profile)
+	}
+	if nativeTarget && natRegAllocArgs() != nil {
+		args = append(args, "--regalloc")
 	}
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = sandbox
@@ -508,16 +524,32 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 		return CommandResult{ExitCode: ExitFailure, Message: msg}
 	}
 	if cacheKey != "" && cacheMeta != nil {
-		dst := outputPath
-		if dst == "" {
-			base := strings.TrimSuffix(filepath.Base(abs), filepath.Ext(abs))
-			dst = filepath.Join(filepath.Dir(abs), base+".exe")
-		}
-		if data, rerr := os.ReadFile(dst); rerr == nil {
-			_ = kccCacheStore(cacheKey, cacheMeta, data, "kcc")
+		dst, perr := kccBuildOutputPath(abs, outputPath, cfg.Target)
+		if perr == nil {
+			if data, rerr := os.ReadFile(dst); rerr == nil {
+				if nativeTarget && kccNativeValidateImage(data, cfg.Target) != nil {
+					return CommandResult{ExitCode: ExitFailure, Message: "kcc native image failed oracle container validation"}
+				}
+				_ = kccCacheStore(cacheKey, cacheMeta, data, "kcc")
+			}
 		}
 	}
 	return CommandResult{ExitCode: ExitSuccess, Message: msg}
+}
+
+// kccBuildOutputPath mirrors natPublicDefaultOutFor / natPublicDefaultOut in
+// src/compiler/kark_cli.kark: an explicit C-free native target lands at
+// <source dir>/build/<name><container ext>, while C23 and implicit builds keep
+// <source dir>/<name>.exe. Cache hit, store and miss share this one helper.
+func kccBuildOutputPath(abs, outputPath, target string) (string, error) {
+	if outputPath != "" {
+		return outputPath, nil
+	}
+	if IsNativeTarget(target) {
+		return kccNativeOutputPath(abs, "", target)
+	}
+	base := strings.TrimSuffix(filepath.Base(abs), filepath.Ext(abs))
+	return filepath.Join(filepath.Dir(abs), base+".exe"), nil
 }
 
 // kccAssembleSource returns the fully assembled Karkain source for a target

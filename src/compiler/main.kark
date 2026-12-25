@@ -115,19 +115,41 @@ func main() {
         return
     }
 
-    // v1.3.0 GA S2-B: native Karkain orchestration for `kark run`.
-    // Arguments after the source file are forwarded verbatim to the program.
+    // v1.3.0 GA S2-B / TASK 2D: native Karkain orchestration for `kark run`.
+    // An optional `--target native-x86_64-*` (and `--regalloc`) selects the
+    // C-free native run path; everything after those flags is forwarded as
+    // program arguments. With no explicit target, the implicit C23/native
+    // default in karkRunFile is unchanged.
     if (command == "kark-run") {
         if (argc < 3) {
-            print("Usage: kark kark-run <file.kark> [args...]")
+            print("Usage: kark kark-run <file.kark> [--target native-x86_64-*] [--regalloc] [args...]")
             return
         }
-        string argLine = ""
+        string ktarget = ""
+        int kregalloc = 0
         int ai = 3
         while (ai < argc) {
-            if (ai > 3) { argLine = argLine + " " }
+            if (args[ai] == "--target" && ai + 1 < argc) {
+                ktarget = args[ai + 1]
+                ai = ai + 2
+                continue
+            }
+            if (args[ai] == "--regalloc") {
+                kregalloc = 1
+                ai = ai + 1
+                continue
+            }
+            break
+        }
+        string argLine = ""
+        while (ai < argc) {
+            if (argLine != "") { argLine = argLine + " " }
             argLine = argLine + args[ai]
             ai = ai + 1
+        }
+        if (ktarget != "" && isNativeTarget(ktarget) == 1) {
+            karkNativeRunFile(args[2], ktarget, argLine, kregalloc)
+            return
         }
         karkRunFile(args[2], argLine)
         return
@@ -1615,16 +1637,30 @@ func nativeTestRunOne(source, target, file) {
 
 // natEmitAndRun writes a kcc-produced image with writeBytes (writeToFile would
 // truncate it at the first NUL) and executes it, then removes the temp file.
-func natEmitAndRun(img, nos) {
+func natEmitAndRun(img, nos, argLine, reportExit) {
     string out = "karkain_native_temp"
     if (nos == 1) { out = out + ".exe" }
     let wrote = writeBytes(out, img)
-    if (wrote == 0) { print("error[K145]: cannot write " + out); return }
+    if (wrote == 0) {
+        print("error[K145]: cannot write " + out)
+        if (reportExit == 1) { print("[kark-exit] 3") }
+        return
+    }
 
     string cmd = out
-    if (nos != 1) { cmd = "./" + out }
-    system(cmd)
+    if (argLine != "") { cmd = cmd + " " + argLine }
+    if (nos != 1) { cmd = "./" + cmd }
+    int rc = system(cmd)
     removeFile(out)
+    if (reportExit == 1) {
+        // POSIX system() returns the raw wait status (exit_code << 8);
+        // Windows returns the child's exit code directly. Normalise before
+        // reporting so [kark-exit] carries the program's own status.
+        if (natIsWindowsHost() == 0 && rc > 0 && rc % 256 == 0) {
+            rc = rc / 256
+        }
+        print("[kark-exit] " + str(rc))
+    }
 }
 
 func nativeCheckFile(path, target, useKIR) {
@@ -1653,7 +1689,7 @@ func runNativeFile(path, target, useRegAlloc, useKIR) {
         print(nres[0])
         return
     }
-    natEmitAndRun(nres[1], nos)
+    natEmitAndRun(nres[1], nos, "", 0)
 }
 
 // v1.2.38: `kcc run <file>` with no --target uses the native backend when
@@ -1672,7 +1708,7 @@ func runNativeDefault(path, useRegAlloc, useKIR) {
     if (status == 1) {
         int nres = natKIRLower(ast, path, nos, useRegAlloc, useKIR, 0)
         if (nres[0] == "") {
-            natEmitAndRun(nres[1], nos)
+            natEmitAndRun(nres[1], nos, "", 0)
             return
         }
         // A KIR decode refusal is a statement about the INPUT, not a
