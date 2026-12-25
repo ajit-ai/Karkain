@@ -239,7 +239,9 @@ func karkNativeRunFile(path, target, argLine, useRegAlloc) {
         return
     }
     int nos = natTargetOSNum(target)
-    Value nres = natKIRLower(prep[1], path, nos, useRegAlloc, 0, 0)
+    // Production native build/run lowers through KIR (v1.2.39/40); pass 1 so
+    // refusals and emitted images match `kcc build/run --target native-*`.
+    Value nres = natKIRLower(prep[1], path, nos, useRegAlloc, 1, 0)
     if (nres[0] != "") {
         print(nres[0])
         print("[kark-exit] 3")

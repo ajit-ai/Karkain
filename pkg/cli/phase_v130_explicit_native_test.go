@@ -464,6 +464,18 @@ func TestPhaseV130D_UnsupportedTargetAndExplicitOutput(t *testing.T) {
 		t.Errorf("retired Go-side native path fired for explicit -o:\n%s", res)
 	}
 
+	// Explicit native run must lower through KIR like production
+	// `kcc build/run --target native-*`, so unsupported operators are refused
+	// by name (K139/K145 + "alloc"), not via an older generic AST diagnostic.
+	allocSrc := filepath.Join(repoRoot(t), "kama", "tests", "strategy", "alloc.kark")
+	if _, serr := os.Stat(allocSrc); serr == nil {
+		res, logs, code = v130dExec(t, cliBin, kccBin, shimDir, goLog, gccLog, "", dir,
+			"run", allocSrc, "--target", NativeHostTarget())
+		if code == ExitSuccess || (!strings.Contains(res, "error[K139]") && !strings.Contains(res, "error[K145]")) || !strings.Contains(res, "alloc") {
+			t.Errorf("explicit native run did not preserve KIR alloc refusal (exit %d):\n%s\n%s", code, res, logs)
+		}
+	}
+
 	// An unsupported native target must refuse rather than silently build a
 	// different architecture's container.
 	res, logs, code = v130dExec(t, cliBin, kccBin, shimDir, goLog, gccLog, "", dir,
