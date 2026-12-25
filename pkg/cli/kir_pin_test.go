@@ -143,6 +143,13 @@ package cli
 //     natSQLiteExtraSource probe. Reported by TestPhase151A5_KIRPinHolds as
 //     `whole-tree KIR pin: text=27270 verify=27270`.
 //
+//   - 27276 - CI run 51714164848 (PR #228, 3aced85, source-path-rooted
+//     natSQLiteExtraSource / natLinkCommand): +6, four signature changes and
+//     the findStdlibRoot(dirName(sourcePath)) probe. Reported by BOTH
+//     TestPhase151A5_KIRPinHolds and
+//     TestPhase122_PipelineOwnership/KIRContinuity as
+//     `whole-tree KIR pin: text=27276 verify=27276`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 27270
+const wholeTreeKIRPin = 27276
