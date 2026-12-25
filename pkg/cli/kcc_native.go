@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"karkain/pkg/codegen"
@@ -202,6 +203,119 @@ func KCCNativeRunCommand(targetFile string, cfg codegen.Config, verbose bool) Co
 			msg += "\n"
 		} else {
 			msg = fmt.Sprintf("Execution Error: %v", runErr)
+		}
+		return CommandResult{ExitCode: ExitFailure, Message: msg}
+	}
+	return CommandResult{ExitCode: ExitSuccess, Message: msg}
+}
+
+// nativeTargetOSTag mirrors natTargetOSName in src/compiler/kark_cli.kark for
+// the provenance line on a native cache hit (where kcc itself was not invoked).
+func nativeTargetOSTag(target string) string {
+	switch NativeTargetOS(target) {
+	case native.OSWindows:
+		return "windows"
+	case native.OSMacOS:
+		return "macos"
+	default:
+		return "linux"
+	}
+}
+
+// KCCNativeRunOwnedCommand is the TASK 2D public `run` path for an explicit
+// C-free native target. `kcc kark-run <abs> --target <target>` owns the ENTIRE
+// native pipeline -- assemble, validate, lower, emit, execute and report the
+// [kark-exit] N status. This adapter only resolves kcc, provides a sandbox CWD,
+// preserves the Phase-111 cross-run refusal and maps the status protocol.
+// There is deliberately no Go staging, applyKCCBridge, hex decoding, Go image
+// write or Go execution of the child image.
+func KCCNativeRunOwnedCommand(targetFile string, cfg codegen.Config, verbose bool) CommandResult {
+	target := cfg.Target
+	targetOS := NativeTargetOS(target)
+	if targetOS == "" || !nativeHostCanRun(targetOS) {
+		// Reuse the exact Phase-111 cross-run / unknown-target refusal contract.
+		return KCCNativeRunCommand(targetFile, cfg, verbose)
+	}
+	bin, err := kccBinaryPath(nil)
+	if err != nil {
+		return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf(
+			"cannot run --target %s with the self-hosted engine: %v\n"+
+				"  Check KARKAIN_KCC, or build the self-hosted engine.", target, err)}
+	}
+	abs, err := filepath.Abs(targetFile)
+	if err != nil {
+		abs = targetFile
+	}
+	sandbox, err := os.MkdirTemp("", "karkain-kcc-native-run")
+	if err != nil {
+		return CommandResult{ExitCode: ExitFailure, Message: err.Error()}
+	}
+	defer func() {
+		for i := 0; i < 25; i++ {
+			if err := os.RemoveAll(sandbox); err == nil {
+				return
+			}
+			os.RemoveAll(sandbox)
+		}
+	}()
+
+	args := []string{"kark-run", abs, "--target", target}
+	if natRegAllocArgs() != nil {
+		args = append(args, "--regalloc")
+	}
+	cmd := exec.Command(bin, args...)
+	cmd.Dir = sandbox
+	cmd.Stdin = os.Stdin
+	var progOut, progErr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &progOut, &progErr
+	runErr := cmd.Run()
+	if runErr != nil {
+		if _, ok := runErr.(*exec.ExitError); !ok {
+			return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf("kark-run could not start: %v", runErr)}
+		}
+	}
+
+	status := -1
+	lines := strings.Split(strings.ReplaceAll(progOut.String(), "\r\n", "\n"), "\n")
+	kept := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if strings.HasPrefix(line, "[kark-exit] ") {
+			if n, perr := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(line, "[kark-exit] "))); perr == nil {
+				status = n
+			}
+			continue
+		}
+		kept = append(kept, line)
+	}
+	msg := strings.Join(kept, "\n")
+	if verbose && progErr.Len() > 0 {
+		fmt.Fprint(os.Stderr, progErr.String())
+	}
+	detail := strings.TrimSpace(progErr.String())
+	if status < 0 {
+		if detail != "" {
+			msg = strings.TrimRight(msg, "\n")
+			if msg != "" {
+				msg += "\n"
+			}
+			msg += detail
+		} else if msg == "" {
+			msg = fmt.Sprintf("Execution Error: %v", runErr)
+		}
+		return CommandResult{ExitCode: ExitEnv, Message: msg}
+	}
+	if status != 0 {
+		if detail != "" {
+			msg = strings.TrimRight(msg, "\n")
+			if msg != "" {
+				msg += "\n"
+			}
+			msg += detail
+		} else if msg == "" {
+			msg = fmt.Sprintf("Execution Error: exit status %d", status)
+		}
+		if status == 3 || status == ExitCompile {
+			return CommandResult{ExitCode: ExitCompile, Message: msg}
 		}
 		return CommandResult{ExitCode: ExitFailure, Message: msg}
 	}

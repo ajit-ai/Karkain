@@ -242,6 +242,17 @@ func kccCacheNativeFlags(profile, target string) []string {
 	}
 }
 
+// kccCacheMetaForNativeTarget builds the identity record and canonical flags
+// for a kcc-produced C-free native image. Target "native:"+target is the
+// metadata namespace (distinct from "c23"), while kccCacheNativeFlags carries
+// the "native:"+target string once alongside profile, regalloc, Go version and
+// host. One helper so cache hit and cache store cannot disagree.
+func kccCacheMetaForNativeTarget(target, profile, sourceBase string, source []byte, compilerPath string) (*kccCacheMeta, []string, error) {
+	flags := kccCacheNativeFlags(profile, target)
+	m, err := kccCacheMetaFor("native:"+target, sourceBase, source, compilerPath, flags)
+	return m, flags, err
+}
+
 // kccCacheWriteArtifact writes a cached artifact to an output path with the
 // executable bit set on POSIX. os.WriteFile does not chmod an existing file.
 func kccCacheWriteArtifact(path string, data []byte) error {

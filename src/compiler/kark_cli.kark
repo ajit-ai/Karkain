@@ -222,6 +222,34 @@ func karkRunFile(path, argLine) {
     natRunC23(prep[1], path, argLine, 1)
 }
 
+// TASK 2D: explicit C-free native target run. Owns assembly, validation,
+// KIR-based native lowering, emission, execution and the [kark-exit] status
+// protocol entirely in Karkain; no Go staging, bridge, hex decode or image
+// write remains on this path.
+func karkNativeRunFile(path, target, argLine, useRegAlloc) {
+    Value prep = natPrepare(path, 1)
+    int status = int(prep[0])
+    if (status < 0) {
+        print("[kark-exit] 3")
+        return
+    }
+    if (status == 0) {
+        natPrintTypeErrors(prep[3])
+        print("[kark-exit] 3")
+        return
+    }
+    int nos = natTargetOSNum(target)
+    // Production native build/run lowers through KIR (v1.2.39/40); pass 1 so
+    // refusals and emitted images match `kcc build/run --target native-*`.
+    Value nres = natKIRLower(prep[1], path, nos, useRegAlloc, 1, 0)
+    if (nres[0] != "") {
+        print(nres[0])
+        print("[kark-exit] 3")
+        return
+    }
+    natEmitAndRun(nres[1], nos, argLine, 1)
+}
+
 // v1.3.0 GA S2-C: native Karkain orchestration for `kark build`.
 //
 // The compiler already owns the whole-program driver in buildNativeFile:
@@ -253,10 +281,39 @@ func natProfileOptFlag(profile) {
     return "-O0"
 }
 
+func natTargetOSName(nos) {
+    if (nos == 1) { return "windows" }
+    if (nos == 2) { return "macos" }
+    return "linux"
+}
+
 func natPublicDefaultOut(path) {
     string exe = replaceExtension(path, "")
     if (endsWith(exe, ".exe") == 0) { exe = exe + ".exe" }
     return exe
+}
+
+// TASK 2D: an EXPLICIT C-free native target keeps the documented
+// <source dir>/build/<name><container ext> output convention, matching the
+// Go backend's cfreeBuildForOS and the legacy native output path. Implicit
+// builds and the C23 path keep natPublicDefaultOut's <name>.exe unchanged.
+func natPublicTargetExt(target) {
+    if (target == "native-x86_64-linux") { return ".elf" }
+    if (target == "native-x86_64-macos") { return ".macho" }
+    return ".exe"
+}
+
+func natPublicDefaultOutFor(path, target, implicit) {
+    if (implicit == 0 && isNativeTarget(target) == 1) {
+        string dir = dirName(path)
+        string buildDir = dir + "/build"
+        if (osctl_fs_exists(buildDir) == 0) {
+            if (osctl_fs_mkdir(buildDir) < 0) { return "" }
+        }
+        string base = replaceExtension(baseName(path), "")
+        return buildDir + "/" + base + natPublicTargetExt(target)
+    }
+    return natPublicDefaultOut(path)
 }
 
 func karkPublicBuild(path, target, outPath, compileOnly, profile) {
@@ -287,8 +344,18 @@ func karkPublicBuild(path, target, outPath, compileOnly, profile) {
         int nos = natTargetOSNum(target)
         Value nres = natKIRLower(ast, path, nos, 0, 1, 0)
         if (nres[0] == "") {
+            // TASK 2D: the native driver itself states its provenance and
+            // image marker, preserving the kcc ownership contract that the
+            // frozen 151D/A1/Phase-B gates assert, with no Go hex path.
+            print("[kcc] native request " + target + " (os=" + natTargetOSName(nos) + "): " + baseName(path))
+            print("[kcc] native image " + str(len(nres[1])) + " bytes")
             string imgOut = outPath
-            if (imgOut == "") { imgOut = natPublicDefaultOut(path) }
+            if (imgOut == "") { imgOut = natPublicDefaultOutFor(path, target, implicit) }
+            if (imgOut == "") {
+                print("error[K145]: cannot create native build output directory for " + path)
+                print("[kark-exit] 3")
+                return
+            }
             int wrote = writeBytes(imgOut, nres[1])
             if (wrote == 0) {
                 print("error[K145]: cannot write native image " + imgOut)
@@ -341,7 +408,7 @@ func karkPublicBuild(path, target, outPath, compileOnly, profile) {
     string exe = "karkain_temp"
     if (osctl_fs_exists("karkain_temp.exe") != 0) { exe = "karkain_temp.exe" }
     string dst = outPath
-    if (dst == "") { dst = natPublicDefaultOut(path) }
+    if (dst == "") { dst = natPublicDefaultOutFor(path, target, implicit) }
     let srcData = readBytes(exe)
     int bw = writeBytes(dst, srcData)
     removeFile(tempPath)

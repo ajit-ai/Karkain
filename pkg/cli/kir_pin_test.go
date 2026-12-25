@@ -150,6 +150,13 @@ package cli
 //     TestPhase122_PipelineOwnership/KIRContinuity as
 //     `whole-tree KIR pin: text=27276 verify=27276`.
 //
+//   - 27321 - CI run 51763446069 (PR #230, ca6cb5a, TASK 2D explicit native
+//     target ownership): +45, karkNativeRunFile / natPublicDefaultOutFor /
+//     natTargetOSName in kark_cli.kark and kark-run / natEmitAndRun changes
+//     in main.kark. Reported by BOTH TestPhase151A5_KIRPinHolds and
+//     TestPhase122_PipelineOwnership/KIRContinuity as
+//     `whole-tree KIR pin: text=27321 verify=27321`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 27276
+const wholeTreeKIRPin = 27321
