@@ -325,7 +325,7 @@ func karkPublicBuild(path, target, outPath, compileOnly, profile) {
     closeFile(f)
     string opt = natProfileOptFlag(profile)
     string baseCmd = "gcc -std=c2x " + opt + " -o karkain_temp " + tempPath + " -D_POSIX_C_SOURCE=200809L -Wno-psabi -lm"
-    string compileCmd = natLinkCommand(baseCmd, cCode)
+    string compileCmd = natLinkCommand(baseCmd, cCode, path)
     if (compileCmd == "?") {
         natLinkRefuseMissingSource()
         removeFile(tempPath)
@@ -439,14 +439,22 @@ func natTLSLinkFlags(cText, isWin) {
 // caller may stage a copy as karkain_sqlite3.c in its sandbox; otherwise the
 // repository copy is found by a bounded walk-up (the same idiom as the stdlib
 // root search). Empty means "not found" and the caller must refuse by name.
-func natSQLiteExtraSource() {
+func natSQLiteExtraSource(sourcePath) {
     if (openFile("karkain_sqlite3.c") != "") { return "karkain_sqlite3.c" }
     string rel = "runtime/sqlite/c/vendor/sqlite3.c"
     if (openFile(rel) != "") { return rel }
     // The public build runs kcc in a temp sandbox, so walking up from CWD
-    // cannot reach the repository's vendored amalgamation for an external
-    // project. Use the same native stdlib resolution authority (KARKAIN_STDLIB
-    // or ancestor marker) that already resolved std.db's module source.
+    // cannot reach the repository's vendored amalgamation. Use the SAME native
+    // stdlib resolution authority that assembleProject used to resolve the
+    // program's std.* imports: first from the source file's directory, then
+    // from KARKAIN_STDLIB / the sandbox's ancestor chain.
+    if (sourcePath != "") {
+        string stdFromSrc = findStdlibRoot(dirName(sourcePath))
+        if (stdFromSrc != "") {
+            string fromSrc = dirName(stdFromSrc) + "/" + rel
+            if (osctl_fs_exists(fromSrc) != 0) { return fromSrc }
+        }
+    }
     string stdRoot = findStdlibRoot("")
     if (stdRoot != "") {
         string fromRoot = dirName(stdRoot) + "/" + rel
@@ -464,9 +472,9 @@ func natSQLiteExtraSource() {
 
 // Extra translation units and their flags. Returns "?" when a required
 // source is missing so the caller can emit a named K145 refusal.
-func natExtraSourceArgs(cText, isWin) {
+func natExtraSourceArgs(cText, isWin, sourcePath) {
     if (contains(cText, "karkain_sqlite_open(") == 0) { return "" }
-    string src = natSQLiteExtraSource()
+    string src = natSQLiteExtraSource(sourcePath)
     if (src == "") { return "?" }
     if (isWin == 1) { return " " + src }
     return " " + src + " -Wno-discarded-qualifiers"
@@ -475,9 +483,9 @@ func natExtraSourceArgs(cText, isWin) {
 // The single entry point both C23 link paths call. `base` already contains
 // the compiler flags, the generated source, the output name and the language
 // runtime libraries; this function adds ONLY the model's decisions.
-func natLinkCommand(base, cText) {
+func natLinkCommand(base, cText, sourcePath) {
     int isWin = natIsWindowsHost()
-    string extra = natExtraSourceArgs(cText, isWin)
+    string extra = natExtraSourceArgs(cText, isWin, sourcePath)
     if (extra == "?") { return "?" }
     string cmd = base + natPlatformLinkFlags(isWin)
     cmd = cmd + natTLSLinkFlags(cText, isWin)

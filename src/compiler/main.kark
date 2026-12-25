@@ -1747,7 +1747,7 @@ func natRunC23(ast, path, argLine, reportExit) {
     // link. Both attempts are deliberately silent: `kcc run` prints ONLY the
     // program's own output.
     string baseCmd = "gcc -std=c2x -o karkain_temp " + tempPath + " -D_POSIX_C_SOURCE=200809L -Wno-psabi -lm"
-    string compileCmd = natLinkCommand(baseCmd, cCode)
+    string compileCmd = natLinkCommand(baseCmd, cCode, path)
     if (compileCmd == "?") {
         natLinkRefuseMissingSource()
         removeFile(tempPath)
@@ -3097,7 +3097,7 @@ func compileRunDriver(driver) {
     // The base command is unchanged; the model adds platform, TLS and extra
     // source decisions derived from the generated C.
     string baseCmd = "gcc -std=c2x -x c -D_POSIX_C_SOURCE=200809L -Wno-psabi -o karkain_test " + tempPath + " -lgmp -lm"
-    string compileCmd = natLinkCommand(baseCmd, driver)
+    string compileCmd = natLinkCommand(baseCmd, driver, "")
     if (compileCmd == "?") {
         natLinkRefuseMissingSource()
         removeFile(tempPath)
