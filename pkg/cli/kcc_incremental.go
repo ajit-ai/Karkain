@@ -2,11 +2,11 @@ package cli
 
 // v1.2.41 final slice — changed-unit rebuild and unchanged-object reuse.
 //
-// Go owns enumeration, hashing, cache I/O and orchestration. It never builds
-// an object or links an image: both are done by kcc, through `kcc build --kobj`
-// and `kcc link`. The Go side is not a second compiler, and the existing
-// kccCache* machinery for FINAL artifacts is deliberately not reused here —
-// an object is a different artifact with a different identity.
+// TASK 2E transfers decision, identity, enumeration, cache I/O and linking
+// ownership into the native .kark driver (`kcc kark-incremental`). The helpers
+// below (kccObjectMeta, kccObjectKey, kccObjectLoad, kccObjectStore,
+// kccValidObject) are retained as compatibility APIs for direct callers and
+// frozen gates; the production --incremental path no longer calls them.
 
 import (
 	"encoding/json"
@@ -14,6 +14,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"karkain/pkg/codegen"
@@ -133,10 +134,10 @@ func kccObjectStore(cacheDir, key string, m *kccObjectMeta, data []byte) error {
 }
 
 // BuildCommandIncrementalKCC is the kcc-engine entry point for --incremental.
-// Native targets go through the KOBJ object cache; every other target keeps the
-// historical C23 incremental path. The Go engine keeps BuildCommandIncremental
-// unchanged (including its documented native refusal), so no frozen gate
-// loses an assertion it was written to make.
+// Native targets go through the native-owned `kcc kark-incremental` driver;
+// every other target keeps the historical C23 incremental path. The Go engine
+// keeps BuildCommandIncremental unchanged (including its documented native
+// refusal), so no frozen gate loses an assertion it was written to make.
 func BuildCommandIncrementalKCC(targetFile, outputPath string, cfg codegen.Config, verbose bool, cacheDir string) CommandResult {
 	if IsNativeTarget(cfg.Target) {
 		return buildNativeIncremental(targetFile, outputPath, cfg, verbose, cacheDir)
@@ -144,17 +145,11 @@ func BuildCommandIncrementalKCC(targetFile, outputPath string, cfg codegen.Confi
 	return BuildCommandIncremental(targetFile, outputPath, cfg, verbose, cacheDir)
 }
 
-// buildNativeIncremental is the native branch of `kark build --incremental`.
-// One KOBJ per unit; an unchanged unit is replayed from the cache; the objects
-// are linked by kcc into the final image.
+// buildNativeIncremental is a thin transport around `kcc kark-incremental`.
+// TASK 2E: Go resolves kcc, passes absolute paths and maps [kark-exit] N; it
+// does not enumerate units, hash sources or the compiler, read/write cache
+// metadata, validate KOBJ, link or write an image.
 func buildNativeIncremental(targetFile, outputPath string, cfg codegen.Config, verbose bool, cacheDir string) CommandResult {
-	files, err := unitFiles(targetFile)
-	if err != nil {
-		return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("resolve incremental units: %v", err)}
-	}
-	if len(files) == 0 {
-		return CommandResult{ExitCode: ExitFailure, Message: "No source files resolved for incremental build."}
-	}
 	w := io.Writer(os.Stdout)
 	if !verbose {
 		w = io.Discard
@@ -163,89 +158,55 @@ func buildNativeIncremental(targetFile, outputPath string, cfg codegen.Config, v
 	if err != nil {
 		return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf("cannot locate kcc for a native incremental build: %v", err)}
 	}
-	compilerSHA, err := sha256File(bin)
+	abs, err := filepath.Abs(targetFile)
 	if err != nil {
-		return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf("cannot hash kcc: %v", err)}
+		abs = targetFile
 	}
-
-	flags := []string{
-		"target=" + cfg.Target,
-		"host=" + NativeHostTarget(),
-		"kir=1",
+	cacheAbs, err := filepath.Abs(cacheDir)
+	if err != nil {
+		cacheAbs = cacheDir
 	}
-	flagSHA := sha256Hex([]byte(strings.Join(flags, "\x00")))
-
-	objects := make([]string, 0, len(files))
-	compiled, reused, invalidated := 0, 0, 0
-	for _, f := range files {
-		data, rerr := os.ReadFile(f)
-		if rerr != nil {
-			return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("read %s: %v", f, rerr)}
+	args := []string{"kark-incremental", abs, "--target", cfg.Target, "--cache", cacheAbs}
+	if outputPath != "" {
+		outAbs, aerr := filepath.Abs(outputPath)
+		if aerr == nil {
+			outputPath = outAbs
 		}
-		base := filepath.Base(f)
-		meta := &kccObjectMeta{
-			Schema:      kccObjectSchema,
-			Target:      cfg.Target,
-			SourceBase:  base,
-			SourceSHA:   sha256Hex(data),
-			CompilerSHA: compilerSHA,
-			FlagsSHA:    flagSHA,
-		}
-		key := kccObjectKey(meta)
-		dir, objPath, metaPath := kccObjectPaths(cacheDir, key)
-		if _, ok := kccObjectLoad(cacheDir, key, meta); ok {
-			objects = append(objects, objPath)
-			reused++
-			if verbose {
-				fmt.Printf("  kark incremental object: reused %s\n", base)
+		args = append(args, "--output", outputPath)
+	}
+	if verbose {
+		args = append(args, "--verbose")
+	}
+	out, code := runKCC(bin, args...)
+	lines := strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n")
+	status := -1
+	kept := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if strings.HasPrefix(line, "[kark-exit] ") {
+			if n, perr := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(line, "[kark-exit] "))); perr == nil {
+				status = n
 			}
 			continue
 		}
-		if _, serr := os.Stat(metaPath); serr == nil {
-			invalidated++
-		}
-		if merr := os.MkdirAll(dir, 0o755); merr != nil {
-			return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("create object cache: %v", merr)}
-		}
-		_ = os.Remove(objPath)
-		out, code := runKCC(bin, "build", f, "--target", cfg.Target, "--kobj", "--output", objPath)
-		if code != 0 {
-			_ = os.Remove(objPath)
-			return CommandResult{ExitCode: ExitCompile, Message: fmt.Sprintf("kcc build --kobj failed for %s (exit %d):\n%s", base, code, out)}
-		}
-		built, rerr := os.ReadFile(objPath)
-		if rerr != nil || kccValidObject(built) != nil {
-			return CommandResult{ExitCode: ExitCompile, Message: fmt.Sprintf("kcc produced an invalid KOBJ for %s", base)}
-		}
-		if serr := kccObjectStore(cacheDir, key, meta, built); serr != nil {
-			return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("store object cache: %v", serr)}
-		}
-		objects = append(objects, objPath)
-		compiled++
-		if verbose {
-			fmt.Printf("  kark incremental object: compiled %s\n", base)
-		}
+		kept = append(kept, line)
 	}
-
-	exe := incrementalExePath(targetFile, outputPath)
-	linkArgs := append([]string{"link"}, objects...)
-	linkArgs = append(linkArgs, "-o", exe, "--target", cfg.Target)
-	linkOut, code := runKCC(bin, linkArgs...)
-	if code != 0 {
-		return CommandResult{ExitCode: ExitCompile, Message: fmt.Sprintf("kcc link failed (exit %d):\n%s", code, linkOut)}
+	msg := strings.TrimRight(strings.Join(kept, "\n"), "\n")
+	if code != 0 && status < 0 {
+		return CommandResult{ExitCode: ExitEnv, Message: fmt.Sprintf("kark-incremental could not complete (exit %d):\n%s", code, msg)}
 	}
-	image, rerr := os.ReadFile(exe)
-	if rerr != nil {
-		return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("linked image missing: %v", rerr)}
+	exitCode := ExitSuccess
+	if status >= 0 {
+		switch status {
+		case 3:
+			exitCode = ExitCompile
+		case 2:
+			exitCode = ExitUsage
+		case 0:
+		default:
+			exitCode = ExitFailure
+		}
+	} else if code != 0 {
+		exitCode = ExitCompile
 	}
-	if verr := kccNativeValidateImage(image, cfg.Target); verr != nil {
-		return CommandResult{ExitCode: ExitCompile, Message: fmt.Sprintf("linked image is not a valid native container: %v", verr)}
-	}
-
-	summary := fmt.Sprintf("incremental native: %d module(s), %d compiled, %d reused, %d invalidated",
-		len(files), compiled, reused, invalidated)
-	if verbose {
-		fmt.Println(summary)
-	}
-	return CommandResult{ExitCode: ExitSuccess, Message: "Build successful (incremental native). " + summary}
+	return CommandResult{ExitCode: exitCode, Message: msg}
 }

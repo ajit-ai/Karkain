@@ -413,35 +413,25 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 		}
 	}()
 
-	// v1.2.37 / TASK 2D content-addressed cache of kcc-produced final
-	// artifacts (C23 executables and C-free native images). The key is source
-	// text + basename + kcc binary SHA + canonical flags (target, profile,
-	// regalloc, gcc identity and host), so a hit proves the same compiler
-	// would produce the same artifact. A native hit is validated with the
-	// ORACLE's container parser before it can be restored. The Go side never
-	// compiles, links, stages or writes an image from hex.
+	// v1.2.37 / TASK 2D content-addressed cache of kcc-produced C23 final
+	// artifacts. TASK 2E moves the NATIVE final-artifact cache into
+	// `src/compiler/kark_cli.kark:karkPublicBuild`; the C23 path remains on
+	// this temporary Go adapter because gcc identity is part of its key.
+	// The kccCache* helpers below remain as compatibility APIs for direct
+	// callers and frozen unit gates. The Go side never compiles, links,
+	// stages or writes an image from hex.
 	nativeTarget := IsNativeTarget(cfg.Target)
 	var cacheKey string
 	var cacheMeta *kccCacheMeta
-	cacheEligible := kccCacheEnabled() && !cfg.CompileOnly && (cfg.Target == "c23" || nativeTarget)
+	cacheEligible := kccCacheEnabled() && !cfg.CompileOnly && cfg.Target == "c23"
 	if cacheEligible {
 		if srcBytes, rerr := os.ReadFile(abs); rerr == nil {
-			var m *kccCacheMeta
-			var merr error
-			var validate func([]byte) error
-			noteTarget := "c23"
-			if nativeTarget {
-				m, _, merr = kccCacheMetaForNativeTarget(cfg.Target, cfg.Profile, filepath.Base(abs), srcBytes, bin)
-				noteTarget = "native:" + cfg.Target
-				validate = func(data []byte) error { return kccNativeValidateImage(data, cfg.Target) }
-			} else {
-				flags := kccCacheC23Flags(cfg, nil)
-				m, merr = kccCacheMetaFor("c23", filepath.Base(abs), srcBytes, bin, flags)
-			}
+			flags := kccCacheC23Flags(cfg, nil)
+			m, merr := kccCacheMetaFor("c23", filepath.Base(abs), srcBytes, bin, flags)
 			if merr == nil {
 				cacheMeta = m
 				cacheKey = kccCacheKey(m)
-				if cached, _, ok := kccCacheLoad(cacheKey, m, validate); ok {
+				if cached, _, ok := kccCacheLoad(cacheKey, m, nil); ok {
 					dst, perr := kccBuildOutputPath(abs, outputPath, cfg.Target)
 					if perr != nil {
 						return CommandResult{ExitCode: ExitFailure, Message: perr.Error()}
@@ -450,19 +440,9 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 						return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("restore cached kcc artifact: %v", werr)}
 					}
 					if verbose {
-						kccCacheNote(w, noteTarget)
+						kccCacheNote(w, "c23")
 					}
-					msg := "[ok] " + dst
-					if nativeTarget {
-						// A cache hit restores bytes produced by kcc, so it MUST
-						// still carry kcc's provenance and image marker: the frozen
-						// 151 parity gates reject a provenance-less image as a
-						// silent Go fallback regardless of its SHA.
-						msg = fmt.Sprintf("%s %s (os=%s): %s\n%s%d bytes\n[ok] %s",
-							kccNativeProvenance, cfg.Target, nativeTargetOSTag(cfg.Target),
-							filepath.Base(abs), kccNativeImageMarker, len(cached), dst)
-					}
-					return CommandResult{ExitCode: ExitSuccess, Message: msg}
+					return CommandResult{ExitCode: ExitSuccess, Message: "[ok] " + dst}
 				}
 			}
 		}
@@ -537,9 +517,6 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 		dst, perr := kccBuildOutputPath(abs, outputPath, cfg.Target)
 		if perr == nil {
 			if data, rerr := os.ReadFile(dst); rerr == nil {
-				if nativeTarget && kccNativeValidateImage(data, cfg.Target) != nil {
-					return CommandResult{ExitCode: ExitFailure, Message: "kcc native image failed oracle container validation"}
-				}
 				_ = kccCacheStore(cacheKey, cacheMeta, data, "kcc")
 			}
 		}

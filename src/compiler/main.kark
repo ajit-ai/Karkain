@@ -205,6 +205,34 @@ func main() {
         return
     }
 
+    // v1.3.0 GA TASK 2E: native-owned incremental build and object cache.
+    // Usage: kcc kark-incremental <file.kark> --target <native-*> --cache <dir> [--output <path>] [--verbose]
+    if (command == "kark-incremental") {
+        if (argc < 3) {
+            print("Usage: kark kark-incremental <file.kark> --target <native-*> --cache <dir> [--output <path>] [--verbose]")
+            return
+        }
+        string itarget = natHostTarget()
+        string icache = ""
+        string iout = ""
+        int iverbose = 0
+        int ii = 3
+        while (ii < argc) {
+            if (args[ii] == "--target" && ii + 1 < argc) { itarget = args[ii + 1]; ii = ii + 2; continue }
+            if (args[ii] == "--cache" && ii + 1 < argc) { icache = args[ii + 1]; ii = ii + 2; continue }
+            if (args[ii] == "--output" && ii + 1 < argc) { iout = args[ii + 1]; ii = ii + 2; continue }
+            if (args[ii] == "--verbose") { iverbose = 1; ii = ii + 1; continue }
+            ii = ii + 1
+        }
+        if (icache == "") {
+            print("error[K145]: kark-incremental requires --cache <dir>")
+            print("[kark-exit] 2")
+            return
+        }
+        karkIncremental(args[2], itarget, icache, iout, iverbose)
+        return
+    }
+
     if (command == "build") {
         if (argc < 3) {
             print("Usage: kark build <file.kark> [--target c23|wgsl|opencl|openqasm|qir|kbc|native-x86_64-linux|native-x86_64-windows|native-x86_64-macos] [--kobj] [--output <path>] [--regalloc] [--ast]")

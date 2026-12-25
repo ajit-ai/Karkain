@@ -1,0 +1,4 @@
+// TASK 2E: second translation unit; calls across units are resolved by kcc's linker.
+func inc_boost() int {
+    return inc_answer() + 2
+}

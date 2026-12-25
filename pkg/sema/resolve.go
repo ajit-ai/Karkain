@@ -103,6 +103,8 @@ var builtinNames = map[string]bool{
 	"hex_encode_bytes": true, "hex_decode_bytes": true,
 	"base64_encode_bytes": true, "base64_decode_bytes": true,
 	"utf8_valid_bytes": true, "sha256_hex": true, "sha512_hex": true,
+	"sha256_bytes": true, // TASK 2E: length-aware hash of readBytes arrays
+	"sha256_file":  true, // TASK 2E: streaming hash of a binary file
 	"map_keys_of": true,
 	"sqrt":        true, "abs": true, "pow": true, "mod": true,
 	"float":       true, // Phase 112: float() conversion builtin
