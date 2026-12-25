@@ -487,7 +487,7 @@ jobs:
       - name: Run v1.2.x native string array gate
         run: go test ./pkg/cli/ -run 'TestPhaseV12StringArray_' -count=1 -timeout 40m
 
-      - name: Run automatic promotion governance gate
+      - name: Run owner-controlled promotion governance gate
         run: go test ./pkg/cli/ -run 'TestPhasePromotion_' -count=1 -timeout 10m
 
       # v1.2.47: owner numbering + status reconciliation gate.
@@ -1227,7 +1227,7 @@ jobs:
       - name: Run v1.2.x native string array gate
         run: go test ./pkg/cli/ -run 'TestPhaseV12StringArray_' -count=1 -timeout 40m
 
-      - name: Run automatic promotion governance gate
+      - name: Run owner-controlled promotion governance gate
         run: go test ./pkg/cli/ -run 'TestPhasePromotion_' -count=1 -timeout 10m
 
       # v1.2.47: owner numbering + status reconciliation gate.
@@ -2693,7 +2693,11 @@ jobs:
     name: Create Release
     needs: build
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
+    # Owner-authorized governance: this job publishes ONLY for a v* tag
+    # created by the owner after the full GA checklist is complete. CI
+    # success alone never authorizes a release; no develop push, PR or
+    # automation can trigger publication.
+    if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     steps:

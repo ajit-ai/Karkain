@@ -1,3 +1,6 @@
+> **SUPERSEDED (2026-12-25).** Automatic promotion is retired under
+> `docs/audit/KARKAIN-GIT-CICD-GOVERNANCE.md`; historical record retained.
+
 # Automatic Promotion — one-time divergence fix
 
 ## Measured cause

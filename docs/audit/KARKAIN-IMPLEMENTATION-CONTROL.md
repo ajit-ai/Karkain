@@ -214,6 +214,12 @@ lowest-numbered open item. In particular D6 is explicitly not promoted below.
 
 ### 5.1 Current recommendation
 
+> **Governance banner (2026-12-25):** the dated automatic-promotion entries in
+> §9.5 (2026-12-09/10) and this section are superseded by the authoritative
+> `docs/audit/KARKAIN-GIT-CICD-GOVERNANCE.md`. Promotion from `develop` to
+> `main` is owner-controlled by promotion PR only; no workflow or agent may
+> auto-promote. Historical text retained for audit continuity.
+
 > **Superseded-in-part (2026-12-23, measured condition reconciliation).** The
 > dated paragraphs below are retained for audit continuity. For the actual
 > v1.3.0 GA condition status derived from `origin/develop` gate files and CI
