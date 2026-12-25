@@ -138,6 +138,11 @@ package cli
 //     TestPhase151A5_KIRPinHolds as `whole-tree KIR pin: text=27265
 //     verify=27265`.
 //
+//   - 27270 - CI run 51707392028 (PR #228, 2ff6d5b, native SQLite vendor
+//     source resolution in kark_cli.kark): +5, findStdlibRoot-based
+//     natSQLiteExtraSource probe. Reported by TestPhase151A5_KIRPinHolds as
+//     `whole-tree KIR pin: text=27270 verify=27270`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 27265
+const wholeTreeKIRPin = 27270
