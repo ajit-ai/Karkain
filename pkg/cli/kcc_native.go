@@ -209,6 +209,19 @@ func KCCNativeRunCommand(targetFile string, cfg codegen.Config, verbose bool) Co
 	return CommandResult{ExitCode: ExitSuccess, Message: msg}
 }
 
+// nativeTargetOSTag mirrors natTargetOSName in src/compiler/kark_cli.kark for
+// the provenance line on a native cache hit (where kcc itself was not invoked).
+func nativeTargetOSTag(target string) string {
+	switch NativeTargetOS(target) {
+	case native.OSWindows:
+		return "windows"
+	case native.OSMacOS:
+		return "macos"
+	default:
+		return "linux"
+	}
+}
+
 // KCCNativeRunOwnedCommand is the TASK 2D public `run` path for an explicit
 // C-free native target. `kcc kark-run <abs> --target <target>` owns the ENTIRE
 // native pipeline -- assemble, validate, lower, emit, execute and report the

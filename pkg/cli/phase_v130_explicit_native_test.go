@@ -369,6 +369,9 @@ func TestPhaseV130D_NativeCacheHitMissAndValidation(t *testing.T) {
 	if code != 0 || !bytes.Equal(first, v130dMustRead(t, outPath)) {
 		t.Fatalf("cached native build mismatch: exit %d: %s", code, out)
 	}
+	if !strings.Contains(out, kccNativeProvenance+" "+target) || !strings.Contains(out, kccNativeImageMarker) {
+		t.Errorf("native cache hit lost kcc provenance:\n%s", out)
+	}
 	v130dValidate(t, v130dMustRead(t, outPath), target)
 	if strings.TrimSpace(logs) != "GO:\nGCC:" {
 		t.Errorf("cached native build invoked Go/GCC:\n%s", logs)

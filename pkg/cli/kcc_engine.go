@@ -452,7 +452,17 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 					if verbose {
 						kccCacheNote(w, noteTarget)
 					}
-					return CommandResult{ExitCode: ExitSuccess, Message: "[ok] " + dst}
+					msg := "[ok] " + dst
+					if nativeTarget {
+						// A cache hit restores bytes produced by kcc, so it MUST
+						// still carry kcc's provenance and image marker: the frozen
+						// 151 parity gates reject a provenance-less image as a
+						// silent Go fallback regardless of its SHA.
+						msg = fmt.Sprintf("%s %s (os=%s): %s\n%s%d bytes\n[ok] %s",
+							kccNativeProvenance, cfg.Target, nativeTargetOSTag(cfg.Target),
+							filepath.Base(abs), kccNativeImageMarker, len(cached), dst)
+					}
+					return CommandResult{ExitCode: ExitSuccess, Message: msg}
 				}
 			}
 		}
