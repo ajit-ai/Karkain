@@ -1,15 +1,14 @@
-// Package cli — governance gate for the mandatory develop -> main promotion.
+// Package cli -- governance gate for owner-controlled develop -> main promotion.
 //
-// The promotion workflow is part of the repository contract, not a suggestion.
-// These tests pin the success-only trigger, exact-commit targeting,
-// history-preserving merge behavior, failure handling, the no-force-push
-// invariant, and the mandatory OpenCode post-merge verification procedure.
+// Supersedes the former automatic-promotion gate. Under the authoritative
+// Karkain Git & CI/CD Governance Policy (`docs/audit/KARKAIN-GIT-CICD-GOVERNANCE.md`):
+// CI validates code but never authorizes merges, and no workflow, Action,
+// bot or agent may independently merge develop into main or publish a release.
 package cli
 
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -24,99 +23,82 @@ func promotionDoc(t *testing.T, parts ...string) string {
 	return string(b)
 }
 
-func TestPhasePromotion_WorkflowSuccessOnlyTrigger(t *testing.T) {
-	w := promotionDoc(t, ".github", "workflows", "promotion.yml")
-	for _, want := range []string{
-		"name: Automatic Promotion",
-		"workflow_run:",
-		"workflows: [\"CI/CD\"]",
-		"types: [completed]",
-		"branches: [develop]",
-		"conclusion == 'success'",
-		"head_branch == 'develop'",
-		"event == 'push'",
-	} {
-		if !strings.Contains(w, want) {
-			t.Errorf("promotion workflow is missing success-only trigger %q", want)
+func TestPhasePromotion_NoAutomaticPromotionWorkflow(t *testing.T) {
+	root := repoRoot(t)
+	workflows := filepath.Join(root, ".github", "workflows")
+	if _, err := os.Stat(filepath.Join(workflows, "promotion.yml")); err == nil {
+		t.Error(".github/workflows/promotion.yml still exists; automatic promotion must be disabled")
+	}
+	entries, err := os.ReadDir(workflows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.IsDir() || (!strings.HasSuffix(e.Name(), ".yml") && !strings.HasSuffix(e.Name(), ".yaml")) {
+			continue
 		}
-	}
-	if strings.Contains(w, "branches: [main]") {
-		t.Error("promotion workflow must not trigger on main CI")
-	}
-}
-
-func TestPhasePromotion_ExactCommitTargeting(t *testing.T) {
-	w := promotionDoc(t, ".github", "workflows", "promotion.yml")
-	for _, want := range []string{
-		"PROMOTED_SHA: ${{ github.event.workflow_run.head_sha }}",
-		"git fetch origin \"$PROMOTED_SHA\"",
-		"dev_sha=$(git rev-parse \"$PROMOTED_SHA\")",
-		"main already contains promoted commit $dev_sha",
-		"contained in the merge result",
-	} {
-		if !strings.Contains(w, want) {
-			t.Errorf("promotion workflow is missing exact-commit guard %q", want)
+		data, err := os.ReadFile(filepath.Join(workflows, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := string(data)
+		if strings.Contains(w, "name: Automatic Promotion") || strings.Contains(w, "Automatic Promotion") {
+			t.Errorf("%s still declares an Automatic Promotion workflow", e.Name())
+		}
+		// A workflow_run-triggered workflow that pushes to main is the exact
+		// prohibited automation, regardless of file name.
+		if strings.Contains(w, "workflow_run:") &&
+			(strings.Contains(w, "git push origin main:main") || strings.Contains(w, "git merge --no-edit") && strings.Contains(w, "refs/heads/main")) {
+			t.Errorf("%s can automatically merge into main on workflow_run", e.Name())
 		}
 	}
 }
 
-func TestPhasePromotion_HistoryPreservingNoForcePush(t *testing.T) {
-	w := promotionDoc(t, ".github", "workflows", "promotion.yml")
-	for _, want := range []string{
-		"git checkout -B main \"$main_sha\"",
-		"git merge --no-edit \"$dev_sha\"",
-		"git push origin main:main",
-		"NO --force: shared history is never rewritten",
-	} {
-		if !strings.Contains(w, want) {
-			t.Errorf("promotion workflow is missing history-safe operation %q", want)
-		}
-	}
-	// Check actual commands, not explanatory comments: the workflow must say
-	// "NO --force", so a raw substring scan would be a false positive.
-	forbidden := regexp.MustCompile(`(?m)^\s*git (?:push\b[^\n]*\s(?:-f|--force)\b|reset\b)`)
-	if m := forbidden.FindString(w); m != "" {
-		t.Errorf("promotion workflow contains forbidden history rewrite: %q", strings.TrimSpace(m))
-	}
-}
-
-func TestPhasePromotion_FailureHandling(t *testing.T) {
-	w := promotionDoc(t, ".github", "workflows", "promotion.yml")
-	for _, want := range []string{
-		"promotion merge conflict for $dev_sha; owner intervention required",
-		"promoted commit $dev_sha is not contained in the merge result",
-		"exit 1",
-	} {
-		if !strings.Contains(w, want) {
-			t.Errorf("promotion workflow is missing failure handling %q", want)
-		}
-	}
-}
-
-func TestPhasePromotion_AGENTSMandatoryProcedure(t *testing.T) {
+func TestPhasePromotion_OwnerControlledPRPolicyInAGENTS(t *testing.T) {
 	raw := promotionDoc(t, "AGENTS.md")
+	flat := strings.Join(strings.Fields(raw), " ")
 	for _, want := range []string{
-		"Automatic promotion is the only normal promotion process",
-		"Mandatory OpenCode post-merge promotion verification",
-		"CI/CD` push run on that exact develop commit",
-		"Automatic Promotion` workflow ran for that same commit",
-		"main` contains that promoted commit",
-		"both branch SHAs",
-		"promotion workflow",
-		"run URL",
-		"P0 repository",
-		"beginning of every new task",
+		"CI success is necessary but never sufficient authorization to promote.",
+		"No automatic merge or promotion is permitted.",
+		"prepare a **promotion PR from `develop` to `main`**",
+		"Only the repository owner explicitly authorizes promotion from `develop` to `main`.",
+		"OpenCode must never merge a PR",
 	} {
-		if !strings.Contains(raw, want) {
-			t.Errorf("AGENTS.md is missing mandatory procedure item %q", want)
+		if !strings.Contains(flat, want) {
+			t.Errorf("AGENTS.md is missing owner-controlled promotion clause %q", want)
 		}
 	}
 	for _, forbidden := range []string{
-		"Promotion to `main` is a separate,",
-		"owner-controlled manual PR; no automation creates it",
+		"Automatic promotion is the only normal promotion process",
+		"Mandatory OpenCode post-merge promotion verification",
+		"Automatic Promotion` workflow ran for that same commit",
 	} {
 		if strings.Contains(raw, forbidden) {
-			t.Errorf("AGENTS.md still contains the contradictory manual rule %q", forbidden)
+			t.Errorf("AGENTS.md still contains the contradictory automatic-promotion rule %q", forbidden)
+		}
+	}
+}
+
+func TestPhasePromotion_ReleaseRequiresOwnerTag(t *testing.T) {
+	w := promotionDoc(t, ".github", "workflows", "ci.yml")
+	if !strings.Contains(w, "if: startsWith(github.ref, 'refs/tags/v')") {
+		t.Error("release job must be gated on an owner-created v* tag")
+	}
+	if strings.Contains(w, "needs: build") == false {
+		t.Error("release job must depend on the build matrix")
+	}
+}
+
+func TestPhasePromotion_GovernanceRecordPresent(t *testing.T) {
+	raw := promotionDoc(t, "docs", "audit", "KARKAIN-GIT-CICD-GOVERNANCE.md")
+	for _, want := range []string{
+		"Official Git & CI/CD Governance Policy",
+		"No automatic merge or promotion is permitted.",
+		"CI success is necessary but never sufficient authorization to promote.",
+		"GitHub settings requiring owner intervention",
+	} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("governance record is missing %q", want)
 		}
 	}
 }
@@ -126,7 +108,7 @@ func TestPhasePromotion_GateIsWiredInCI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(string(raw), "Run automatic promotion governance gate"); n != 2 {
-		t.Errorf("promotion governance gate appears %d times in ci.yml, want 2", n)
+	if n := strings.Count(string(raw), "Run owner-controlled promotion governance gate"); n != 2 {
+		t.Errorf("owner-controlled promotion governance gate appears %d times in ci.yml, want 2", n)
 	}
 }

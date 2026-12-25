@@ -1,5 +1,12 @@
 # Karkain Development Conventions
 
+> **Authoritative Git & CI/CD Governance (effective immediately):**
+> `docs/audit/KARKAIN-GIT-CICD-GOVERNANCE.md`. Owner-controlled promotion PR
+> from `develop` to `main` only; no automatic promotion, no agent-initiated
+> merge, no version bump, tag or release without explicit owner approval.
+> Dated automatic-promotion records in this file and in `docs/audit/` are
+> historical and superseded.
+
 ## Implementation Control System (authoritative entry point)
 
 **`docs/audit/KARKAIN-IMPLEMENTATION-CONTROL.md` is the single authoritative
@@ -35,34 +42,34 @@ change, and documentation change.
    status to the repository owner.
 6. Never merge a feature PR. Never bypass branch protection or required CI.
 
-### Owner responsibilities
-- Only the repository owner reviews and merges the feature PR into `develop`.
-- `main` is the production branch. OpenCode never pushes to `main` directly.
-- **Automatic promotion is the only normal promotion process.** Ajit Kumar
-  merges feature PRs into `develop`; when the `CI/CD` push run for THAT exact
-  commit succeeds, `.github/workflows/promotion.yml` merges that commit into
-  `main` with a history-preserving merge commit attributed to the owner. No
-  force-push, reset, history rewrite, separate promotion PR, source change,
-  tag, release or version change is part of normal promotion. The dated
-  paragraphs below describing owner-controlled manual promotion are historical
-  and superseded by this rule.
+### Authoritative Git & CI/CD governance (effective immediately)
+See `docs/audit/KARKAIN-GIT-CICD-GOVERNANCE.md` for the full policy. The rules
+below supersede every dated automatic-promotion record in this file and in
+`docs/audit/`.
 
-### Mandatory OpenCode post-merge promotion verification
-After the owner merges a feature PR into `develop`, OpenCode MUST:
-1. Wait for the `CI/CD` push run on that exact develop commit and confirm it
-   completed with `conclusion == success`.
-2. Confirm the `Automatic Promotion` workflow ran for that same commit and
-   completed with `conclusion == success`.
-3. Confirm `main` contains that promoted commit (the promotion merge commit's
-   second parent is the develop commit).
-4. Record both branch SHAs (`develop` and `main`) and the promotion workflow
-   run URL in the increment's evidence/audit record.
-5. If promotion is missing or failed, classify it as a **P0 repository
-   workflow blocker**. Do not silently defer it and do not claim the task's
-   delivery is complete until promotion is verified.
-6. At the beginning of every new task, check for any successful develop CI
-   commit that is not yet contained in `main`; report and resolve it before
-   starting new implementation work.
+- `main` is the stable, release-ready branch; `develop` is the integration
+  branch. No direct commits to either; all work uses isolated `feature/*`,
+  `fix/*`, `hotfix/*` or `release/*` branches and Pull Requests.
+- **CI validates code; it does not authorize merges.** Only the repository
+  owner explicitly authorizes promotion from `develop` to `main`.
+- **No automatic merge or promotion is permitted.** No workflow, GitHub
+  Action, bot, token or OpenCode agent may independently merge `develop` into
+  `main`. `.github/workflows/promotion.yml` is retired.
+- Owner-controlled promotion procedure: complete feature PRs into `develop` →
+  full `develop` push CI succeeds → verify exact `develop` SHA and CI run →
+  prepare a **promotion PR from `develop` to `main`** → review complete diff →
+  obtain explicit owner approval → owner merges the promotion PR → verify
+  resulting `main` SHA and CI status. **CI success is necessary but never
+  sufficient authorization to promote.**
+- OpenCode must never merge a PR, close a PR without verifying it is
+  superseded/abandoned or explicitly authorized, bypass branch protection or
+  required CI, or use destructive commands (`git reset --hard`, `git clean`,
+  force-push, unrequested stash/overwrite).
+- Release is a separate owner-authorized operation; no version bump, tag,
+  GitHub Release, GA declaration or versioning-policy change without explicit
+  owner approval. A successful cross-platform build does not establish native
+  runtime support; report Windows, Linux and macOS execution evidence
+  separately, and never count a skipped platform test as passed.
 
 ### Version and release protection
 OpenCode must not independently change `VERSION`, create or move tags, publish
@@ -5082,7 +5089,7 @@ Also completed: **v1.2.x native std.kama wrappers** (verdict IMPLEMENTED locally
 Also completed: **v1.2.x native stdlib_v2 foundation** (verdict PARTIAL - feasible collection subset implemented, full corpus blocked; evidence docs/audit/V1.2-NATIVE-STDLIB-V2-BASELINE.md). Inline native lowering of array_max/array_sum/array_contains over frame arrays, bool literals and reachability filtering make examples/stdlib_v2_native/collections.kark execute C-free with exact stdout 9/26/1/0 and empty tool shims. TestPhaseV12StdlibV2_ PASS 57.849s; accumulator mutation failed the gate and was restored byte-identically. Full stdlib_v2 corpus blocked by nested string transforms faulting the native string emitter; no image written. CI must measure KIR pin; VERSION 1.2.0, no tag/release.
 
 
-Also recorded: **automatic develop-to-main promotion rule** (owner instruction 2026-12-09; evidence docs/audit/AUTO-PROMOTION-RULE.md). Ajit Kumar merges into develop; a successful CI/CD run on that develop commit now fast-forwards main automatically via .github/workflows/promotion.yml, with no new commit/tag/release and a hard non-fast-forward guard. The former manual/PR-only rule is superseded; dated text remains for audit continuity. Gate TestPhasePromotion_ wired in both CI jobs. No version or release change.
+**SUPERSEDED-IN-PART (governance migration, authoritative policy `docs/audit/KARKAIN-GIT-CICD-GOVERNANCE.md`):** automatic promotion is retired; promotion from `develop` to `main` is now strictly owner-controlled by promotion PR. Historical record retained for audit continuity: Also recorded: **automatic develop-to-main promotion rule** (owner instruction 2026-12-09; evidence docs/audit/AUTO-PROMOTION-RULE.md). Ajit Kumar merges into develop; a successful CI/CD run on that develop commit now fast-forwards main automatically via .github/workflows/promotion.yml, with no new commit/tag/release and a hard non-fast-forward guard. The former manual/PR-only rule is superseded; dated text remains for audit continuity. Gate TestPhasePromotion_ wired in both CI jobs. No version or release change.
 
 Also completed: **v1.2.x nested string transforms** (verdict IMPLEMENTED locally, PR pending; evidence docs/audit/V1.2-NESTED-STRING-XFORM-BASELINE.md). str_to_upper(str_trim(x)) now lowers on the C-free native target with exact C23 parity and empty tool shims; TestPhaseV12NestedXform_ PASS 53.164s, mutation disabling the nested CALL arm reproduced the original compiler crash and was restored byte-identically. Full stdlib_v2 corpus remains refused by str_split (K145), pinned by a boundary test. CI must measure the KIR pin; VERSION 1.2.0, no tag/release.
 
