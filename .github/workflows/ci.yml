@@ -420,6 +420,15 @@ jobs:
       - name: Run v1.3.0 native check ownership gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeCheck' -count=1 -timeout 20m
 
+      - name: Run v1.3.0 native run ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeRun' -count=1 -timeout 20m
+
+      - name: Run v1.3.0 native build ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeBuild' -count=1 -timeout 20m
+
+      - name: Run v1.3.0 native test ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeTest' -count=1 -timeout 20m
+
       - name: Run v1.3.0 GA S2-A native check gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
 
@@ -478,7 +487,7 @@ jobs:
       - name: Run v1.2.x native string array gate
         run: go test ./pkg/cli/ -run 'TestPhaseV12StringArray_' -count=1 -timeout 40m
 
-      - name: Run automatic promotion governance gate
+      - name: Run owner-controlled promotion governance gate
         run: go test ./pkg/cli/ -run 'TestPhasePromotion_' -count=1 -timeout 10m
 
       # v1.2.47: owner numbering + status reconciliation gate.
@@ -500,7 +509,7 @@ jobs:
         run: go test ./pkg/cli/ -run '^TestPhaseV130_PortableFilesystem' -count=1 -timeout 20m
 
       - name: Run v1.3.0 portable process stdlib gates
-        run: go test ./pkg/cli/ -run '^(TestPhaseV130_PortableProcess|TestPhaseV130_ProcExit)' -count=1 -timeout 20m
+        run: go test ./pkg/cli/ -run '^(TestPhaseV130_PortableProcess|TestPhaseV130_ProcExit|TestPhaseV130C_ProcExitStdoutCleanUnderCompilerWarnings)' -count=1 -timeout 20m
 
       - name: Run v1.3.0 log/config stdlib gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_LogAndConfigBothEngines$' -count=1 -timeout 20m
@@ -1151,6 +1160,15 @@ jobs:
       - name: Run v1.3.0 native check ownership gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeCheck' -count=1 -timeout 20m
 
+      - name: Run v1.3.0 native run ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeRun' -count=1 -timeout 20m
+
+      - name: Run v1.3.0 native build ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeBuild' -count=1 -timeout 20m
+
+      - name: Run v1.3.0 native test ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeTest' -count=1 -timeout 20m
+
       - name: Run v1.3.0 GA S2-A native check gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
 
@@ -1209,7 +1227,7 @@ jobs:
       - name: Run v1.2.x native string array gate
         run: go test ./pkg/cli/ -run 'TestPhaseV12StringArray_' -count=1 -timeout 40m
 
-      - name: Run automatic promotion governance gate
+      - name: Run owner-controlled promotion governance gate
         run: go test ./pkg/cli/ -run 'TestPhasePromotion_' -count=1 -timeout 10m
 
       # v1.2.47: owner numbering + status reconciliation gate.
@@ -1231,7 +1249,7 @@ jobs:
         run: go test ./pkg/cli/ -run '^TestPhaseV130_PortableFilesystem' -count=1 -timeout 20m
 
       - name: Run v1.3.0 portable process stdlib gates
-        run: go test ./pkg/cli/ -run '^(TestPhaseV130_PortableProcess|TestPhaseV130_ProcExit)' -count=1 -timeout 20m
+        run: go test ./pkg/cli/ -run '^(TestPhaseV130_PortableProcess|TestPhaseV130_ProcExit|TestPhaseV130C_ProcExitStdoutCleanUnderCompilerWarnings)' -count=1 -timeout 20m
 
       - name: Run v1.3.0 log/config stdlib gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_LogAndConfigBothEngines$' -count=1 -timeout 20m
@@ -2675,7 +2693,11 @@ jobs:
     name: Create Release
     needs: build
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
+    # Owner-authorized governance: this job publishes ONLY for a v* tag
+    # created by the owner after the full GA checklist is complete. CI
+    # success alone never authorizes a release; no develop push, PR or
+    # automation can trigger publication.
+    if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     steps:

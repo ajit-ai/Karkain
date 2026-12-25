@@ -1,3 +1,8 @@
+> **SUPERSEDED (2026-12-25).** Automatic promotion is retired under the
+> authoritative `docs/audit/KARKAIN-GIT-CICD-GOVERNANCE.md`. Promotion from
+> `develop` to `main` is strictly owner-controlled by promotion PR; CI success
+> never authorizes a merge. Historical record retained for audit continuity.
+
 # Automatic `develop -> main` promotion (owner rule, 2026-12-09)
 
 Status: **IMPLEMENTED locally** (PR pending). Supersedes the earlier

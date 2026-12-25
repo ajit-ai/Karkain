@@ -1,3 +1,6 @@
+> **SUPERSEDED (2026-12-25).** Automatic promotion is retired under
+> `docs/audit/KARKAIN-GIT-CICD-GOVERNANCE.md`; historical record retained.
+
 # P0 — mandatory develop-to-main promotion policy
 
 Status: **IMPLEMENTED locally; P0 workflow blocker remains until owner merges

@@ -161,6 +161,28 @@ func main() {
         return
     }
 
+    // v1.3.0 GA TASK 2B1: full public `kark build` orchestration in Karkain.
+    if (command == "kark-public-build") {
+        if (argc < 3) {
+            print("Usage: kark kark-public-build <file.kark> [--target <t>] [--output <path>] [--compile-only] [--profile <p>]")
+            return
+        }
+        string ptarget = ""
+        string pout = ""
+        string pprofile = ""
+        int pcompile = 0
+        int pi = 3
+        while (pi < argc) {
+            if (args[pi] == "--target" && pi + 1 < argc) { ptarget = args[pi + 1]; pi = pi + 2; continue }
+            if (args[pi] == "--output" && pi + 1 < argc) { pout = args[pi + 1]; pi = pi + 2; continue }
+            if (args[pi] == "--profile" && pi + 1 < argc) { pprofile = args[pi + 1]; pi = pi + 2; continue }
+            if (args[pi] == "--compile-only") { pcompile = 1; pi = pi + 1; continue }
+            pi = pi + 1
+        }
+        karkPublicBuild(args[2], ptarget, pout, pcompile, pprofile)
+        return
+    }
+
     if (command == "build") {
         if (argc < 3) {
             print("Usage: kark build <file.kark> [--target c23|wgsl|opencl|openqasm|qir|kbc|native-x86_64-linux|native-x86_64-windows|native-x86_64-macos] [--kobj] [--output <path>] [--regalloc] [--ast]")
@@ -1451,7 +1473,7 @@ func buildNativeFile(path, target, useRegAlloc, outPath, useKIR, wantKOBJ) {
 //              and the caller must stop.
 // On status 0 the AST is still valid and may be handed to the C23 generator.
 func natPrepare(path, wantTypes) {
-    string source = assembleProject(path)
+    string source = natBridgeSource(assembleProject(path))
     if (source == "") { return [-1, -1, "", []] }
 
     Value tokens = tokenize(source)
@@ -1725,7 +1747,7 @@ func natRunC23(ast, path, argLine, reportExit) {
     // link. Both attempts are deliberately silent: `kcc run` prints ONLY the
     // program's own output.
     string baseCmd = "gcc -std=c2x -o karkain_temp " + tempPath + " -D_POSIX_C_SOURCE=200809L -Wno-psabi -lm"
-    string compileCmd = natLinkCommand(baseCmd, cCode)
+    string compileCmd = natLinkCommand(baseCmd, cCode, path)
     if (compileCmd == "?") {
         natLinkRefuseMissingSource()
         removeFile(tempPath)
@@ -1749,6 +1771,12 @@ func natRunC23(ast, path, argLine, reportExit) {
     if (!endsWith(exe, ".exe")) { runCmd = "./" + runCmd }
     if (argLine != "") { runCmd = runCmd + " " + argLine }
     let rc = system(runCmd)
+    // POSIX system() returns the raw wait status (exit_code << 8), while
+    // Windows returns the child's exit code directly. Normalise before
+    // reporting so [kark-exit] carries the program's own status on both hosts.
+    if (natIsWindowsHost() == 0 && rc > 0 && rc % 256 == 0) {
+        rc = rc / 256
+    }
     if (reportExit == 1) { print("[kark-exit] " + str(rc)) }
 
     // Cleanup
@@ -2863,6 +2891,42 @@ func assembleProject(path) {
 // can parse `N passed; M failed; S skipped; T total`.
 // ============================================================
 
+// v1.3.0 GA TASK 2C: module scope for a test file, computed natively. Mirrors
+// Go projectModuleSources: it is EMPTY outside a manifest project, and inside
+// one it includes only non-test sibling modules (never *_test.kark, which
+// would duplicate helpers across a conformance directory).
+func natTestHasManifest(file) {
+    string probe = dirName(file)
+    int i = 0
+    while (i < 10) {
+        if (osctl_fs_exists(probe + "/karkain.toml") != 0) { return 1 }
+        string parent = dirName(probe)
+        if (parent == probe) { return 0 }
+        probe = parent
+        i = i + 1
+    }
+    return 0
+}
+
+func natTestModuleScope(file) {
+    if (natTestHasManifest(file) == 0) { return "" }
+    string dep = projectDepSources(file)
+    int names = collectKarkFiles(dirName(file), baseName(file))
+    string sib = ""
+    int i = 0
+    while (i < len(names)) {
+        string nm = names[i]
+        if (endsWith(nm, "_test.kark") == 0) {
+            string src = readFile(dirName(file) + "/" + nm)
+            if (contains(src, "func main(") == 0) {
+                sib = sib + src + "\n\n"
+            }
+        }
+        i = i + 1
+    }
+    return dep + sib
+}
+
 func runTests(testPath, filter) {
     int files = collectTestFiles(testPath)
     if (len(files) == 0) {
@@ -2876,12 +2940,13 @@ func runTests(testPath, filter) {
     while (fi < len(files)) {
         Value file = files[fi]
         print("=== Running tests in " + file + " ===")
-        string source = readFile(file)
-        if (source == "") {
+        string srcBody = readFile(file)
+        if (srcBody == "") {
             print("  error reading " + file)
             fi = fi + 1
             continue
         }
+        string source = natTestModuleScope(file) + srcBody
         Value tokens = tokenize(source)
         int state = createParserState(tokens, source)
         int ast = parseWithState(state)
@@ -3032,7 +3097,7 @@ func compileRunDriver(driver) {
     // The base command is unchanged; the model adds platform, TLS and extra
     // source decisions derived from the generated C.
     string baseCmd = "gcc -std=c2x -x c -D_POSIX_C_SOURCE=200809L -Wno-psabi -o karkain_test " + tempPath + " -lgmp -lm"
-    string compileCmd = natLinkCommand(baseCmd, driver)
+    string compileCmd = natLinkCommand(baseCmd, driver, "")
     if (compileCmd == "?") {
         natLinkRefuseMissingSource()
         removeFile(tempPath)

@@ -125,6 +125,31 @@ package cli
 //     only stdlib modules. Reported by TestPhase151A5_KIRPinHolds as
 //     `whole-tree KIR pin: text=27039 verify=27039`.
 //
+//   - 27178 - CI run 51580913760 (PR #226, TASK 2A CI native bridge): +139,
+//     natBridgeSource, natPrepare and native const-reassignment refusal in
+//     kark_cli.kark, which removed the Go applyKCCBridge from kark-run.
+//     Reported by TestPhase151A5_KIRPinHolds as
+//     `whole-tree KIR pin: text=27178 verify=27178`.
+//
+//   - 27265 - CI run 51598078345 (PR #227, 4752743, TASK 2B1 + TASK 2C):
+//     +87, karkPublicBuild / natPublicDefaultOut and karkTestDir /
+//     natTestModuleScope in kark_cli.kark. Reported by BOTH
+//     TestPhase122_PipelineOwnership/KIRContinuity and
+//     TestPhase151A5_KIRPinHolds as `whole-tree KIR pin: text=27265
+//     verify=27265`.
+//
+//   - 27270 - CI run 51707392028 (PR #228, 2ff6d5b, native SQLite vendor
+//     source resolution in kark_cli.kark): +5, findStdlibRoot-based
+//     natSQLiteExtraSource probe. Reported by TestPhase151A5_KIRPinHolds as
+//     `whole-tree KIR pin: text=27270 verify=27270`.
+//
+//   - 27276 - CI run 51714164848 (PR #228, 3aced85, source-path-rooted
+//     natSQLiteExtraSource / natLinkCommand): +6, four signature changes and
+//     the findStdlibRoot(dirName(sourcePath)) probe. Reported by BOTH
+//     TestPhase151A5_KIRPinHolds and
+//     TestPhase122_PipelineOwnership/KIRContinuity as
+//     `whole-tree KIR pin: text=27276 verify=27276`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 27039
+const wholeTreeKIRPin = 27276
