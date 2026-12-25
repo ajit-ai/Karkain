@@ -696,10 +696,15 @@ func nat2ECacheEnabled() {
 // single-level; Go callers used os.MkdirAll).
 func nat2EMkdirAll(path) {
     if (osctl_fs_exists(path) != 0) { return 0 }
-    int slash = indexOf(path, "/")
-    int bslash = indexOf(path, "\\")
-    int cut = slash
-    if (bslash > cut) { cut = bslash }
+    // The LAST separator gives the immediate parent. Using the first one
+    // breaks POSIX absolute paths (/tmp/...) because indexOf(path, "/") is 0.
+    int cut = -1
+    int i = 0
+    while (i < len(path)) {
+        int ch = asciiVal(substr(path, i, 1))
+        if (ch == 47 || ch == 92) { cut = i }
+        i = i + 1
+    }
     if (cut > 0) {
         nat2EMkdirAll(substr(path, 0, cut))
     }
