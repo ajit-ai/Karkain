@@ -1,0 +1,4 @@
+// TASK 2E: root translation unit of the native incremental example.
+func main() {
+    print(inc_boost())
+}
