@@ -443,6 +443,15 @@ func natSQLiteExtraSource() {
     if (openFile("karkain_sqlite3.c") != "") { return "karkain_sqlite3.c" }
     string rel = "runtime/sqlite/c/vendor/sqlite3.c"
     if (openFile(rel) != "") { return rel }
+    // The public build runs kcc in a temp sandbox, so walking up from CWD
+    // cannot reach the repository's vendored amalgamation for an external
+    // project. Use the same native stdlib resolution authority (KARKAIN_STDLIB
+    // or ancestor marker) that already resolved std.db's module source.
+    string stdRoot = findStdlibRoot("")
+    if (stdRoot != "") {
+        string fromRoot = dirName(stdRoot) + "/" + rel
+        if (osctl_fs_exists(fromRoot) != 0) { return fromRoot }
+    }
     string up = "../" + rel
     int i = 0
     while (i < 6) {
