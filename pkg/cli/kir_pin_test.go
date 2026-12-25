@@ -157,6 +157,14 @@ package cli
 //     TestPhase122_PipelineOwnership/KIRContinuity as
 //     `whole-tree KIR pin: text=27321 verify=27321`.
 //
+//   - 27725 - CI run 51806274540 (PR #231, 74c050f, TASK 2E native incremental
+//     and artifact-cache ownership): +404, sha256_bytes / sha256_file builtin
+//     wiring in checker/sema/codegen, karkIncremental and native cache helpers
+//     in kark_cli.kark, and kark-incremental dispatch in main.kark. Reported by
+//     BOTH TestPhase151A5_KIRPinHolds and
+//     TestPhase122_PipelineOwnership/KIRContinuity as
+//     `whole-tree KIR pin: text=27725 verify=27725`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 27321
+const wholeTreeKIRPin = 27725
