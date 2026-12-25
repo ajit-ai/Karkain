@@ -165,6 +165,12 @@ package cli
 //     TestPhase122_PipelineOwnership/KIRContinuity as
 //     `whole-tree KIR pin: text=27725 verify=27725`.
 //
+//   - 27727 - CI run 51810009048 (PR #231, f6922c8, POSIX recursive mkdir
+//     corrective): +2, nat2EMkdirAll last-separator loop in kark_cli.kark.
+//     Reported by BOTH TestPhase151A5_KIRPinHolds and
+//     TestPhase122_PipelineOwnership/KIRContinuity as
+//     `whole-tree KIR pin: text=27727 verify=27727`.
+//
 // The owner approved these re-pins from measured CI evidence. No value is
 // predicted locally: whole-tree verification hangs/crashes on this ~4 GB host.
-const wholeTreeKIRPin = 27725
+const wholeTreeKIRPin = 27727
