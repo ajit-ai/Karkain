@@ -139,6 +139,12 @@ Two persistent, content-addressed caches exist for kcc-produced artifacts:
   ``[kark-exit] N``; ``kccObject*`` and ``kccCache*`` remain as compatibility
   helpers for direct callers.
 
+``kcc kark-public-build`` accepts ``--regalloc`` to select the opt-in
+Phase-150C register allocator; the flag is part of the native cache identity
+so the register and stack paths never share an entry. Gate:
+``TestPhaseNATReg_``. See
+``docs/audit/V1.3.0-REGALLOC-PUBLIC-BUILD-CORRECTIVE.md``.
+
 Cache entries record ``provenance: kcc`` and an artifact SHA-256; a corrupt
 entry is a miss, never a user binary. Reads and writes are disabled with
 ``KARKAIN_KCC_CACHE=0`` and redirected with ``KARKAIN_KCC_CACHE_DIR`` for
