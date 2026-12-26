@@ -413,25 +413,28 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 		}
 	}()
 
-	// v1.2.37 content-addressed cache of kcc-produced final artifacts. The key
-	// is source text + kcc binary SHA + canonical flags (including basename,
-	// profile, gcc identity and host), so a hit proves the same compiler would
-	// produce the same artifact. The Go side never compiles or links; on a hit
-	// it restores the cached kcc artifact directly.
+	// v1.2.37 / TASK 2D content-addressed cache of kcc-produced C23 final
+	// artifacts. TASK 2E moves the NATIVE final-artifact cache into
+	// `src/compiler/kark_cli.kark:karkPublicBuild`; the C23 path remains on
+	// this temporary Go adapter because gcc identity is part of its key.
+	// The kccCache* helpers below remain as compatibility APIs for direct
+	// callers and frozen unit gates. The Go side never compiles, links,
+	// stages or writes an image from hex.
+	nativeTarget := IsNativeTarget(cfg.Target)
 	var cacheKey string
 	var cacheMeta *kccCacheMeta
 	cacheEligible := kccCacheEnabled() && !cfg.CompileOnly && cfg.Target == "c23"
 	if cacheEligible {
 		if srcBytes, rerr := os.ReadFile(abs); rerr == nil {
 			flags := kccCacheC23Flags(cfg, nil)
-			if m, merr := kccCacheMetaFor("c23", filepath.Base(abs), srcBytes, bin, flags); merr == nil {
+			m, merr := kccCacheMetaFor("c23", filepath.Base(abs), srcBytes, bin, flags)
+			if merr == nil {
 				cacheMeta = m
 				cacheKey = kccCacheKey(m)
 				if cached, _, ok := kccCacheLoad(cacheKey, m, nil); ok {
-					dst := outputPath
-					if dst == "" {
-						base := strings.TrimSuffix(filepath.Base(abs), filepath.Ext(abs))
-						dst = filepath.Join(filepath.Dir(abs), base+".exe")
+					dst, perr := kccBuildOutputPath(abs, outputPath, cfg.Target)
+					if perr != nil {
+						return CommandResult{ExitCode: ExitFailure, Message: perr.Error()}
 					}
 					if werr := kccCacheWriteArtifact(dst, cached); werr != nil {
 						return CommandResult{ExitCode: ExitFailure, Message: fmt.Sprintf("restore cached kcc artifact: %v", werr)}
@@ -461,6 +464,9 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 	}
 	if cfg.Profile != "" {
 		args = append(args, "--profile", cfg.Profile)
+	}
+	if nativeTarget && natRegAllocArgs() != nil {
+		args = append(args, "--regalloc")
 	}
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = sandbox
@@ -508,16 +514,29 @@ func KCCBuildCommand(w io.Writer, file, outputPath string, cfg codegen.Config, v
 		return CommandResult{ExitCode: ExitFailure, Message: msg}
 	}
 	if cacheKey != "" && cacheMeta != nil {
-		dst := outputPath
-		if dst == "" {
-			base := strings.TrimSuffix(filepath.Base(abs), filepath.Ext(abs))
-			dst = filepath.Join(filepath.Dir(abs), base+".exe")
-		}
-		if data, rerr := os.ReadFile(dst); rerr == nil {
-			_ = kccCacheStore(cacheKey, cacheMeta, data, "kcc")
+		dst, perr := kccBuildOutputPath(abs, outputPath, cfg.Target)
+		if perr == nil {
+			if data, rerr := os.ReadFile(dst); rerr == nil {
+				_ = kccCacheStore(cacheKey, cacheMeta, data, "kcc")
+			}
 		}
 	}
 	return CommandResult{ExitCode: ExitSuccess, Message: msg}
+}
+
+// kccBuildOutputPath mirrors natPublicDefaultOutFor / natPublicDefaultOut in
+// src/compiler/kark_cli.kark: an explicit C-free native target lands at
+// <source dir>/build/<name><container ext>, while C23 and implicit builds keep
+// <source dir>/<name>.exe. Cache hit, store and miss share this one helper.
+func kccBuildOutputPath(abs, outputPath, target string) (string, error) {
+	if outputPath != "" {
+		return outputPath, nil
+	}
+	if IsNativeTarget(target) {
+		return kccNativeOutputPath(abs, "", target)
+	}
+	base := strings.TrimSuffix(filepath.Base(abs), filepath.Ext(abs))
+	return filepath.Join(filepath.Dir(abs), base+".exe"), nil
 }
 
 // kccAssembleSource returns the fully assembled Karkain source for a target

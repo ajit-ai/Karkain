@@ -254,9 +254,21 @@ The persistent kcc artifact cache (v1.2.37) accepts two host-level controls:
 ``KARKAIN_KCC_CACHE=0`` disables cache reads and writes, and
 ``KARKAIN_KCC_CACHE_DIR`` selects a different cache root. Neither changes the
 language surface or emitted program behaviour. Cache entries record ``kcc``
-provenance and native hits are validated with the oracle container parser.
-Gate: ``TestPhaseV1237_``. See
-``docs/audit/V1.2.37-KCC-CACHE-BASELINE.md``.
+provenance, an artifact SHA-256 and a structural container-magic check.
+Since TASK 2E, NATIVE final-artifact cache decisions, identity, metadata and
+restoration are owned by ``src/compiler/kark_cli.kark:karkPublicBuild``; the
+Go CLI only supplies argv and maps ``[kark-exit] N``. The C23 final-artifact
+cache and the standalone ``kccCache*`` helpers remain as the temporary adapter /
+compatibility API. Gates: ``TestPhaseV130E_``, ``TestPhaseV1237_``,
+``TestPhaseV130D_``. See ``docs/audit/V1.2.37-KCC-CACHE-BASELINE.md`` and
+``docs/audit/V1.3.0-TASK2E-NATIVE-INCREMENTAL-OWNERSHIP.md``.
+
+``sha256_bytes(array)`` and ``sha256_file(path)`` are both-engine builtins
+returning the lowercase SHA-256 hex digest of exact byte arrays and of a
+binary file streamed in constant memory. They are the identity primitives
+used by the native cache to hash compiler binaries containing NUL bytes,
+matching Go's ``sha256.Sum256`` over the same bytes. Gate:
+``TestPhaseV130E_``.
 
 Stable file builtins
 ====================
@@ -279,10 +291,15 @@ the linker is the authority for whether they resolve.
 ``kark build --incremental --target native-*`` (kcc engine) compiles each
 project unit to a content-addressed KOBJ in the incremental cache directory
 and links the objects with kcc. An unchanged unit is replayed, a changed unit
-is rebuilt, and a corrupt cache entry is invalidated. No gcc, C23 or Go
-backend produces the object or the image. The Go engine keeps its historical
-"not supported with --incremental" refusal for native targets. Gate:
-``TestPhaseV1241Inc_``.
+is rebuilt, and a corrupt cache entry is invalidated. Since TASK 2E the unit
+enumeration, source/compiler/flags identity, KOBJ cache metadata, failure
+recovery and in-process linking are all owned by
+``kcc kark-incremental`` in ``src/compiler/kark_cli.kark``; the Go CLI only
+passes argv and maps ``[kark-exit] N``. No gcc, C23 or Go backend produces the
+object or the image. The Go engine keeps its historical "not supported with
+--incremental" refusal for native targets. Gates: ``TestPhaseV130E_``,
+``TestPhaseV1241Inc_``. See
+``docs/audit/V1.3.0-TASK2E-NATIVE-INCREMENTAL-OWNERSHIP.md``.
 
 ``kcc link <obj1.kobj> [obj2.kobj ...] [-o <path>] [--target native-*]`` links
 those objects into a native executable. Symbols are resolved across all

@@ -2685,10 +2685,31 @@ static const unsigned int P109_K256[64] = {
 0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
 };
 
-Value karkain_sha256(Value s) {
-    if (s.type != TYPE_STRING) return make_string("");
-    const unsigned char* msg = (const unsigned char*)(s.strVal ? s.strVal : "");
-    size_t len = strlen((const char*)msg);
+static void p109_sha256_block(unsigned int h[8], const unsigned char block[64]) {
+    unsigned int w[64]; int t;
+    unsigned int a, b, c, d, e, f, g, hh, t1, t2;
+    for (t = 0; t < 16; t++) w[t] = ((unsigned int)block[4*t] << 24) | ((unsigned int)block[4*t+1] << 16) | ((unsigned int)block[4*t+2] << 8) | ((unsigned int)block[4*t+3]);
+    for (t = 16; t < 64; t++) w[t] = P109_SIG1(w[t-2]) + w[t-7] + P109_SIG0(w[t-15]) + w[t-16];
+    a=h[0]; b=h[1]; c=h[2]; d=h[3]; e=h[4]; f=h[5]; g=h[6]; hh=h[7];
+    for (t = 0; t < 64; t++) {
+        t1 = hh + P109_EP1(e) + P109_CH(e,f,g) + P109_K256[t] + w[t];
+        t2 = P109_EP0(a) + P109_MAJ(a,b,c);
+        hh=g; g=f; f=e; e=d+t1; d=c; c=b; b=a; a=t1+t2;
+    }
+    h[0]+=a; h[1]+=b; h[2]+=c; h[3]+=d; h[4]+=e; h[5]+=f; h[6]+=g; h[7]+=hh;
+}
+
+static Value p109_sha256_hex(const unsigned int h[8]) {
+    char* out = (char*)malloc(65);
+    for (int i2 = 0; i2 < 8; i2++) {
+        unsigned int w = h[i2];
+        for (int k = 7; k >= 0; k--) out[i2*8 + (7-k)] = P109_HEXD[(w >> (4*k)) & 15];
+    }
+    out[64] = 0;
+    Value r = make_string(out); free(out); return r;
+}
+
+static Value p109_sha256_raw(const unsigned char* msg, size_t len) {
     unsigned int h[8] = {0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
     size_t padlen = ((len + 9 + 63) / 64) * 64 - len;
     unsigned char* pad = (unsigned char*)malloc(padlen);
@@ -2705,30 +2726,59 @@ Value karkain_sha256(Value s) {
                 size_t src = pos + take;
                 block[take] = (src < len) ? msg[src] : pad[src - len];
             }
-            {
-                unsigned int w[64]; int t;
-                unsigned int a, b, c, d, e, f, g, hh, t1, t2;
-                for (t = 0; t < 16; t++) w[t] = ((unsigned int)block[4*t] << 24) | ((unsigned int)block[4*t+1] << 16) | ((unsigned int)block[4*t+2] << 8) | ((unsigned int)block[4*t+3]);
-                for (t = 16; t < 64; t++) w[t] = P109_SIG1(w[t-2]) + w[t-7] + P109_SIG0(w[t-15]) + w[t-16];
-                a=h[0]; b=h[1]; c=h[2]; d=h[3]; e=h[4]; f=h[5]; g=h[6]; hh=h[7];
-                for (t = 0; t < 64; t++) {
-                    t1 = hh + P109_EP1(e) + P109_CH(e,f,g) + P109_K256[t] + w[t];
-                    t2 = P109_EP0(a) + P109_MAJ(a,b,c);
-                    hh=g; g=f; f=e; e=d+t1; d=c; c=b; b=a; a=t1+t2;
-                }
-                h[0]+=a; h[1]+=b; h[2]+=c; h[3]+=d; h[4]+=e; h[5]+=f; h[6]+=g; h[7]+=hh;
-            }
+            p109_sha256_block(h, block);
             pos += 64;
         }
     }
     free(pad);
-    char* out = (char*)malloc(65);
-    for (int i2 = 0; i2 < 8; i2++) {
-        unsigned int w = h[i2];
-        for (int k = 7; k >= 0; k--) out[i2*8 + (7-k)] = P109_HEXD[(w >> (4*k)) & 15];
+    return p109_sha256_hex(h);
+}
+
+Value karkain_sha256(Value s) {
+    if (s.type != TYPE_STRING) return make_string("");
+    return p109_sha256_raw((const unsigned char*)(s.strVal ? s.strVal : ""), strlen(s.strVal ? s.strVal : ""));
+}
+
+// TASK 2E: length-aware SHA-256 over a byte array (readBytes output).
+Value karkain_sha256Bytes(Value a) {
+    if (a.type != TYPE_ARRAY) return make_string("");
+    int n = a.arrVal.length;
+    unsigned char* buf = (unsigned char*)malloc(n > 0 ? (size_t)n : 1);
+    int i;
+    for (i = 0; i < n; i++) {
+        Value* e = a.arrVal.items[i];
+        long long v = (e && e->type == TYPE_INT) ? e->intVal : 0;
+        buf[i] = (unsigned char)(v & 0xFF);
     }
-    out[64] = 0;
-    Value r = make_string(out); free(out); return r;
+    Value r = p109_sha256_raw(buf, (size_t)n);
+    free(buf);
+    return r;
+}
+
+// TASK 2E: streaming SHA-256 of an arbitrary binary file (constant memory),
+// giving native toolchain compiler identity identical to Go's sha256File.
+Value karkain_sha256File(Value path) {
+    if (path.type != TYPE_STRING) return make_string("");
+    FILE* f = fopen(path.strVal ? path.strVal : "", "rb");
+    if (!f) return make_string("");
+    unsigned int h[8] = {0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
+    unsigned char block[64];
+    size_t n;
+    unsigned long long total = 0;
+    while ((n = fread(block, 1, 64, f)) == 64) {
+        p109_sha256_block(h, block);
+        total += 64;
+    }
+    unsigned char tail[128];
+    for (size_t i = 0; i < 128; i++) tail[i] = 0;
+    for (size_t i = 0; i < n; i++) tail[i] = block[i];
+    tail[n] = 0x80;
+    size_t tailLen = (n < 56) ? 64 : 128;
+    unsigned long long bitlen = (total + (unsigned long long)n) * 8;
+    for (size_t i = 0; i < 8; i++) tail[tailLen - 8 + i] = (unsigned char)((bitlen >> (56 - 8*i)) & 0xFF);
+    fclose(f);
+    for (size_t pos = 0; pos < tailLen; pos += 64) p109_sha256_block(h, tail + pos);
+    return p109_sha256_hex(h);
 }
 
 static const unsigned long long P109_K512[80] = {
@@ -4359,6 +4409,12 @@ func (g *Generator) genExpr(node parser.Node) string {
 		}
 		if n.Function == "sha256_hex" {
 			return fmt.Sprintf("karkain_sha256(%s)", g.genExpr(n.Args[0]))
+		}
+		if n.Function == "sha256_bytes" {
+			return fmt.Sprintf("karkain_sha256Bytes(%s)", g.genExpr(n.Args[0]))
+		}
+		if n.Function == "sha256_file" {
+			return fmt.Sprintf("karkain_sha256File(%s)", g.genExpr(n.Args[0]))
 		}
 		if n.Function == "sha512_hex" {
 			return fmt.Sprintf("karkain_sha512(%s)", g.genExpr(n.Args[0]))

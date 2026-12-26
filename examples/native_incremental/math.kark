@@ -1,0 +1,4 @@
+// TASK 2E: one translation unit of a native incremental build.
+func inc_answer() int {
+    return 40
+}

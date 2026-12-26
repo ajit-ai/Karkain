@@ -429,6 +429,17 @@ jobs:
       - name: Run v1.3.0 native test ownership gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeTest' -count=1 -timeout 20m
 
+      # TASK 2D: explicit native-x86_64-* build/run must be owned by the
+      # native .kark driver (kark-public-build / kark-run), with native cache
+      # validation and no Go staging/bridge/hex/image-write path.
+      - name: Run TASK 2D explicit native target ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130D_' -count=1 -timeout 30m
+
+      # TASK 2E: incremental decisions, object cache and the native final
+      # artifact cache are owned by the native .kark driver.
+      - name: Run TASK 2E native incremental ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130E_' -count=1 -timeout 30m
+
       - name: Run v1.3.0 GA S2-A native check gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m
 
@@ -1168,6 +1179,17 @@ jobs:
 
       - name: Run v1.3.0 native test ownership gate
         run: go test ./pkg/cli/ -run '^TestPhaseV130_NativeTest' -count=1 -timeout 20m
+
+      # TASK 2D: explicit native-x86_64-* build/run must be owned by the
+      # native .kark driver (kark-public-build / kark-run), with native cache
+      # validation and no Go staging/bridge/hex/image-write path.
+      - name: Run TASK 2D explicit native target ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130D_' -count=1 -timeout 30m
+
+      # TASK 2E: incremental decisions, object cache and the native final
+      # artifact cache are owned by the native .kark driver.
+      - name: Run TASK 2E native incremental ownership gate
+        run: go test ./pkg/cli/ -run '^TestPhaseV130E_' -count=1 -timeout 30m
 
       - name: Run v1.3.0 GA S2-A native check gate
         run: go test ./pkg/cli/ -run 'TestPhaseV130GA_S2_Check_' -count=1 -timeout 30m

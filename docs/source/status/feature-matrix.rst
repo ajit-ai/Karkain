@@ -1469,3 +1469,11 @@ Native KAMA memory foundation (v1.2.x)
      - Stable (bounded; ``std.system`` now shell-free)
      - Go + kcc C23
      - ``TestPhaseV1249_OSStdlibBothEngines``, ``TestPhaseV130_PortableSystemBothEngines``
+   * - Native incremental build decisions, object cache and in-process KOBJ link
+     - Stable (bounded: Windows PE / Linux ELF; macOS link refused by name)
+     - kcc native
+     - ``TestPhaseV130E_``, ``TestPhaseV1241Inc_``
+   * - Native final-artifact cache (`KARKAIN_KCC_CACHE`, `KARKAIN_KCC_CACHE_DIR`)
+     - Stable (bounded: kcc-owned native entries; C23 cache on temporary Go adapter)
+     - kcc native
+     - ``TestPhaseV130E_``, ``TestPhaseV1237_``

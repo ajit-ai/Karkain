@@ -154,6 +154,8 @@ func isBuiltinFunc(name) {
     if (name == "base64_decode_bytes") { return 1 }
     if (name == "utf8_valid_bytes") { return 1 }
     if (name == "sha256_hex") { return 1 }
+    if (name == "sha256_bytes") { return 1 }
+    if (name == "sha256_file") { return 1 }
     if (name == "sha512_hex") { return 1 }
     if (name == "map_keys_of") { return 1 }
     if (name == "net_connect") { return 1 }
@@ -292,6 +294,8 @@ func builtinArity(name) {
     if (name == "base64_decode_bytes") { return 1 }
     if (name == "utf8_valid_bytes") { return 1 }
     if (name == "sha256_hex") { return 1 }
+    if (name == "sha256_bytes") { return 1 }
+    if (name == "sha256_file") { return 1 }
     if (name == "sha512_hex") { return 1 }
     if (name == "map_keys_of") { return 1 }
     if (name == "net_connect") { return 2 }

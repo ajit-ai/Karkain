@@ -122,21 +122,36 @@ output.
 Persistent artifact cache (v1.2.37)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The kcc C23 link path and the kcc native emission path share a persistent,
-content-addressed artifact cache in ``pkg/cli/kcc_cache.go``. A cache entry is
-keyed by the schema version, target, the exact source text given to kcc
-(generated C23 for the link step, staged source for native lowering), the
-SHA-256 of the ``kcc`` binary, and a canonical flags fingerprint (profile,
-Winsock/TLS flags, GCC identity, SQLite content where used, native register
-allocation setting, Go version and host). Rebuilding kcc or changing the source
-or flags therefore invalidates the entry.
+Two persistent, content-addressed caches exist for kcc-produced artifacts:
 
-Entries record ``provenance: kcc``. Native hits are validated with the oracle
-container parser before the image is written, so a corrupt cache entry cannot
-become a user binary. Cache reads and writes can be disabled with
+* The C23 final-artifact cache (temporary Go adapter in
+  ``pkg/cli/kcc_cache.go``) is keyed by the schema version, target, source text,
+  ``kcc`` binary SHA-256 and canonical flags (profile, Winsock/TLS flags, GCC
+  identity, SQLite content where used, Go version and host).
+* The NATIVE final-artifact cache and the per-unit KOBJ incremental cache are
+  owned by ``src/compiler/kark_cli.kark`` (TASK 2E). ``karkPublicBuild`` and
+  ``kcc kark-incremental`` compute their own keys with ``sha256_file`` /
+  ``sha256_hex``, write ``meta.json``, increment ``hits``, validate the cached
+  object envelope (``natLinkValidate`` + field extents) or native image SHA and
+  magic, and restore or rebuild on a miss. ``kcc kark-incremental`` links
+  cached and freshly built objects in-process via ``natLinkManyImage`` and the
+  PE/ELF container writer. The Go CLI only resolves kcc and maps
+  ``[kark-exit] N``; ``kccObject*`` and ``kccCache*`` remain as compatibility
+  helpers for direct callers.
+
+``kcc kark-public-build`` accepts ``--regalloc`` to select the opt-in
+Phase-150C register allocator; the flag is part of the native cache identity
+so the register and stack paths never share an entry. Gate:
+``TestPhaseNATReg_``. See
+``docs/audit/V1.3.0-REGALLOC-PUBLIC-BUILD-CORRECTIVE.md``.
+
+Cache entries record ``provenance: kcc`` and an artifact SHA-256; a corrupt
+entry is a miss, never a user binary. Reads and writes are disabled with
 ``KARKAIN_KCC_CACHE=0`` and redirected with ``KARKAIN_KCC_CACHE_DIR`` for
-isolated tests. The cache stores final artifacts only; it makes no timing claim
-and does not replace the Go front end's separate incremental cache.
+isolated tests; the incremental object cache uses
+``--incremental-cache <dir>``. The cache stores final artifacts and KOBJ
+objects only and makes no timing claim. Gates: ``TestPhaseV130E_``,
+``TestPhaseV1237_``, ``TestPhaseV1241Inc_``.
 
 Phase history
 -------------

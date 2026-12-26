@@ -2189,9 +2189,11 @@ func main() {
 			// compiler (not a heuristic) whether this program can be lowered
 			// natively. A refusal keeps the historical C23 path. An explicit
 			// --target is never rewritten.
+			implicitNative := false
 			if !targetExplicit && (cfg.Target == "" || cfg.Target == "native" || cfg.Target == "c23") {
 				if cli.KCCNativeSupported(targetFile) {
 					cfg.Target = cli.NativeHostTarget()
+					implicitNative = true
 					if verbose {
 						fmt.Fprintf(os.Stderr, "default target: %s (native support probe)\n", cfg.Target)
 					}
@@ -2208,7 +2210,18 @@ func main() {
 				// It used to fall through to cli.RunCommand, which is the Go
 				// backend: the user asked for kcc, got a Go image, and the
 				// output carried no indication that the engine had been swapped.
-				result = cli.KCCNativeRunCommand(targetFile, cfg, verbose)
+				if implicitNative {
+					// Preserve the existing implicit native-default path
+					// (TASK 2E): Go staging resolves executable-adjacent
+					// stdlib for installed/external projects.
+					result = cli.KCCNativeRunCommand(targetFile, cfg, verbose)
+				} else {
+					// TASK 2D: explicit C-free native targets run through
+					// `kcc kark-run --target <native-*>`, owned entirely by
+					// the native .kark driver (no Go staging/bridge/hex/
+					// image write).
+					result = cli.KCCNativeRunOwnedCommand(targetFile, cfg, verbose)
+				}
 			} else {
 				result = cli.RunCommand(targetFile, cfg, verbose)
 			}
@@ -2225,9 +2238,11 @@ func main() {
 			} else if cfg.Target == "native" || cfg.Target == "c23" {
 				result = cli.KCCBuildCommand(nil, targetFile, outputPath, cfg, verbose)
 			} else if cli.IsNativeTarget(cfg.Target) {
-				// Phase 151: same seam as `run` above — loud K116 instead of a
-				// silent hand-off to the Go backend.
-				result = cli.KCCNativeBuildCommand(targetFile, outputPath, cfg, verbose)
+				// TASK 2D: explicit C-free native targets build through
+				// `kcc kark-public-build`; the native .kark driver owns
+				// lowering, emission and artifact writing (no Go staging,
+				// bridge, hex decode or os.WriteFile of the image).
+				result = cli.KCCBuildCommand(nil, targetFile, outputPath, cfg, verbose)
 			} else {
 				result = cli.BuildCommand(targetFile, outputPath, cfg, verbose)
 			}
