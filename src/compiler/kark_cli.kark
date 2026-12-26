@@ -316,7 +316,7 @@ func natPublicDefaultOutFor(path, target, implicit) {
     return natPublicDefaultOut(path)
 }
 
-func karkPublicBuild(path, target, outPath, compileOnly, profile) {
+func karkPublicBuild(path, target, outPath, compileOnly, profile, useRegAlloc) {
     Value prep = natPrepare(path, 1)
     int status = int(prep[0])
     if (status < 0) {
@@ -353,7 +353,7 @@ func karkPublicBuild(path, target, outPath, compileOnly, profile) {
         // TASK 2E: the native final-artifact cache is owned here, in Karkain.
         // A hit restores bytes previously produced by kcc and still states kcc's
         // provenance and image marker; a miss falls through to native lowering.
-        Value hit = nat2ECacheTryLoad(path, baseName(path), target, self, imgOut)
+        Value hit = nat2ECacheTryLoad(path, baseName(path), target, self, imgOut, useRegAlloc)
         if (hit[0] == 1) {
             Value cached = readBytes(imgOut)
             print("[kcc] native request " + target + " (os=" + natTargetOSName(nos) + "): " + baseName(path))
@@ -362,7 +362,7 @@ func karkPublicBuild(path, target, outPath, compileOnly, profile) {
             print("[kark-exit] 0")
             return
         }
-        Value nres = natKIRLower(ast, path, nos, 0, 1, 0)
+        Value nres = natKIRLower(ast, path, nos, useRegAlloc, 1, 0)
         if (nres[0] == "") {
             // TASK 2D: the native driver itself states its provenance and
             // image marker, preserving the kcc ownership contract that the
@@ -375,7 +375,7 @@ func karkPublicBuild(path, target, outPath, compileOnly, profile) {
                 print("[kark-exit] 3")
                 return
             }
-            nat2ECacheStore(path, baseName(path), target, self, imgOut)
+            nat2ECacheStore(path, baseName(path), target, self, imgOut, useRegAlloc)
             print("[ok] " + imgOut)
             print("[kark-exit] 0")
             return
@@ -865,7 +865,7 @@ func nat2ELinkImage(objs, target) {
 
 // nat2ECacheTryLoad restores a native final artifact iff metadata, SHA,
 // provenance and structural magic all agree. Returns [hit, written].
-func nat2ECacheTryLoad(root, sourceBase, target, self, outPath) {
+func nat2ECacheTryLoad(root, sourceBase, target, self, outPath, useRegAlloc) {
     if (nat2ECacheEnabled() == 0) { return [0, 0] }
     string rootText = readFile(root)
     if (rootText == "") { return [0, 0] }
@@ -874,7 +874,7 @@ func nat2ECacheTryLoad(root, sourceBase, target, self, outPath) {
     string srcSHA = sha256_hex(rootText)
     string compilerSHA = nat2EShaBytesFile(self)
     if (compilerSHA == "") { return [0, 0] }
-    string flags = "native:" + target + "|regalloc:" + osctl_env_get("KARKAIN_NATIVE_REGALLOC")
+    string flags = "native:" + target + "|regalloc:" + str(useRegAlloc)
     string flagsSHA = sha256_hex(flags)
     string key = nat2EKey("karkain-kcc-cache-v1", "native:" + target, sourceBase, srcSHA, compilerSHA, flagsSHA)
     string entry = cacheDir + "/" + key
@@ -901,7 +901,7 @@ func nat2ECacheTryLoad(root, sourceBase, target, self, outPath) {
 }
 
 // nat2ECacheStore persists a native final artifact after a successful build.
-func nat2ECacheStore(root, sourceBase, target, self, outPath) {
+func nat2ECacheStore(root, sourceBase, target, self, outPath, useRegAlloc) {
     if (nat2ECacheEnabled() == 0) { return }
     string rootText = readFile(root)
     Value art = readBytes(outPath)
@@ -910,7 +910,7 @@ func nat2ECacheStore(root, sourceBase, target, self, outPath) {
     string compilerSHA = nat2EShaBytesFile(self)
     if (cacheDir == "" || compilerSHA == "") { return }
     string srcSHA = sha256_hex(rootText)
-    string flags = "native:" + target + "|regalloc:" + osctl_env_get("KARKAIN_NATIVE_REGALLOC")
+    string flags = "native:" + target + "|regalloc:" + str(useRegAlloc)
     string flagsSHA = sha256_hex(flags)
     string key = nat2EKey("karkain-kcc-cache-v1", "native:" + target, sourceBase, srcSHA, compilerSHA, flagsSHA)
     string entry = cacheDir + "/" + key
